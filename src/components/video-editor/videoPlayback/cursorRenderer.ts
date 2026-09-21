@@ -710,17 +710,22 @@ export async function buildNativeCursorAtlas(
 export function interpolateCursorPosition(
 	samples: CursorTelemetryPoint[],
 	timeMs: number,
-): { cx: number; cy: number } | null {
+): { cx: number; cy: number; visible: boolean } | null {
 	if (!samples || samples.length === 0) return null;
 
 	if (timeMs <= samples[0].timeMs) {
-		return { cx: samples[0].cx, cy: samples[0].cy };
+		return {
+			cx: samples[0].cx,
+			cy: samples[0].cy,
+			visible: samples[0].visible !== false,
+		};
 	}
 
 	if (timeMs >= samples[samples.length - 1].timeMs) {
 		return {
 			cx: samples[samples.length - 1].cx,
 			cy: samples[samples.length - 1].cy,
+			visible: samples[samples.length - 1].visible !== false,
 		};
 	}
 
@@ -738,12 +743,17 @@ export function interpolateCursorPosition(
 	const a = samples[lo];
 	const b = samples[hi];
 	const span = b.timeMs - a.timeMs;
-	if (span <= 0) return { cx: a.cx, cy: a.cy };
+	if (span <= 0) {
+		return { cx: a.cx, cy: a.cy, visible: a.visible !== false };
+	}
 
 	const t = (timeMs - a.timeMs) / span;
 	return {
 		cx: a.cx + (b.cx - a.cx) * t,
 		cy: a.cy + (b.cy - a.cy) * t,
+		// Do not animate the cursor across the boundary of a captured source.
+		// It should disappear while it is on another monitor/window.
+		visible: a.visible !== false && b.visible !== false,
 	};
 }
 
@@ -1379,7 +1389,8 @@ export class PixiCursorOverlay {
 			projectedClickSample && projectedClickSample.visible
 				? viewport.y + projectedClickSample.cy * viewport.height
 				: viewport.y + projectedTarget.cy * viewport.height;
-		const shouldShowCursorSprite = visible && projectedTarget.visible;
+		const shouldShowCursorSprite =
+			visible && target.visible !== false && projectedTarget.visible;
 		const shouldDrawClickEffect =
 			this.config.clickEffect !== "none" &&
 			clickProgress > 0 &&
@@ -1646,7 +1657,7 @@ export function drawCursorOnCanvas(
 	if (samples.length === 0 || viewport.width <= 0 || viewport.height <= 0) return;
 
 	const target = interpolateCursorPosition(samples, timeMs);
-	if (!target) return;
+	if (!target || target.visible === false) return;
 
 	const projectedTarget = projectCursorPositionToViewport(target, viewport.sourceCrop);
 	if (!projectedTarget.visible) return;

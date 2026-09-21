@@ -5,7 +5,7 @@ Language: EN | [简中](README.zh-CN.md)
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/macOS%20%7C%20Windows%20%7C%20Linux-111827?style=for-the-badge" alt="macOS Windows Linux" />
+  <img src="https://img.shields.io/badge/Linux%20%7C%20Hyprland-111827?style=for-the-badge" alt="Linux Hyprland" />
   <img src="https://img.shields.io/badge/open%20source-AGPL3.0-2563eb?style=for-the-badge" alt="AGPL 3.0 license" />
 </p>
 
@@ -26,17 +26,12 @@ Language: EN | [简中](README.zh-CN.md)
 
 Recordly is a desktop app for recording and editing screen captures with motion-driven presentation tools built in. Instead of sending raw footage to a motion designer just to add zooms, cursor polish, or a styled background, Recordly handles that workflow in one place for free.
 
-Recordly runs on:
+Recordly runs exclusively on **Linux with Hyprland and Wayland**.
 
-- **macOS** 14.0+
-- **Windows** 10 Build 19041+
-- **Linux** on modern distros
-
-Platform notes:
-
-- **macOS** uses native ScreenCaptureKit-based capture helpers.
-- **Windows** uses a native Windows Graphics Capture (WGC) helper on supported builds, with native WASAPI audio support.
-- **Linux** records through Electron capture APIs. Cursor hiding is not supported on Linux today.
+The Tauri runtime uses the XDG ScreenCast portal, PipeWire, and GStreamer. It
+supports monitor, window, and `slurp` region capture, separate
+microphone/system-audio sidecars, pause/resume, and Hyprland cursor telemetry.
+Other desktop environments, X11 sessions, macOS, and Windows are unsupported.
 
 ---
 
@@ -57,7 +52,7 @@ Add webcam footage as an overlay bubble, position it with presets or custom coor
 </p>
 
 ## Timeline editing built for demos
-Use drag-and-drop timeline tools for zooms, trims, speed regions, annotations, extra audio regions, and crop-aware edits. Save and reopen work as `.recordly` project files.
+Use drag-and-drop timeline tools for zooms, trims, speed regions, annotations, extra audio regions, and crop-aware edits. Save and reopen work as `.project` project files.
 
 <p>
   <img width="450" alt="timeline editor" src="https://github.com/user-attachments/assets/3692bd8f-7b8d-4a93-b696-d17c828487ea" />
@@ -79,7 +74,7 @@ Browse and install community extensions from the [Recordly Marketplace](https://
 - Jump directly from recording into the editor
 - Capture microphone audio and system audio
 - Use native capture backends where supported
-- Resume editing from saved `.recordly` project files
+- Resume editing from saved `.project` project files
 - Open existing recordings or existing project files from the app
 
 ### Timeline and Editing
@@ -103,7 +98,7 @@ Browse and install community extensions from the [Recordly Marketplace](https://
 - Cursor click bounce
 - Cursor sway
 - Cursor loop mode for cleaner looping exports
-- macOS-style cursor assets for the rendered overlay
+- Styled cursor assets for the rendered overlay
 
 ### Webcam Overlay
 
@@ -186,13 +181,23 @@ yay -S recordly-bin
 
 PKGBUILD, desktop entry, release sync, and optional **local-from-source** packaging live in **[recordly-aur](https://github.com/firtoz/recordly-aur)** so this repository stays free of Arch release chores. For maintainer contact and how the package is updated, see that repo or the AUR package page.
 
+### Arch Linux + Hyprland runtime dependencies
+
+The Wayland capture path intentionally uses system multimedia components. Install the portal, PipeWire session manager, GStreamer plugins, and region picker before launching the Tauri build:
+
+```bash
+sudo pacman -S xdg-desktop-portal xdg-desktop-portal-hyprland \
+  pipewire wireplumber gst-plugin-pipewire gst-plugins-base \
+  gst-plugins-good gst-plugins-ugly gst-libav slurp
+```
+
+Ensure PipeWire/WirePlumber are running in the user session. The encoder selection prefers an available VA-API/NVENC H.264 plugin and falls back to `x264enc`.
+
 ---
 
 ## Build from source
 
 ### Prerequisites
-
-**macOS:** Xcode Command Line Tools (`xcode-select --install`).
 
 **Linux (Ubuntu/Debian):**
 
@@ -200,15 +205,21 @@ PKGBUILD, desktop entry, release sync, and optional **local-from-source** packag
 sudo apt install build-essential cmake libx11-dev libxtst-dev libxrandr-dev libxt-dev
 ```
 
-**Windows:** Visual Studio 2022 (or Build Tools) with the C++ workload and CMake.
+For the Hyprland Tauri runtime:
+
+```bash
+npm install
+npm run desktop:dev
+# production packages: npm run desktop:build
+```
 
 ### Steps
 
 ```bash
-git clone https://github.com/webadderallorg/Recordly.git recordly
-cd recordly
+git clone https://github.com/webadderallorg/Recordly.git screen-recorder
+cd screen-recorder
 npm install
-npm run dev
+npm run desktop:dev
 ```
 
 For packaged builds:
@@ -217,36 +228,13 @@ For packaged builds:
 npm run build
 ```
 
-Target-specific build commands are also available:
-
-- `npm run build:mac`
-- `npm run build:win`
-- `npm run build:linux`
-
----
-
-## macOS: "App cannot be opened"
-
-Locally built apps may be quarantined by macOS.
-
-Remove the quarantine flag with:
-
-```bash
-xattr -rd com.apple.quarantine /Applications/Recordly.app
-```
-
 ---
 
 # System Requirements
 
 | Platform | Minimum version | Notes |
 |---|---|---|
-| **macOS** | macOS 14.0 (Sonoma) | Required for ScreenCaptureKit audio and microphone capture. |
-| **Windows** | Windows 10 20H1 (Build 19041, May 2020) | Required for the native Windows Graphics Capture (WGC) helper and best cursor-hiding behavior. |
-| **Linux** | Any modern distro | Recording works through Electron capture. System audio generally requires PipeWire. |
-
-> [!IMPORTANT]
-> On Windows builds older than 19041, recording can still work through fallback capture, but the real OS cursor may remain visible in recordings.
+| **Linux** | Hyprland + Wayland | Tauri + XDG ScreenCast + PipeWire/GStreamer. |
 
 ---
 
@@ -271,7 +259,7 @@ Inside the editor you can:
 - add extra audio regions
 - crop the frame and choose an aspect ratio
 
-Save your work anytime as a `.recordly` project.
+Save your work anytime as a `.project` project.
 
 ## Export
 
@@ -288,42 +276,25 @@ You can adjust format-specific settings such as quality, GIF frame rate, GIF loo
 
 ### Cursor capture
 
-Recordly renders a polished cursor overlay on top of the recording. Platform cursor-hiding behavior still depends on OS support.
-
-**macOS**
-- ScreenCaptureKit can exclude the real cursor cleanly.
-
-**Windows**
-- Best results require Windows 10 Build 19041+ and the native capture helper.
-- Older builds fall back to Electron capture, so the real cursor may remain visible.
-
-**Linux**
-- Electron desktop capture does not currently support cursor hiding.
-- If you also enable the rendered cursor overlay, exports may show both the real cursor and the styled cursor.
+Recordly renders a polished cursor overlay on top of the recording. In the
+Hyprland runtime, cursor telemetry is sampled through `hyprctl` and persisted
+beside the recording.
 
 ### System audio
 
-System audio support varies by platform.
-
-**Windows**
-- Native WASAPI support
-
 **Linux**
 - Usually requires PipeWire
-
-**macOS**
-- Requires macOS 14.0+ and the ScreenCaptureKit-based workflow
 
 ---
 
 # How It Works
 
-Recordly combines a platform-specific capture layer with a renderer-driven editor and export pipeline.
+Recordly combines a Hyprland capture layer with a renderer-driven editor and export pipeline.
 
 **Capture**
-- Electron coordinates recording and application flow
-- macOS uses native ScreenCaptureKit helpers
-- Windows uses a native Windows Graphics Capture (WGC) helper and native audio helpers where available
+- Tauri coordinates the Hyprland desktop application
+- XDG ScreenCast negotiates the capture stream
+- PipeWire/GStreamer encode video and optional audio sidecars
 
 **Editing**
 - Timeline regions define zooms, trims, speed changes, audio overlays, and annotations
@@ -336,7 +307,7 @@ Recordly combines a platform-specific capture layer with a renderer-driven edito
 - The same scene logic used in preview is rendered into exported MP4 or GIF output
 
 **Projects**
-- `.recordly` files store the source media path plus editor state so work can be reopened later
+- `.project` files store the source media path plus editor state so work can be reopened later
 
 ---
 

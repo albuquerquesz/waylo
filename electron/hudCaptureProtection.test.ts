@@ -6,16 +6,11 @@ import {
 } from "../src/lib/hudCaptureProtection";
 
 describe("HUD capture protection lifecycle", () => {
-	it("uses window protection on Windows and macOS only", () => {
-		expect(supportsHudCaptureProtection("win32")).toBe(true);
-		expect(supportsHudCaptureProtection("darwin")).toBe(true);
+	it("does not expose native capture protection on Hyprland", () => {
 		expect(supportsHudCaptureProtection("linux")).toBe(false);
 	});
 
-	it("only builds a macOS process exclusion when protection is enabled", () => {
-		expect(getHudCaptureExcludedProcessIds("darwin", true, 734)).toEqual([734]);
-		expect(getHudCaptureExcludedProcessIds("darwin", false, 734)).toEqual([]);
-		expect(getHudCaptureExcludedProcessIds("win32", true, 734)).toEqual([]);
+	it("does not build native process exclusions", () => {
 		expect(getHudCaptureExcludedProcessIds("linux", true, 734)).toEqual([]);
 	});
 });

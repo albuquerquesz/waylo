@@ -1,4 +1,5 @@
 import { type RefObject, useCallback, useEffect, useMemo } from "react";
+import { PROJECT_FILE_SUFFIX } from "@/lib/projectFormat";
 import type { AspectRatio } from "@/utils/aspectRatioUtils";
 import type { useExportSettings } from "../export/useExportSettings";
 import {
@@ -46,8 +47,9 @@ export function useProjectSnapshotModel({
 			currentSourcePath?.split(/[\\/]/).pop() ??
 			"";
 		return (
-			fileName.replace(/\.recordly$/i, "").replace(/\.[^.]+$/, "") ||
-			t("editor.project.untitled", "Untitled")
+			fileName
+				.replace(new RegExp(`${PROJECT_FILE_SUFFIX}$`, "i"), "")
+				.replace(/\.[^.]+$/, "") || t("editor.project.untitled", "Untitled")
 		);
 	}, [project.currentProjectPath, currentSourcePath, t]);
 

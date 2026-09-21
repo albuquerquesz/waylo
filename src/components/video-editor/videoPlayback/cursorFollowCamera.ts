@@ -151,7 +151,7 @@ export function computeCursorFollowFocus(
 	}
 
 	const cursorPos = interpolateCursorPosition(cursorSamples, timeMs);
-	if (!cursorPos) {
+	if (!cursorPos || cursorPos.visible === false) {
 		if (state.initialized) {
 			return { cx: state.focusX, cy: state.focusY };
 		}

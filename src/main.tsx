@@ -3,16 +3,47 @@ import ReactDOM from "react-dom/client";
 import App from "./App.tsx";
 import { I18nProvider } from "./contexts/I18nContext.tsx";
 import { ThemeProvider } from "./contexts/ThemeContext.tsx";
+import { installTauriElectronCompat } from "./lib/tauriElectronCompat";
+import { isTauriRuntime } from "./lib/tauriApi";
 import "./index.css";
 
-document.documentElement.dataset.platform = /mac/i.test(navigator.platform) ? "macos" : "other";
+const isSupportedRuntime = isTauriRuntime();
+installTauriElectronCompat();
+
+document.documentElement.dataset.platform = "linux";
+const initialWindowType = new URLSearchParams(window.location.search).get("windowType") || "";
+if (initialWindowType) {
+	document.documentElement.dataset.windowType = initialWindowType;
+}
+if (initialWindowType === "hud-overlay") {
+	document.documentElement.classList.add("hud-overlay-window");
+	document.documentElement.style.background = "transparent";
+}
+
+function UnsupportedRuntime() {
+	return (
+		<div className="flex h-full w-full items-center justify-center bg-editor-bg px-6 text-foreground">
+			<div className="max-w-md rounded-2xl border border-foreground/10 bg-foreground/5 px-6 py-5 text-center shadow-2xl shadow-black/30 backdrop-blur-xl">
+				<h1 className="text-xl font-semibold tracking-tight">Hyprland is required</h1>
+				<p className="mt-2 text-sm text-foreground/65">
+					Screen Recorder runs exclusively as a Tauri desktop app inside a Hyprland
+					Wayland session.
+				</p>
+			</div>
+		</div>
+	);
+}
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
 	<React.StrictMode>
-		<ThemeProvider>
-			<I18nProvider>
-				<App />
-			</I18nProvider>
-		</ThemeProvider>
+		{isSupportedRuntime ? (
+			<ThemeProvider>
+				<I18nProvider>
+					<App />
+				</I18nProvider>
+			</ThemeProvider>
+		) : (
+			<UnsupportedRuntime />
+		)}
 	</React.StrictMode>,
 );

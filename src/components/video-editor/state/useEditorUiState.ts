@@ -17,9 +17,7 @@ export function useEditorUiState(
 	cropRegion: CropRegion,
 	setCropRegion: (region: CropRegion) => void,
 ) {
-	const [appPlatform, setAppPlatform] = useState(
-		typeof navigator !== "undefined" && /Mac/i.test(navigator.platform) ? "darwin" : "",
-	);
+	const [appPlatform, setAppPlatform] = useState("linux");
 	const [isPlaying, setIsPlaying] = useState(false);
 	const [currentTime, setCurrentTime] = useState(0);
 	const [duration, setDuration] = useState(0);

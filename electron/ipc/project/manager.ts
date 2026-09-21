@@ -5,7 +5,6 @@ import { app } from "electron";
 import { RECORDINGS_DIR, USER_DATA_PATH } from "../../appPaths";
 import { isSupportedLocalMediaPath } from "../../mediaTypes";
 import {
-	LEGACY_PROJECT_FILE_EXTENSIONS,
 	MAX_RECENT_PROJECTS,
 	PROJECT_FILE_EXTENSION,
 	PROJECT_THUMBNAIL_SUFFIX,
@@ -33,6 +32,14 @@ import {
 export { normalizePath, normalizeVideoSourcePath };
 
 export function getAssetRootPath() {
+	// `electron .` on some distro Electron builds reports app.isPackaged=true
+	// even though the app is running from the repository. Prefer the repository
+	// public directory whenever it actually contains the bundled assets.
+	const localAssetRoot = path.join(process.env.APP_ROOT ?? app.getAppPath(), "public");
+	if (existsSync(path.join(localAssetRoot, "wallpapers"))) {
+		return localAssetRoot;
+	}
+
 	if (app.isPackaged) {
 		return path.join(process.resourcesPath, "assets");
 	}
@@ -256,7 +263,7 @@ export async function persistRecordingsDirectorySetting(nextDir: string) {
 
 export function hasProjectFileExtension(filePath: string) {
 	const extension = path.extname(filePath).replace(/^\./, "").toLowerCase();
-	return [PROJECT_FILE_EXTENSION, ...LEGACY_PROJECT_FILE_EXTENSIONS].includes(extension);
+	return extension === PROJECT_FILE_EXTENSION;
 }
 
 export function getProjectThumbnailPath(projectPath: string) {
@@ -344,13 +351,7 @@ export async function buildProjectLibraryEntry(
 			path: normalizedPath,
 			name: path
 				.basename(normalizedPath)
-				.replace(
-					new RegExp(
-						`\\.(${[PROJECT_FILE_EXTENSION, ...LEGACY_PROJECT_FILE_EXTENSIONS].join("|")})$`,
-						"i",
-					),
-					"",
-				),
+				.replace(new RegExp(`\\.${PROJECT_FILE_EXTENSION}$`, "i"), ""),
 			updatedAt: stats.mtimeMs,
 			thumbnailPath: thumbnailExists ? thumbnailPath : null,
 			isCurrent: Boolean(
@@ -428,6 +429,13 @@ function isLoadableProjectData(projectData: unknown) {
 
 export async function loadProjectFromPath(projectPath: string) {
 	const normalizedPath = normalizePath(projectPath);
+	if (!hasProjectFileExtension(normalizedPath)) {
+		return {
+			success: false,
+			canceled: false,
+			message: "Project path must use the .project extension",
+		};
+	}
 	let project: unknown;
 	try {
 		const content = await fs.readFile(normalizedPath, "utf-8");

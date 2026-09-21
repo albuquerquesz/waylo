@@ -20,6 +20,8 @@ export interface CursorTelemetryPoint {
 	timeMs: number;
 	cx: number;
 	cy: number;
+	/** False while the global cursor is outside the captured source. */
+	visible?: boolean;
 	pressure?: number;
 	interactionType?:
 		| "move"

@@ -640,12 +640,20 @@ export class FrameRenderer {
 		};
 
 		const preferredRenderBackend = this.config.preferredRenderBackend;
+		// Chromium's WebGPU path is exposed on Linux even when the Pixi WebGPU
+		// resource bindings are not stable for the active driver. In that case
+		// initialization succeeds, but the first draw can fail inside Pixi with
+		// "_resourceType" errors. Keep WebGL as the safe default on Linux while
+		// still allowing an explicit WebGPU preference for diagnostics/experiments.
+		const isLinuxRuntime =
+			typeof navigator !== "undefined" &&
+			(/linux/i.test(navigator.platform) || /linux/i.test(navigator.userAgent));
 		const backendOrder: ExportRenderBackend[] =
 			preferredRenderBackend === "webgl"
 				? ["webgl", "webgpu"]
 				: preferredRenderBackend === "webgpu"
 					? ["webgpu", "webgl"]
-					: typeof navigator !== "undefined" && "gpu" in navigator
+					: !isLinuxRuntime && typeof navigator !== "undefined" && "gpu" in navigator
 						? ["webgpu", "webgl"]
 						: ["webgl"];
 		const failures: PixiRendererAttempt[] = [];

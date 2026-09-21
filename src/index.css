@@ -28,6 +28,12 @@
 		overflow: hidden;
 	}
 
+	html[data-window-type="hud-overlay"],
+	html[data-window-type="hud-overlay"] body,
+	html[data-window-type="hud-overlay"] #root {
+		background: transparent !important;
+	}
+
 	:root {
 		--app-font-sans: "SF Pro Display", "SF Pro Text", "Helvetica Neue", sans-serif;
 		--brand-accent: #2563eb;

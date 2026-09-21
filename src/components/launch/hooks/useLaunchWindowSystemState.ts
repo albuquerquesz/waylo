@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import type { RuntimeCapabilities } from "../../../lib/runtime/types";
+import { waylandRuntime } from "../../../lib/waylandRuntime";
 
 export function useLaunchWindowSystemState(
 	preparePermissions: (args: { startup?: boolean }) => Promise<unknown>,
@@ -10,6 +12,9 @@ export function useLaunchWindowSystemState(
 	const [platform, setPlatform] = useState<string | null>(null);
 	const [appVersion, setAppVersion] = useState<string | null>(null);
 	const [hideHudFromCapture, setHideHudFromCapture] = useState(true);
+	const [runtimeCapabilities, setRuntimeCapabilities] = useState<RuntimeCapabilities | null>(
+		null,
+	);
 
 	useEffect(() => {
 		window.electronAPI?.hudOverlayRendererReady?.();
@@ -87,6 +92,21 @@ export function useLaunchWindowSystemState(
 
 	useEffect(() => {
 		let cancelled = false;
+		void waylandRuntime
+			.getCapabilities()
+			.then((capabilities) => {
+				if (!cancelled) setRuntimeCapabilities(capabilities);
+			})
+			.catch((error) => {
+				if (!cancelled) console.warn("Failed to load Wayland runtime capabilities:", error);
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, []);
+
+	useEffect(() => {
+		let cancelled = false;
 		const loadCaptureProtection = async () => {
 			try {
 				const result = await window.electronAPI.getHudOverlayCaptureProtection();
@@ -134,6 +154,7 @@ export function useLaunchWindowSystemState(
 		hudOverlayMousePassthroughSupported,
 		platform,
 		appVersion,
+		runtimeCapabilities,
 		hideHudFromCapture,
 		setHideHudFromCapture,
 		chooseRecordingsDirectory,

@@ -65,6 +65,7 @@ function sanitizeCursorTelemetry(telemetry: NativeStaticLayoutCursorTelemetrySam
 			cy: clampUnit(sample.cy),
 			cursorType: sample.cursorType,
 			interactionType: sample.interactionType,
+			...(sample.visible === false ? { visible: false } : {}),
 		}))
 		.sort((left, right) => left.timeMs - right.timeMs);
 }
@@ -123,13 +124,26 @@ function createMonotonicCursorRenderSampler(
 			metadataIndex += 1;
 		}
 
-		let position: Pick<NativeStaticLayoutCursorTelemetrySample, "cx" | "cy" | "timeMs">;
+		let position: Pick<
+			NativeStaticLayoutCursorTelemetrySample,
+			"cx" | "cy" | "timeMs" | "visible"
+		>;
 		if (timeMs <= samples[0].timeMs) {
-			position = { timeMs, cx: samples[0].cx, cy: samples[0].cy };
+			position = {
+				timeMs,
+				cx: samples[0].cx,
+				cy: samples[0].cy,
+				visible: samples[0].visible,
+			};
 		} else {
 			const last = samples[samples.length - 1];
 			if (timeMs >= last.timeMs) {
-				position = { timeMs, cx: last.cx, cy: last.cy };
+				position = {
+					timeMs,
+					cx: last.cx,
+					cy: last.cy,
+					visible: last.visible,
+				};
 			} else {
 				const a = samples[interpolationIndex];
 				const b = samples[Math.min(samples.length - 1, interpolationIndex + 1)];
@@ -139,19 +153,22 @@ function createMonotonicCursorRenderSampler(
 					timeMs,
 					cx: a.cx + (b.cx - a.cx) * t,
 					cy: a.cy + (b.cy - a.cy) * t,
+					visible: (a.visible ?? true) && (b.visible ?? true),
 				};
 			}
 		}
 
 		const projectedPosition = projectCursorPositionToViewport(position, options.sourceCrop);
+		const visible = position.visible !== false && projectedPosition.visible;
+		const { visible: _positionVisible, ...positionWithoutVisibility } = position;
 		return {
-			...position,
+			...positionWithoutVisibility,
 			cx: projectedPosition.cx,
 			cy: projectedPosition.cy,
 			cursorType: latestStableCursorType,
 			cursorTypeIndex: getCursorTypeIndex(latestStableCursorType),
 			bounceScale: getCursorBounceScale(latestClick, timeMs, options),
-			...(options.sourceCrop ? { visible: projectedPosition.visible } : {}),
+			...(options.sourceCrop || !visible ? { visible } : {}),
 		};
 	};
 }

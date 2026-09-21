@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import { app, ipcMain } from "electron";
 import { hasAppSetting, readAppSettingsStore, writeAppSettingsStore } from "../../appSettingsStore";
 import { hideCursor } from "../../cursorHider";
+import { getLinuxWindowSystem } from "../../linuxWindowSystem";
 import { closeCountdownWindow, createCountdownWindow, getCountdownWindow } from "../../windows";
 import { COUNTDOWN_SETTINGS_FILE, RECORDINGS_SETTINGS_FILE, SHORTCUTS_FILE } from "../constants";
 import {
@@ -49,6 +50,10 @@ export function registerSettingsHandlers() {
 
 	ipcMain.handle("get-platform", () => {
 		return process.platform;
+	});
+
+	ipcMain.handle("get-linux-window-system", () => {
+		return process.platform === "linux" ? getLinuxWindowSystem() : null;
 	});
 
 	ipcMain.on("app-settings:get", (event, key: unknown) => {

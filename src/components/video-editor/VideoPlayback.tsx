@@ -24,6 +24,7 @@ import {
 	destroyPixiContainer,
 	initializePixiApplicationWithTimeout,
 } from "@/lib/pixiApplicationLifecycle";
+import { isTauriRuntime } from "@/lib/tauriApi";
 import {
 	DEFAULT_WALLPAPER_PATH,
 	DEFAULT_WALLPAPER_RELATIVE_PATH,
@@ -101,7 +102,11 @@ import {
 	preloadCursorAssets,
 } from "./videoPlayback/cursorRenderer";
 import { clampFocusToStage as clampFocusToStageUtil } from "./videoPlayback/focusUtils";
-import { layoutVideoContent as layoutVideoContentUtil } from "./videoPlayback/layoutUtils";
+import {
+	computePaddedLayout,
+	layoutVideoContent as layoutVideoContentUtil,
+	scalePreviewBorderRadius,
+} from "./videoPlayback/layoutUtils";
 import { clamp01 } from "./videoPlayback/mathUtils";
 import {
 	createSpringState,
@@ -111,6 +116,10 @@ import {
 	stepSpringValue,
 } from "./videoPlayback/motionSmoothing";
 import { updateOverlayIndicator } from "./videoPlayback/overlayUtils";
+import {
+	canReadVideoFrame,
+	requiresAnonymousMediaCors,
+} from "./videoPlayback/previewMediaSecurity";
 import { PreviewVideoSource } from "./videoPlayback/previewVideoSource";
 import { createVideoEventHandlers } from "./videoPlayback/videoEventHandlers";
 import {
@@ -175,6 +184,7 @@ function createPlaybackAnimationState(): PlaybackAnimationState {
 }
 
 type PixiPreviewBackend = "webgpu" | "webgl";
+type PreviewRenderMode = "pixi" | "native-fallback";
 type PixiRendererAttempt = {
 	backend: PixiPreviewBackend;
 	message: string;
@@ -391,6 +401,8 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 		}, []);
 		const previewFrameRef = useRef<HTMLDivElement | null>(null);
 		const containerRef = useRef<HTMLDivElement | null>(null);
+		const nativePreviewFrameRef = useRef<HTMLDivElement | null>(null);
+		const nativePreviewTickerRef = useRef<(() => void) | null>(null);
 		const appRef = useRef<Application | null>(null);
 		const videoSpriteRef = useRef<Sprite | null>(null);
 		const videoEffectsContainerRef = useRef<Container | null>(null);
@@ -405,6 +417,9 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 		const [pixiRendererError, setPixiRendererError] = useState<string | null>(null);
 		const [pixiRendererBackend, setPixiRendererBackend] = useState<PixiPreviewBackend | null>(
 			null,
+		);
+		const [previewRenderMode, setPreviewRenderMode] = useState<PreviewRenderMode>(() =>
+			isTauriRuntime() ? "native-fallback" : "pixi",
 		);
 		const [annotationSceneTransform, setAnnotationSceneTransform] =
 			useState<SceneTransformState>({
@@ -981,6 +996,76 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 			videoEffectsContainer.filterArea = new Rectangle(0, 0, stageWidth, stageHeight);
 		}, []);
 
+		const updateNativePreviewTransform = useCallback(
+			(transform: { scale: number; x: number; y: number }) => {
+				const container = containerRef.current;
+				const frame = nativePreviewFrameRef.current;
+				const video = videoRef.current;
+				if (!container || !frame || !video) return;
+
+				const videoWidth = lockedVideoDimensionsRef.current?.width || video.videoWidth;
+				const videoHeight = lockedVideoDimensionsRef.current?.height || video.videoHeight;
+				const width = container.clientWidth;
+				const height = container.clientHeight;
+				if (!videoWidth || !videoHeight || !width || !height) return;
+
+				const crop = cropRegion ?? { x: 0, y: 0, width: 1, height: 1 };
+				const layout = computePaddedLayout({
+					width,
+					height,
+					padding,
+					cropRegion: crop,
+					videoWidth,
+					videoHeight,
+				});
+
+				stageSizeRef.current = { width, height };
+				videoSizeRef.current = {
+					width: videoWidth * crop.width,
+					height: videoHeight * crop.height,
+				};
+				baseScaleRef.current = layout.scale;
+				baseOffsetRef.current = { x: layout.spriteX, y: layout.spriteY };
+				baseMaskRef.current = {
+					x: layout.centerOffsetX,
+					y: layout.centerOffsetY,
+					width: layout.croppedDisplayWidth,
+					height: layout.croppedDisplayHeight,
+					sourceCrop: crop,
+				};
+				cropBoundsRef.current = {
+					startX: layout.cropStartX,
+					endX: layout.cropStartX + videoWidth * crop.width,
+					startY: layout.cropStartY,
+					endY: layout.cropStartY + videoHeight * crop.height,
+				};
+
+				frame.style.left = `${layout.centerOffsetX}px`;
+				frame.style.top = `${layout.centerOffsetY}px`;
+				frame.style.width = `${layout.croppedDisplayWidth}px`;
+				frame.style.height = `${layout.croppedDisplayHeight}px`;
+				frame.style.borderRadius = `${scalePreviewBorderRadius(
+					layout.croppedDisplayWidth,
+					layout.croppedDisplayHeight,
+					borderRadius,
+				)}px`;
+
+				const cameraScale = Math.max(0.001, transform.scale);
+				video.style.left = `${
+					transform.x + layout.spriteX * cameraScale - layout.centerOffsetX
+				}px`;
+				video.style.top = `${
+					transform.y + layout.spriteY * cameraScale - layout.centerOffsetY
+				}px`;
+				video.style.width = `${layout.fullVideoDisplayWidth * cameraScale}px`;
+				video.style.height = `${layout.fullVideoDisplayHeight * cameraScale}px`;
+				video.style.right = "auto";
+				video.style.bottom = "auto";
+				video.style.objectFit = "fill";
+			},
+			[borderRadius, cropRegion, padding],
+		);
+
 		const layoutVideoContent = useCallback(() => {
 			const container = containerRef.current;
 			const app = appRef.current;
@@ -1095,6 +1180,28 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 		useEffect(() => {
 			layoutVideoContent();
 		}, [layoutVideoContent]);
+
+		useEffect(() => {
+			const useNativePreview =
+				previewRenderMode === "native-fallback" || Boolean(pixiRendererError);
+			if (!videoReady || !useNativePreview) return;
+
+			const update = () => {
+				const state = animationStateRef.current;
+				updateNativePreviewTransform({
+					scale: state.appliedScale || state.scale,
+					x: state.x,
+					y: state.y,
+				});
+			};
+			update();
+
+			const container = containerRef.current;
+			if (!container || typeof ResizeObserver === "undefined") return;
+			const observer = new ResizeObserver(update);
+			observer.observe(container);
+			return () => observer.disconnect();
+		}, [pixiRendererError, previewRenderMode, updateNativePreviewTransform, videoReady]);
 
 		const selectedZoom = useMemo(() => {
 			if (!selectedZoomId) return null;
@@ -1273,6 +1380,12 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 			if (!app?.ticker) {
 				return;
 			}
+			const useNativePreview =
+				previewRenderMode === "native-fallback" || Boolean(pixiRendererError);
+			if (useNativePreview) {
+				app.ticker.stop();
+				return;
+			}
 
 			if (suspendRendering) {
 				app.ticker.stop();
@@ -1314,7 +1427,7 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 				bgVideoRef.current?.play().catch(() => undefined);
 				webcamVideoRef.current?.play().catch(() => undefined);
 			}
-		}, [pixiReady, suspendRendering]);
+		}, [pixiReady, pixiRendererError, previewRenderMode, suspendRendering]);
 
 		// Keep video wallpapers locked to the same source timestamp as the main clip.
 		useEffect(() => {
@@ -1547,7 +1660,10 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 		useEffect(() => {
 			const timeMs = currentTime * 1000;
 			currentTimeRef.current = timeMs;
-		}, [currentTime]);
+			if (previewRenderMode === "native-fallback" && !isPlayingRef.current) {
+				nativePreviewTickerRef.current?.();
+			}
+		}, [currentTime, previewRenderMode]);
 
 		useEffect(() => {
 			if (!pixiReady || !videoReady) return;
@@ -1784,6 +1900,19 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 			let mounted = true;
 			let app: Application | null = null;
 
+			if (isTauriRuntime()) {
+				// Tauri/WebKit uses the native HTML video preview. Do not create a
+				// Pixi/WebGL context just to render a texture that this runtime cannot
+				// map reliably.
+				setPixiRendererError(null);
+				setPixiRendererBackend(null);
+				setPixiReady(true);
+				return () => {
+					mounted = false;
+					setPixiReady(false);
+				};
+			}
+
 			(async () => {
 				let cursorOverlayEnabled = true;
 				try {
@@ -1921,6 +2050,7 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 			allowPlaybackRef.current = false;
 			lockedVideoDimensionsRef.current = null;
 			setVideoReady(false);
+			setPreviewRenderMode(isTauriRuntime() ? "native-fallback" : "pixi");
 			if (videoReadyRafRef.current) {
 				cancelAnimationFrame(videoReadyRafRef.current);
 				videoReadyRafRef.current = null;
@@ -1941,30 +2071,37 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 			const cursorContainer = cursorContainerRef.current;
 			const cameraContainer = cameraContainerRef.current;
 
-			if (
-				!video ||
-				!app ||
-				!videoEffectsContainer ||
-				!videoContainer ||
-				!cursorContainer ||
-				!cameraContainer
-			)
-				return;
-			if (video.videoWidth === 0 || video.videoHeight === 0) return;
+			if (!video) return;
 
-			const source = previewVideoSourceRef.current.getSource();
-			const videoTexture = Texture.from(source);
+			const shouldUsePixiPreview = previewRenderMode === "pixi" && !pixiRendererError;
+			let videoTexture: Texture | null = null;
+			let videoSprite: Sprite | null = null;
+			let maskGraphics: Graphics | null = null;
+			if (shouldUsePixiPreview) {
+				if (
+					!app ||
+					!videoEffectsContainer ||
+					!videoContainer ||
+					!cursorContainer ||
+					!cameraContainer ||
+					video.videoWidth === 0 ||
+					video.videoHeight === 0
+				)
+					return;
 
-			const videoSprite = new Sprite(videoTexture);
-			videoSpriteRef.current = videoSprite;
+				const source = previewVideoSourceRef.current.getSource();
+				videoTexture = Texture.from(source);
+				videoSprite = new Sprite(videoTexture);
+				videoSpriteRef.current = videoSprite;
 
-			const maskGraphics = new Graphics();
-			videoContainer.addChild(videoSprite);
-			cameraContainer.addChild(maskGraphics);
-			videoEffectsContainer.mask = maskGraphics;
-			maskGraphicsRef.current = maskGraphics;
-			if (cursorOverlayRef.current) {
-				cursorContainer.addChild(cursorOverlayRef.current.container);
+				maskGraphics = new Graphics();
+				videoContainer.addChild(videoSprite);
+				cameraContainer.addChild(maskGraphics);
+				videoEffectsContainer.mask = maskGraphics;
+				maskGraphicsRef.current = maskGraphics;
+				if (cursorOverlayRef.current) {
+					cursorContainer.addChild(cursorOverlayRef.current.container);
+				}
 			}
 
 			animationStateRef.current = createPlaybackAnimationState();
@@ -2000,53 +2137,73 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 				video.removeEventListener("seeking", handleSeeking);
 				dispose();
 
-				videoEffectsContainer.mask = null;
-				videoContainer.mask = null;
-				destroyPixiContainer(videoSprite);
-				destroyPixiContainer(maskGraphics);
+				if (videoEffectsContainer && videoContainer) {
+					videoEffectsContainer.mask = null;
+					videoContainer.mask = null;
+				}
+				if (videoSprite) destroyPixiContainer(videoSprite);
+				if (maskGraphics) destroyPixiContainer(maskGraphics);
 				maskGraphicsRef.current = null;
-				if (!videoTexture.destroyed) videoTexture.destroy(false);
-				previewVideoSourceRef.current.suspend();
+				if (videoTexture && !videoTexture.destroyed) videoTexture.destroy(false);
+				if (shouldUsePixiPreview) previewVideoSourceRef.current.suspend();
 
 				videoSpriteRef.current = null;
 			};
-		}, [onPlayStateChange, onTimeUpdate, pixiReady, videoReady]);
+		}, [
+			onPlayStateChange,
+			onTimeUpdate,
+			pixiReady,
+			pixiRendererError,
+			previewRenderMode,
+			videoReady,
+		]);
 
 		useEffect(() => {
-			if (!pixiReady || !videoReady) return;
+			const usePixiPreview = previewRenderMode === "pixi" && !pixiRendererError;
+			if ((!pixiReady && !pixiRendererError) || !videoReady) return;
 
 			const app = appRef.current;
 			const videoSprite = videoSpriteRef.current;
 			const videoEffectsContainer = videoEffectsContainerRef.current;
 			const videoContainer = videoContainerRef.current;
-			if (!app || !videoSprite || !videoEffectsContainer || !videoContainer) return;
+			if (
+				(usePixiPreview &&
+					(!app || !videoSprite || !videoEffectsContainer || !videoContainer)) ||
+				(!usePixiPreview && !nativePreviewFrameRef.current)
+			) {
+				return;
+			}
 
 			const applyTransform = (
 				transform: { scale: number; x: number; y: number },
 				focus: ZoomFocus,
 			) => {
-				const cameraContainer = cameraContainerRef.current;
-				if (!cameraContainer) return;
-
 				const state = animationStateRef.current;
+				let appliedTransform = transform;
+				if (usePixiPreview) {
+					const cameraContainer = cameraContainerRef.current;
+					if (!cameraContainer) return;
 
-				const appliedTransform = applyZoomTransform({
-					cameraContainer,
-					zoomBlurFilter: zoomBlurFilterRef.current,
-					motionBlurFilter: motionBlurFilterRef.current,
-					stageSize: stageSizeRef.current,
-					baseMask: baseMaskRef.current,
-					zoomScale: state.scale,
-					zoomProgress: state.progress,
-					focusX: focus.cx,
-					focusY: focus.cy,
-					isPlaying: isPlayingRef.current,
-					motionBlurAmount: zoomMotionBlurRef.current,
-					motionBlurTuning: zoomMotionBlurTuningRef.current,
-					transformOverride: transform,
-					motionBlurState: motionBlurStateRef.current,
-					frameTimeMs: performance.now(),
-				});
+					appliedTransform = applyZoomTransform({
+						cameraContainer,
+						zoomBlurFilter: zoomBlurFilterRef.current,
+						motionBlurFilter: motionBlurFilterRef.current,
+						stageSize: stageSizeRef.current,
+						baseMask: baseMaskRef.current,
+						zoomScale: state.scale,
+						zoomProgress: state.progress,
+						focusX: focus.cx,
+						focusY: focus.cy,
+						isPlaying: isPlayingRef.current,
+						motionBlurAmount: zoomMotionBlurRef.current,
+						motionBlurTuning: zoomMotionBlurTuningRef.current,
+						transformOverride: transform,
+						motionBlurState: motionBlurStateRef.current,
+						frameTimeMs: performance.now(),
+					});
+				} else {
+					updateNativePreviewTransform(transform);
+				}
 
 				state.x = appliedTransform.x;
 				state.y = appliedTransform.y;
@@ -2200,13 +2357,44 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 				}
 			};
 
-			app.ticker.add(ticker);
+			let animationFrame: number | null = null;
+			const scheduleNativeFrame = () => {
+				if (!isPlayingRef.current || suspendRenderingRef.current) return;
+				animationFrame = requestAnimationFrame(() => {
+					animationFrame = null;
+					ticker();
+					scheduleNativeFrame();
+				});
+			};
+
+			if (usePixiPreview && app?.ticker) {
+				app.ticker.add(ticker);
+			} else if (!usePixiPreview) {
+				nativePreviewTickerRef.current = ticker;
+				if (isPlaying && !suspendRendering) {
+					scheduleNativeFrame();
+				}
+			}
+
 			return () => {
-				if (app && app.ticker) {
+				if (usePixiPreview && app?.ticker) {
 					app.ticker.remove(ticker);
 				}
+				if (animationFrame !== null) cancelAnimationFrame(animationFrame);
+				if (!usePixiPreview && nativePreviewTickerRef.current === ticker) {
+					nativePreviewTickerRef.current = null;
+				}
 			};
-		}, [pixiReady, videoReady, applyWebcamBubbleLayout]);
+		}, [
+			applyWebcamBubbleLayout,
+			isPlaying,
+			pixiReady,
+			pixiRendererError,
+			previewRenderMode,
+			suspendRendering,
+			updateNativePreviewTransform,
+			videoReady,
+		]);
 
 		useEffect(() => {
 			const overlay = cursorOverlayRef.current;
@@ -2293,6 +2481,12 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 				const hasData = video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA;
 				if (hasDimensions && hasData) {
 					videoReadyRafRef.current = null;
+					if (previewRenderMode === "pixi" && !canReadVideoFrame(video)) {
+						console.warn(
+							"[VideoPlayback] Video frame cannot be uploaded safely to the GPU; using native preview.",
+						);
+						setPreviewRenderMode("native-fallback");
+					}
 					setVideoReady(true);
 					return;
 				}
@@ -2411,8 +2605,13 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 		// Overscan blurred wallpaper layers so the browser never samples transparent
 		// pixels beyond the preview bounds, which otherwise looks like a vignette.
 		const backgroundBlurOverscan = backgroundBlur > 0 ? Math.ceil(backgroundBlur * 2) : 0;
-		const fallbackVideoClassName = pixiRendererError
-			? "absolute inset-0 h-full w-full object-cover"
+		const useNativePreview =
+			Boolean(pixiRendererError) || previewRenderMode === "native-fallback";
+		const nativePreviewFrameClassName = useNativePreview
+			? "absolute overflow-hidden pointer-events-none"
+			: "pointer-events-none absolute left-0 top-0 h-px w-px overflow-hidden opacity-0";
+		const fallbackVideoClassName = useNativePreview
+			? "absolute max-w-none object-fill"
 			: "pointer-events-none absolute left-0 top-0 h-px w-px opacity-0";
 		const hasRendererFallback = Boolean(pixiRendererError);
 		const nativeAspectRatio = (() => {
@@ -2482,17 +2681,18 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 					}}
 				/>
 				{hasRendererFallback && (
-					<div className="absolute inset-0 z-10 flex items-center justify-center bg-black/60 p-2 text-center">
-						<div className="rounded-md bg-black/70 px-3 py-1.5 text-xs text-white">
-							{`Pixi renderer unavailable on this environment (${pixiRendererBackend ?? "unknown"}).`}
+					<div className="pointer-events-none absolute right-2 top-2 z-20 max-w-[75%] p-2 text-right">
+						<div className="inline-block rounded-md bg-black/70 px-3 py-1.5 text-xs text-white">
+							GPU-accelerated preview is unavailable in this WebKit runtime
+							{pixiRendererBackend ? ` (${pixiRendererBackend})` : ""}; native preview
+							is active.
 							<br />
-							Fallback to 2D native preview so you can continue working while the GPU
-							path is unavailable.
+							This is a runtime limitation, not a GPU hardware failure.
 						</div>
 					</div>
 				)}
 				{/* Only render overlay after PIXI and video are fully initialized */}
-				{pixiReady && videoReady && (
+				{pixiReady && videoReady && previewRenderMode === "pixi" && !pixiRendererError && (
 					<div
 						ref={overlayRef}
 						className="absolute inset-0 select-none"
@@ -2885,40 +3085,45 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 						</div>
 					</div>
 				)}
-				{/* Keep the source video off-screen instead of display:none so the
-					browser continues producing presented frames for Pixi and preview sync. */}
-				<video
-					ref={attachVideo}
-					src={videoPath}
-					className={fallbackVideoClassName}
-					preload="metadata"
-					playsInline
-					aria-hidden="true"
-					onLoadedMetadata={handleLoadedMetadata}
-					onDurationChange={(e) => {
-						onDurationChange(e.currentTarget.duration);
-					}}
-					onError={(e) => {
-						const mediaError = e.currentTarget.error;
-						const code = mediaError?.code;
-						const msg = mediaError?.message;
-						const detail =
-							code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED
-								? "format not supported"
-								: code === MediaError.MEDIA_ERR_NETWORK
-									? "network error"
-									: code === MediaError.MEDIA_ERR_DECODE
-										? "decode error"
-										: msg || `code ${code ?? "unknown"}`;
-						console.error(
-							"[VideoPlayback] Video load error:",
-							detail,
-							"src:",
-							videoPath,
-						);
-						onError(`Failed to load video (${detail})`);
-					}}
-				/>
+				{/* Keep the source video mounted for Pixi; in native mode this frame also
+				    applies crop, padding, and the same camera transform as the renderer. */}
+				<div ref={nativePreviewFrameRef} className={nativePreviewFrameClassName}>
+					<video
+						ref={attachVideo}
+						crossOrigin={
+							requiresAnonymousMediaCors(videoPath) ? "anonymous" : undefined
+						}
+						src={videoPath}
+						className={fallbackVideoClassName}
+						preload="metadata"
+						playsInline
+						aria-hidden="true"
+						onLoadedMetadata={handleLoadedMetadata}
+						onDurationChange={(e) => {
+							onDurationChange(e.currentTarget.duration);
+						}}
+						onError={(e) => {
+							const mediaError = e.currentTarget.error;
+							const code = mediaError?.code;
+							const msg = mediaError?.message;
+							const detail =
+								code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED
+									? "format not supported"
+									: code === MediaError.MEDIA_ERR_NETWORK
+										? "network error"
+										: code === MediaError.MEDIA_ERR_DECODE
+											? "decode error"
+											: msg || `code ${code ?? "unknown"}`;
+							console.error(
+								"[VideoPlayback] Video load error:",
+								detail,
+								"src:",
+								videoPath,
+							);
+							onError(`Failed to load video (${detail})`);
+						}}
+					/>
+				</div>
 			</div>
 		);
 	},

@@ -19,10 +19,19 @@ const UpdateToastWindow = lazy(() =>
 );
 const EditorWindow = lazy(() => import("./components/video-editor/EditorWindow"));
 
+function getWindowType() {
+	return new URLSearchParams(window.location.search).get("windowType") || "";
+}
+
 export default function App() {
-	const [windowType] = useState(
-		() => new URLSearchParams(window.location.search).get("windowType") || "",
-	);
+	const [windowType, setWindowType] = useState(getWindowType);
+
+	useEffect(() => {
+		const handleNavigation = () => setWindowType(getWindowType());
+		window.addEventListener("popstate", handleNavigation);
+		return () => window.removeEventListener("popstate", handleNavigation);
+	}, []);
+
 	const { t } = useI18n();
 	const appIconSrc = "/app-icons/recordly-128.png";
 
@@ -49,14 +58,24 @@ export default function App() {
 			document.documentElement.style.overflow = "visible";
 			document.body.style.overflow = "visible";
 			document.getElementById("root")?.style.setProperty("overflow", "visible");
+		} else {
+			document.documentElement.classList.remove("hud-overlay-window");
+			document.body.classList.remove("hud-overlay-window");
+			document.getElementById("root")?.classList.remove("hud-overlay-window");
+			document.documentElement.style.background = "";
+			document.body.style.background = "";
+			document.getElementById("root")?.style.removeProperty("background");
+			document.documentElement.style.overflow = "";
+			document.body.style.overflow = "";
+			document.getElementById("root")?.style.removeProperty("overflow");
 		}
 	}, [windowType]);
 
 	useEffect(() => {
 		document.title =
 			windowType === "editor"
-				? t("app.editorTitle", "Recordly Editor")
-				: t("app.name", "Recordly");
+				? t("app.editorTitle", "Screen Recorder Editor")
+				: t("app.name", "Screen Recorder");
 	}, [windowType, t]);
 
 	let content;
@@ -82,12 +101,12 @@ export default function App() {
 					<div className="flex items-center gap-4 rounded-2xl border border-foreground/10 bg-foreground/5 px-6 py-5 shadow-2xl shadow-black/30 backdrop-blur-xl">
 						<img
 							src={appIconSrc}
-							alt={t("app.name", "Recordly")}
+							alt={t("app.name", "Screen Recorder")}
 							className="h-12 w-12 rounded-xl"
 						/>
 						<div>
 							<h1 className="text-xl font-semibold tracking-tight">
-								{t("app.name", "Recordly")}
+								{t("app.name", "Screen Recorder")}
 							</h1>
 							<p className="text-sm text-foreground/65">
 								{t("app.subtitle", "Screen recording and editing")}

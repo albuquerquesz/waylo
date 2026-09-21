@@ -11,7 +11,7 @@ import {
 	shouldExpandHudOverlayFallback,
 } from "./hudOverlayBounds";
 import { getHudOverlayTaskbarOptions } from "./hudOverlayWindowOptions";
-import { getPackagedRendererBaseUrl } from "./rendererServer";
+import { ensurePackagedRendererServer, getPackagedRendererBaseUrl } from "./rendererServer";
 
 const electronWindowsDir = path.dirname(fileURLToPath(import.meta.url));
 const nodeRequire = createRequire(import.meta.url);
@@ -116,6 +116,9 @@ function getEditorWindowQuery(): Record<string, string> {
 }
 
 export function isHudOverlayMousePassthroughSupported(): boolean {
+	// Electron's transparent fullscreen window passthrough is unreliable on
+	// Linux (including X11 under this Electron build). Use the bounded HUD
+	// fallback there so it cannot cover and block the user's desktop.
 	return process.platform !== "linux";
 }
 
@@ -312,9 +315,7 @@ function setHudOverlayMousePassthrough(ignore: boolean) {
 	}
 
 	if (!isHudOverlayMousePassthroughSupported()) {
-		if (process.platform !== "linux") {
-			setHudOverlayFallbackExpanded(!ignore);
-		}
+		setHudOverlayFallbackExpanded(!ignore);
 		hudOverlayWindow.setIgnoreMouseEvents(false);
 		return;
 	}
@@ -503,9 +504,11 @@ export function createHudOverlayWindow(): BrowserWindow {
 		// Showing or changing native window state can recreate platform window
 		// flags. Reassert capture protection on both sides of the transition.
 		applyHudOverlayCaptureProtectionToWindow(win, hudOverlayHiddenFromCapture);
-		if (process.platform === "win32") {
+		if (process.platform === "win32" || process.platform === "linux") {
 			// A focusable window is required for a Windows taskbar entry, but the
-			// always-on-top HUD must not steal focus when Recordly starts.
+			// always-on-top HUD must not steal focus when Recordly starts. Linux
+			// also uses the inactive path so launching the HUD does not interrupt
+			// the application the user is currently using.
 			win.showInactive();
 		} else {
 			win.show();
@@ -529,7 +532,7 @@ export function createHudOverlayWindow(): BrowserWindow {
 		}
 	});
 
-	if (isHudOverlayMousePassthroughSupported()) {
+	if (isHudOverlayMousePassthroughSupported() && process.platform !== "linux") {
 		if (hudOverlayRecordingActive) {
 			hudOverlayIgnoringMouse = false;
 			win.setIgnoreMouseEvents(false);
@@ -634,9 +637,7 @@ export function createHudOverlayWindow(): BrowserWindow {
 	if (VITE_DEV_SERVER_URL) {
 		win.loadURL(VITE_DEV_SERVER_URL + "?windowType=hud-overlay");
 	} else {
-		win.loadFile(path.join(RENDERER_DIST, "index.html"), {
-			query: { windowType: "hud-overlay" },
-		});
+		loadPackagedRendererWindow(win, { windowType: "hud-overlay" });
 	}
 
 	return win;
@@ -738,9 +739,7 @@ export function createUpdateToastWindow(): BrowserWindow {
 	if (VITE_DEV_SERVER_URL) {
 		win.loadURL(VITE_DEV_SERVER_URL + "?windowType=update-toast");
 	} else {
-		win.loadFile(path.join(RENDERER_DIST, "index.html"), {
-			query: { windowType: "update-toast" },
-		});
+		loadPackagedRendererWindow(win, { windowType: "update-toast" });
 	}
 
 	return win;
@@ -802,28 +801,37 @@ export function hideUpdateToastWindow(): void {
 function loadPackagedEditorWindow(win: BrowserWindow) {
 	const query = getEditorWindowQuery();
 	const queryString = new URLSearchParams(query).toString();
-	const indexHtmlPath = path.join(RENDERER_DIST, "index.html");
 	const packagedRendererBaseUrl = getPackagedRendererBaseUrl();
 	const webContents = win.webContents;
 
-	const loadFromFile = () => {
+	const loadFromRendererServer = async () => {
 		if (win.isDestroyed()) {
 			return;
 		}
 
-		console.log("[editor-window] load-file", indexHtmlPath);
-		void win.loadFile(indexHtmlPath, { query });
+		try {
+			const baseUrl =
+				getPackagedRendererBaseUrl() ?? (await ensurePackagedRendererServer(RENDERER_DIST));
+			if (win.isDestroyed()) {
+				return;
+			}
+			const targetUrl = `${baseUrl}/?${queryString}`;
+			console.log("[editor-window] load-url", targetUrl);
+			await win.loadURL(targetUrl);
+		} catch (error) {
+			console.error("[editor-window] packaged renderer server failed", error);
+		}
 	};
 
 	if (!packagedRendererBaseUrl) {
-		loadFromFile();
+		void loadFromRendererServer();
 		return;
 	}
 
 	const targetUrl = `${packagedRendererBaseUrl}/?${queryString}`;
 	let settled = false;
 	let timeoutId: NodeJS.Timeout | null = setTimeout(() => {
-		fallbackToFile("load-timeout");
+		void loadFromRendererServer();
 	}, 5000);
 
 	const clearTimeoutIfNeeded = () => {
@@ -850,12 +858,12 @@ function loadPackagedEditorWindow(win: BrowserWindow) {
 
 		settled = true;
 		detachLoadListeners();
-		console.warn("[editor-window] packaged renderer URL failed, falling back to file", {
+		console.warn("[editor-window] packaged renderer URL failed, retrying renderer server", {
 			reason,
 			targetUrl,
 			...details,
 		});
-		loadFromFile();
+		void loadFromRendererServer();
 	};
 
 	const handleDidFailLoad = (
@@ -895,6 +903,28 @@ function loadPackagedEditorWindow(win: BrowserWindow) {
 			error: error instanceof Error ? error.message : String(error),
 		});
 	});
+}
+
+/**
+ * Vite emits absolute /assets URLs. A file:// document cannot resolve those
+ * URLs, so every packaged window must use the same loopback renderer server.
+ */
+function loadPackagedRendererWindow(win: BrowserWindow, query: Record<string, string>) {
+	const queryString = new URLSearchParams(query).toString();
+	void (async () => {
+		try {
+			const baseUrl =
+				getPackagedRendererBaseUrl() ?? (await ensurePackagedRendererServer(RENDERER_DIST));
+			if (win.isDestroyed()) {
+				return;
+			}
+			const targetUrl = `${baseUrl}/?${queryString}`;
+			console.log("[renderer-window] load-url", targetUrl);
+			await win.loadURL(targetUrl);
+		} catch (error) {
+			console.error("[renderer-window] failed to load packaged renderer", error);
+		}
+	})();
 }
 
 export function createEditorWindow(): BrowserWindow {
@@ -1020,9 +1050,7 @@ export function createSourceSelectorWindow(): BrowserWindow {
 	if (VITE_DEV_SERVER_URL) {
 		win.loadURL(VITE_DEV_SERVER_URL + "?windowType=source-selector");
 	} else {
-		win.loadFile(path.join(RENDERER_DIST, "index.html"), {
-			query: { windowType: "source-selector" },
-		});
+		loadPackagedRendererWindow(win, { windowType: "source-selector" });
 	}
 
 	return win;
@@ -1085,9 +1113,7 @@ export function createCountdownWindow(): BrowserWindow {
 	if (VITE_DEV_SERVER_URL) {
 		win.loadURL(VITE_DEV_SERVER_URL + "?windowType=countdown");
 	} else {
-		win.loadFile(path.join(RENDERER_DIST, "index.html"), {
-			query: { windowType: "countdown" },
-		});
+		loadPackagedRendererWindow(win, { windowType: "countdown" });
 	}
 
 	return win;

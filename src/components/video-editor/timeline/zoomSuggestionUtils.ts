@@ -92,6 +92,7 @@ function normalizeTelemetrySample(
 		timeMs: Math.max(0, Math.min(sample.timeMs, totalMs)),
 		cx: Math.max(0, Math.min(sample.cx, 1)),
 		cy: Math.max(0, Math.min(sample.cy, 1)),
+		...(sample.visible === false ? { visible: false } : {}),
 		interactionType: sample.interactionType,
 		cursorType: sample.cursorType,
 	};

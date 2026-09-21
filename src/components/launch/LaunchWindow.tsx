@@ -20,6 +20,7 @@ import { useMicrophoneDevices } from "../../hooks/useMicrophoneDevices";
 import { useScreenRecorder } from "../../hooks/useScreenRecorder";
 import { useVideoDevices } from "../../hooks/useVideoDevices";
 import { supportsHudCaptureProtection } from "../../lib/hudCaptureProtection";
+import { isTauriRuntime } from "../../lib/tauriApi";
 import { Button } from "../ui/button";
 import { HudInteractionContext } from "./contexts/HudInteractionContext";
 import { canToggleFloatingWebcamPreview } from "./floatingWebcamPreview";
@@ -111,12 +112,24 @@ function LaunchWindowContent() {
 		hudOverlayMousePassthroughSupported,
 		platform,
 		appVersion,
+		runtimeCapabilities,
 		hideHudFromCapture,
 		chooseRecordingsDirectory,
 		toggleHudCaptureProtection,
 	} = useLaunchWindowSystemState(preparePermissions);
 
 	const hudCaptureProtectionSupported = supportsHudCaptureProtection(platform ?? "");
+	const unavailableCaptureCapability = runtimeCapabilities
+		? [
+				runtimeCapabilities.portal,
+				runtimeCapabilities.pipewire,
+				runtimeCapabilities.gstreamer,
+				runtimeCapabilities.h264Encoder,
+				runtimeCapabilities.monitorCapture,
+			].find((capability) => !capability.available)
+		: undefined;
+	const captureUnavailableMessage =
+		unavailableCaptureCapability?.userAction ?? unavailableCaptureCapability?.reason ?? null;
 
 	useEffect(() => {
 		if (!selectedDeviceId) {
@@ -223,7 +236,7 @@ function LaunchWindowContent() {
 
 	const idleControls = (
 		<>
-			{platform !== "linux" && (
+			{(platform !== "linux" || isTauriRuntime()) && (
 				<>
 					<SourcePopover
 						selectedSource={selectedSource}
@@ -234,7 +247,7 @@ function LaunchWindowContent() {
 								variant="outline"
 								size="lg"
 								className={`${styles.electronNoDrag} group gap-2 px-3 min-w-0 max-w-[180px] rounded-[11px] font-medium text-[12px] shrink-0 border-[var(--launch-border)] bg-[var(--launch-surface)] text-[var(--launch-text)] hover:border-[var(--launch-border-strong)] hover:bg-[var(--launch-hover)] transition-all ${openId === "sources" ? "border-[var(--launch-border-strong)] bg-[var(--launch-hover)]" : ""}`}
-								title={selectedSource}
+								title={captureUnavailableMessage ?? selectedSource}
 							>
 								<MonitorIcon size={16} className="shrink-0" />
 								<div className="flex-1 min-w-0 overflow-hidden">
@@ -356,8 +369,8 @@ function LaunchWindowContent() {
 								requestOpen("sources");
 							}
 				}
-				disabled={countdownActive}
-				title={t("recording.record")}
+				disabled={countdownActive || Boolean(captureUnavailableMessage)}
+				title={captureUnavailableMessage ?? t("recording.record")}
 			>
 				<div className={styles.recDot} />
 			</button>

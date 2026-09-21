@@ -144,7 +144,7 @@ describe("local media path policy", () => {
 	});
 
 	it("preserves an existing project thumbnail when no replacement is provided", async () => {
-		const projectPath = path.join(tempRoot, "Projects", "demo.recordly");
+		const projectPath = path.join(tempRoot, "Projects", "demo.project");
 		const thumbnailDataUrl = `data:image/png;base64,${Buffer.from("png-thumbnail").toString("base64")}`;
 		await fs.mkdir(path.dirname(projectPath), { recursive: true });
 
@@ -159,7 +159,7 @@ describe("local media path policy", () => {
 
 	it("loads project files that start with a UTF-8 byte order mark", async () => {
 		const videoPath = path.join(tempPath, "recording.mp4");
-		const projectPath = path.join(tempPath, "recording.recordly");
+		const projectPath = path.join(tempPath, "recording.project");
 		await fs.writeFile(videoPath, "test-video");
 		await fs.writeFile(
 			projectPath,
@@ -179,10 +179,31 @@ describe("local media path policy", () => {
 		expect(result.project).toMatchObject({ videoPath });
 	});
 
+	it("rejects project files using removed extensions", async () => {
+		const legacyProjectPath = path.join(tempPath, "legacy.recordly");
+		await fs.writeFile(
+			legacyProjectPath,
+			JSON.stringify({
+				version: 1,
+				videoPath: path.join(tempPath, "recording.mp4"),
+				editor: {},
+			}),
+			"utf-8",
+		);
+
+		const { hasProjectFileExtension, loadProjectFromPath } = await import("./manager");
+
+		expect(hasProjectFileExtension(legacyProjectPath)).toBe(false);
+		await expect(loadProjectFromPath(legacyProjectPath)).resolves.toMatchObject({
+			success: false,
+			message: "Project path must use the .project extension",
+		});
+	});
+
 	it("rejects invalid project payloads before approving media paths", async () => {
 		const downloadsPath = path.join(tempRoot, "Downloads");
 		const videoPath = path.join(downloadsPath, "recording.mp4");
-		const projectPath = path.join(tempPath, "invalid.recordly");
+		const projectPath = path.join(tempPath, "invalid.project");
 		await fs.mkdir(downloadsPath, { recursive: true });
 		await fs.writeFile(videoPath, "test-video");
 		await fs.writeFile(
@@ -206,7 +227,7 @@ describe("local media path policy", () => {
 		const downloadsPath = path.join(tempRoot, "Downloads");
 		const videoPath = path.join(tempPath, "recording.mp4");
 		const audioPath = path.join(downloadsPath, "music.ogg");
-		const projectPath = path.join(tempPath, "recording.recordly");
+		const projectPath = path.join(tempPath, "recording.project");
 		await fs.mkdir(downloadsPath, { recursive: true });
 		await fs.writeFile(videoPath, "test-video");
 		await fs.writeFile(audioPath, "test-audio");

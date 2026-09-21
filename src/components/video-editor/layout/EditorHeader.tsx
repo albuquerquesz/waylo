@@ -6,6 +6,7 @@ import {
 import type { CSSProperties, FormEvent, RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import type { useI18n } from "@/contexts/I18nContext";
+import { PROJECT_FILE_SUFFIX } from "@/lib/projectFormat";
 import type { useExportDimensions } from "../export/useExportDimensions";
 import type { useExportSession } from "../export/useExportSession";
 import type { useExportSettings } from "../export/useExportSettings";
@@ -170,7 +171,7 @@ export function EditorHeader(props: Props) {
 							aria-label={t("editor.project.renameInput", "Project name")}
 						/>
 						<span className="shrink-0 text-xs font-medium tracking-tight text-muted-foreground/70">
-							.recordly
+							{PROJECT_FILE_SUFFIX}
 						</span>
 					</form>
 				) : (
@@ -188,7 +189,7 @@ export function EditorHeader(props: Props) {
 							{projectDisplayName}
 						</span>
 						<span className="shrink-0 text-xs font-medium tracking-tight text-muted-foreground/70">
-							.recordly
+							{PROJECT_FILE_SUFFIX}
 						</span>
 					</button>
 				)}

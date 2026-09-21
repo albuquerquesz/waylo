@@ -92,7 +92,7 @@ export default function VideoEditor() {
 		applySessionPresentation,
 	} = ui;
 	const effectiveShowCursor = sessionShowCursorOverride ?? showCursor;
-	const headerLeftControlsPaddingClass = appPlatform === "darwin" ? "pl-[76px]" : "";
+	const headerLeftControlsPaddingClass = "";
 	const { cursorTelemetrySourcePath, autoCaptions, autoCaptionSettings } = timeline;
 	const exportSettings = useExportSettings(initialEditorPreferences, autoCaptions);
 	const {

@@ -203,6 +203,26 @@ function createRenderer() {
 }
 
 describe("ModernFrameRenderer Pixi lifecycle", () => {
+	it("uses WebGL as the safe automatic backend on Linux", async () => {
+		pixiApplicationInstancesMock.length = 0;
+		pixiInitializationErrorsMock.length = 0;
+		vi.stubGlobal("navigator", { platform: "Linux x86_64", gpu: {} });
+
+		try {
+			const renderer = createRenderer() as unknown as {
+				createPixiApplication: (
+					canvas: HTMLCanvasElement,
+				) => Promise<{ backend: "webgl" | "webgpu" }>;
+			};
+
+			await expect(
+				renderer.createPixiApplication({} as HTMLCanvasElement),
+			).resolves.toMatchObject({ backend: "webgl" });
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it("continues to the next backend when failed-init cleanup would throw", async () => {
 		pixiApplicationInstancesMock.length = 0;
 		pixiInitializationErrorsMock.length = 0;
