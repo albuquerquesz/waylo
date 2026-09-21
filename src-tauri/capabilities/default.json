@@ -1,0 +1,7 @@
+{
+	"$schema": "../gen/schemas/desktop-schema.json",
+	"identifier": "default",
+	"description": "Window and runtime permissions for the Wayland desktop app.",
+	"windows": ["main", "editor"],
+	"permissions": ["core:default", "core:window:allow-hide"]
+}

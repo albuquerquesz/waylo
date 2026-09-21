@@ -1,0 +1,848 @@
+use crate::capture::{CaptureSource, PortalSelection};
+use crate::error::AppError;
+use gstreamer as gst;
+use gstreamer::prelude::*;
+use std::os::fd::{AsRawFd, OwnedFd};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+use tracing::warn;
+
+const PIPELINE_MONITOR_POLL: Duration = Duration::from_millis(250);
+const FIRST_FRAME_TIMEOUT: Duration = Duration::from_secs(10);
+
+#[derive(Clone, Debug)]
+pub struct MediaFailure {
+    pub code: String,
+    pub message: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct MediaStopReport {
+    pub failure: Option<MediaFailure>,
+}
+
+pub struct MediaCaptureOptions<'a> {
+    pub output_path: &'a Path,
+    pub microphone_path: Option<&'a Path>,
+    pub system_audio_path: Option<&'a Path>,
+    pub microphone_node: Option<&'a str>,
+    pub system_audio_node: Option<&'a str>,
+}
+
+struct PipelineHealth {
+    label: String,
+    paused: AtomicBool,
+    intentional_stop: AtomicBool,
+    terminal: AtomicBool,
+    waiting_since: Mutex<Instant>,
+    last_buffer: Mutex<Option<Instant>>,
+    failure: Mutex<Option<MediaFailure>>,
+}
+
+impl PipelineHealth {
+    fn new(label: impl Into<String>) -> Arc<Self> {
+        Arc::new(Self {
+            label: label.into(),
+            paused: AtomicBool::new(false),
+            intentional_stop: AtomicBool::new(false),
+            terminal: AtomicBool::new(false),
+            waiting_since: Mutex::new(Instant::now()),
+            last_buffer: Mutex::new(None),
+            failure: Mutex::new(None),
+        })
+    }
+
+    fn record_buffer(&self) {
+        if let Ok(mut last_buffer) = self.last_buffer.lock() {
+            *last_buffer = Some(Instant::now());
+        }
+    }
+
+    fn set_paused(&self, paused: bool) {
+        self.paused.store(paused, Ordering::Release);
+        if !paused {
+            if let Ok(mut waiting_since) = self.waiting_since.lock() {
+                *waiting_since = Instant::now();
+            }
+            if let Ok(mut last_buffer) = self.last_buffer.lock() {
+                *last_buffer = None;
+            }
+        }
+    }
+
+    fn request_stop(&self) {
+        self.intentional_stop.store(true, Ordering::Release);
+    }
+
+    fn is_intentional_stop(&self) -> bool {
+        self.intentional_stop.load(Ordering::Acquire)
+    }
+
+    fn is_terminal(&self) -> bool {
+        self.terminal.load(Ordering::Acquire)
+    }
+
+    fn failure(&self) -> Option<MediaFailure> {
+        self.failure.lock().ok().and_then(|failure| failure.clone())
+    }
+
+    fn fail(&self, code: &str, message: impl Into<String>) {
+        let mut failure = match self.failure.lock() {
+            Ok(failure) => failure,
+            Err(_) => return,
+        };
+        if failure.is_none() {
+            let message = message.into();
+            warn!(pipeline = %self.label, code, message = %message, "media pipeline failure");
+            *failure = Some(MediaFailure {
+                code: code.to_owned(),
+                message,
+            });
+        }
+    }
+
+    fn mark_eos(&self) {
+        self.terminal.store(true, Ordering::Release);
+        if !self.is_intentional_stop() {
+            self.fail(
+                "media_unexpected_eos",
+                format!(
+                    "{} pipeline emitted EOS before recording stopped",
+                    self.label
+                ),
+            );
+        }
+    }
+
+    fn mark_error(&self, message: String) {
+        self.terminal.store(true, Ordering::Release);
+        self.fail("media_pipeline_error", message);
+    }
+
+    fn check_for_stall(&self) {
+        if self.paused.load(Ordering::Acquire)
+            || self.intentional_stop.load(Ordering::Acquire)
+            || self.is_terminal()
+            || self.failure().is_some()
+        {
+            return;
+        }
+
+        // PipeWire may legitimately stop sending source buffers when a
+        // captured surface has no damage. imagefreeze keeps the encoded
+        // timeline alive in that case, so after the first downstream buffer
+        // the final duration check is more reliable than a wall-clock
+        // watchdog. Only fail when the pipeline never produced its first
+        // frame at all.
+        let has_buffer = self
+            .last_buffer
+            .lock()
+            .ok()
+            .and_then(|last_buffer| *last_buffer)
+            .is_some();
+        if !has_buffer
+            && self
+                .waiting_since
+                .lock()
+                .map(|waiting_since| waiting_since.elapsed() >= FIRST_FRAME_TIMEOUT)
+                .unwrap_or(false)
+        {
+            self.fail(
+                "media_stalled",
+                format!(
+                    "{} pipeline did not deliver its first video frame",
+                    self.label
+                ),
+            );
+        }
+    }
+}
+
+struct PipelineMonitor {
+    stop: Arc<AtomicBool>,
+    handle: Option<JoinHandle<()>>,
+}
+
+impl PipelineMonitor {
+    fn start(pipeline: &gst::Pipeline, health: Arc<PipelineHealth>) -> Result<Self, AppError> {
+        let bus = pipeline
+            .bus()
+            .ok_or_else(|| AppError::Media("media pipeline has no bus".to_owned()))?;
+        let stop = Arc::new(AtomicBool::new(false));
+        let thread_stop = Arc::clone(&stop);
+        let handle = thread::Builder::new()
+            .name(format!("{}-monitor", health.label))
+            .spawn(move || {
+                while !thread_stop.load(Ordering::Acquire) {
+                    if let Some(message) = bus.timed_pop(Some(gst::ClockTime::from_mseconds(
+                        PIPELINE_MONITOR_POLL.as_millis() as u64,
+                    ))) {
+                        match message.view() {
+                            gst::MessageView::Error(error) => {
+                                health.mark_error(format!(
+                                    "{}: {} ({:?})",
+                                    health.label,
+                                    error.error(),
+                                    error.debug()
+                                ));
+                                break;
+                            }
+                            gst::MessageView::Eos(_) => {
+                                health.mark_eos();
+                                break;
+                            }
+                            gst::MessageView::Warning(warning) => {
+                                warn!(
+                                    pipeline = %health.label,
+                                    message = %warning.error(),
+                                    debug = ?warning.debug(),
+                                    "media pipeline warning"
+                                );
+                            }
+                            _ => {}
+                        }
+                    }
+                    health.check_for_stall();
+                }
+            })
+            .map_err(|error| {
+                AppError::Media(format!("could not monitor media pipeline: {error}"))
+            })?;
+        Ok(Self {
+            stop,
+            handle: Some(handle),
+        })
+    }
+
+    fn shutdown(mut self) {
+        self.stop.store(true, Ordering::Release);
+        if let Some(handle) = self.handle.take() {
+            let _ = handle.join();
+        }
+    }
+}
+
+pub struct MediaRecorder {
+    pipeline: gst::Pipeline,
+    audio_pipelines: Vec<gst::Pipeline>,
+    pause_gates: Vec<gst::Element>,
+    video_health: Arc<PipelineHealth>,
+    video_monitor: Option<PipelineMonitor>,
+    output_path: PathBuf,
+    microphone_path: Option<PathBuf>,
+    system_audio_path: Option<PathBuf>,
+    // Keep the portal-provided remote alive for as long as pipewiresrc uses it.
+    _remote_fd: OwnedFd,
+}
+
+impl MediaRecorder {
+    pub fn start(
+        selection: PortalSelection,
+        source: &CaptureSource,
+        fps: u32,
+        options: MediaCaptureOptions<'_>,
+    ) -> Result<Self, AppError> {
+        configure_gstreamer_plugin_path();
+        gst::init().map_err(|error| AppError::Media(error.to_string()))?;
+
+        let crop = crop_fragment(source, &selection)?;
+        let even_dimensions = even_dimensions_fragment(source, &selection)?;
+        let encoder = select_h264_encoder(fps)?;
+        let named_encoder = format!("{encoder} name=video_encoder");
+        let encoder_input_caps =
+            if encoder.starts_with("x264enc") || encoder.starts_with("openh264enc") {
+                format!("video/x-raw,format=I420,framerate={fps}/1 ! ")
+            } else {
+                format!("video/x-raw,framerate={fps}/1 ! ")
+            };
+        let location = escape_gst_string(&options.output_path.to_string_lossy());
+        let description = format!(
+            concat!(
+                // Keep a portal disconnect from injecting an early EOS into
+                // the muxer. The explicit stop below sends EOS downstream
+                // after the pause gate is open, and MediaStore validation
+                // rejects an unusable or zero-duration artifact.
+                "pipewiresrc name=screen_source fd={} path={} do-timestamp=true automatic-eos=false on-disconnect=none keepalive-time=1000 use-bufferpool=false always-copy=true ! ",
+                "video/x-raw ! ",
+                "queue name=video_input_queue ! videoconvert ! {} ! {} ! ",
+                "imagefreeze name=video_freeze is-live=true allow-replace=true ! ",
+                "valve name=video_pause_gate drop=false drop-mode=transform-to-gap ! ",
+                "queue name=video_output_queue ! videorate max-rate={} drop-only=false ! ",
+                "{}{} ! ",
+                "h264parse ! mp4mux faststart=true ! filesink location=\"{}\"",
+            ),
+            selection.remote_fd.as_raw_fd(),
+            selection.node_id,
+            crop,
+            even_dimensions,
+            fps,
+            encoder_input_caps,
+                named_encoder,
+            location,
+        );
+        tracing::info!(encoder = %encoder, fps, "starting GStreamer capture pipeline");
+
+        let element =
+            gst::parse::launch(&description).map_err(|error| AppError::Media(error.to_string()))?;
+        let pipeline = element
+            .downcast::<gst::Pipeline>()
+            .map_err(|_| AppError::Media("capture pipeline is not a pipeline".to_owned()))?;
+        let video_pause_gate = pipeline
+            .by_name("video_pause_gate")
+            .ok_or_else(|| AppError::Media("capture pause gate is missing".to_owned()))?;
+        let video_health = PipelineHealth::new("capture");
+        attach_buffer_probe(&pipeline, "video_output_queue", &video_health)?;
+        set_pipeline_playing(&pipeline, "capture")?;
+        let video_monitor = PipelineMonitor::start(&pipeline, Arc::clone(&video_health))?;
+
+        let mut audio_pipelines = Vec::new();
+        let mut pause_gates = vec![video_pause_gate];
+        let mut microphone_output_path = None;
+        let mut system_audio_output_path = None;
+        for (kind, node, path) in [
+            (
+                "microphone",
+                options.microphone_node,
+                options.microphone_path,
+            ),
+            (
+                "system audio",
+                options.system_audio_node,
+                options.system_audio_path,
+            ),
+        ] {
+            let Some(node) = node.filter(|value| !value.trim().is_empty()) else {
+                continue;
+            };
+            let Some(path) = path else {
+                warn!(
+                    kind,
+                    "audio path was not allocated; continuing without track"
+                );
+                continue;
+            };
+            match start_audio_pipeline(node, path) {
+                Ok(audio_pipeline) => {
+                    let audio_pause_gate = audio_pipeline
+                        .by_name("audio_pause_gate")
+                        .ok_or_else(|| AppError::Media(format!("{kind} pause gate is missing")))?;
+                    audio_pipelines.push(audio_pipeline);
+                    pause_gates.push(audio_pause_gate);
+                    if kind == "microphone" {
+                        microphone_output_path = Some(path.to_path_buf());
+                    } else {
+                        system_audio_output_path = Some(path.to_path_buf());
+                    }
+                }
+                Err(error) => {
+                    warn!(kind, %error, "audio capture unavailable; continuing without track")
+                }
+            }
+        }
+
+        Ok(Self {
+            pipeline,
+            audio_pipelines,
+            pause_gates,
+            video_health,
+            video_monitor: Some(video_monitor),
+            output_path: options.output_path.to_path_buf(),
+            microphone_path: microphone_output_path,
+            system_audio_path: system_audio_output_path,
+            _remote_fd: selection.remote_fd,
+        })
+    }
+
+    pub fn microphone_path(&self) -> Option<&Path> {
+        self.microphone_path.as_deref()
+    }
+
+    pub fn system_audio_path(&self) -> Option<&Path> {
+        self.system_audio_path.as_deref()
+    }
+
+    pub fn pause(&self) -> Result<(), AppError> {
+        for gate in &self.pause_gates {
+            gate.set_property("drop", true);
+        }
+        self.video_health.set_paused(true);
+        Ok(())
+    }
+
+    pub fn resume(&self) -> Result<(), AppError> {
+        for gate in &self.pause_gates {
+            gate.set_property("drop", false);
+        }
+        self.video_health.set_paused(false);
+        Ok(())
+    }
+
+    pub fn stop(&mut self) -> Result<MediaStopReport, AppError> {
+        // A paused session is implemented by gates while the pipelines remain
+        // PLAYING. Open the gates before EOS so finalization is not blocked by
+        // a downstream element that is still in a paused/drop state.
+        self.resume()?;
+        self.video_health.request_stop();
+        // The monitor owns the pipeline bus while recording. Stop it before
+        // finalization so the EOS/Error message has one deterministic reader.
+        if let Some(video_monitor) = self.video_monitor.take() {
+            video_monitor.shutdown();
+        }
+        if let Some(video_pause_gate) = self.pipeline.by_name("video_pause_gate") {
+            // Stop accepting frames from imagefreeze before sending EOS to
+            // the downstream queue. Otherwise the live source can keep the
+            // queue's serialized event path occupied indefinitely.
+            video_pause_gate.set_property("drop", true);
+        }
+        // Let already queued buffers reach the encoder before its EOS is
+        // delivered. This is enough to flush encoder look-ahead without
+        // waiting on imagefreeze's intentionally unbounded source.
+        thread::sleep(Duration::from_millis(250));
+        // The valve is downstream of imagefreeze. With its drop mode enabled
+        // above, it stops the live source; EOS at the encoder then flushes the
+        // encoder/parser/muxer chain normally.
+        let video_end_point = self.pipeline.by_name("video_encoder");
+        let video_result = stop_pipeline(
+            &self.pipeline,
+            video_end_point.as_ref(),
+            Some(&self.video_health),
+        );
+        let mut audio_error = None;
+        for pipeline in &self.audio_pipelines {
+            let audio_end_gate = pipeline.by_name("audio_pause_gate");
+            if let Err(error) = stop_pipeline(pipeline, audio_end_gate.as_ref(), None) {
+                warn!(%error, "audio pipeline did not finalize cleanly");
+                audio_error.get_or_insert(error);
+            }
+        }
+
+        if let Err(error) = video_result {
+            return Err(AppError::FinalizationFailed(error.to_string()));
+        }
+        if let Some(error) = audio_error {
+            warn!(%error, "optional audio finalization failed; video remains usable");
+        }
+
+        let output_size = std::fs::metadata(&self.output_path)
+            .map(|metadata| metadata.len())
+            .unwrap_or_default();
+        if output_size == 0 {
+            return Err(AppError::FinalizationFailed(
+                "capture pipeline produced an empty video file".to_owned(),
+            ));
+        }
+        Ok(MediaStopReport {
+            failure: self.video_health.failure(),
+        })
+    }
+}
+
+impl Drop for MediaRecorder {
+    fn drop(&mut self) {
+        self.video_health.request_stop();
+        let _ = self.pipeline.set_state(gst::State::Null);
+        for pipeline in &self.audio_pipelines {
+            let _ = pipeline.set_state(gst::State::Null);
+        }
+        if let Some(video_monitor) = self.video_monitor.take() {
+            video_monitor.shutdown();
+        }
+    }
+}
+
+fn select_h264_encoder(fps: u32) -> Result<String, AppError> {
+    let keyframe_period = fps.saturating_mul(2);
+    for (factory, properties) in [
+        ("vah264enc", "bitrate=18000"),
+        ("vaapih264enc", "bitrate=18000"),
+        ("nvh264enc", "bitrate=18000"),
+    ] {
+        if gst::ElementFactory::find(factory).is_some() {
+            return Ok(format!("{factory} {properties}"));
+        }
+    }
+    if gst::ElementFactory::find("x264enc").is_some() {
+        return Ok(format!(
+            "x264enc tune=zerolatency speed-preset=veryfast bitrate=18000 key-int-max={keyframe_period}"
+        ));
+    }
+    // OpenH264 is the software fallback commonly available in environments
+    // where the x264 GStreamer plugin is not installed.
+    if gst::ElementFactory::find("openh264enc").is_some() {
+        return Ok(
+            "openh264enc usage-type=screen bitrate=18000000 gop-size=120 enable-frame-skip=false multi-thread=0"
+                .to_owned(),
+        );
+    }
+    Err(AppError::Media(
+        "no H.264 encoder is available (install a VA-API, NVENC, or x264 GStreamer plugin)"
+            .to_owned(),
+    ))
+}
+
+pub fn h264_encoder_available() -> bool {
+    configure_gstreamer_plugin_path();
+    if gst::init().is_err() {
+        return false;
+    }
+    [
+        "vah264enc",
+        "vaapih264enc",
+        "nvh264enc",
+        "openh264enc",
+        "x264enc",
+    ]
+    .iter()
+    .any(|factory| gst::ElementFactory::find(factory).is_some())
+}
+
+/// AppImage bundles GStreamer core libraries, but linuxdeploy does not discover
+/// encoder/source plugins that are loaded dynamically. Keep the bundled plugin
+/// directory as the system path and add compatible host plugin directories as a
+/// fallback, so an installed x264/pipewire plugin remains usable on Linux.
+pub fn configure_gstreamer_plugin_path() {
+    let mut paths = std::env::var_os("GST_PLUGIN_PATH_1_0")
+        .into_iter()
+        .flat_map(|value| std::env::split_paths(&value).collect::<Vec<_>>())
+        .collect::<Vec<_>>();
+
+    for path in [
+        "/usr/lib/gstreamer-1.0",
+        "/usr/lib64/gstreamer-1.0",
+        "/usr/lib/x86_64-linux-gnu/gstreamer-1.0",
+        "/usr/lib/aarch64-linux-gnu/gstreamer-1.0",
+    ] {
+        let path = Path::new(path);
+        if path.is_dir() && !paths.iter().any(|existing| existing == path) {
+            paths.push(path.to_path_buf());
+        }
+    }
+
+    if let Ok(joined) = std::env::join_paths(paths) {
+        std::env::set_var("GST_PLUGIN_PATH_1_0", joined);
+    }
+}
+
+fn start_audio_pipeline(node: &str, output_path: &Path) -> Result<gst::Pipeline, AppError> {
+    let device = escape_gst_string(node);
+    let location = escape_gst_string(&output_path.to_string_lossy());
+    let description = format!(
+        concat!(
+            "pulsesrc device=\"{}\" do-timestamp=true ! ",
+            "valve name=audio_pause_gate drop=false drop-mode=transform-to-gap ! ",
+            "queue ! audioconvert ! audioresample ! ",
+            "audio/x-raw,rate=48000,channels=2 ! wavenc ! ",
+            "filesink location=\"{}\"",
+        ),
+        device, location
+    );
+    let element =
+        gst::parse::launch(&description).map_err(|error| AppError::Media(error.to_string()))?;
+    let pipeline = element
+        .downcast::<gst::Pipeline>()
+        .map_err(|_| AppError::Media("audio pipeline is not a pipeline".to_owned()))?;
+    set_pipeline_playing(&pipeline, "audio")?;
+    Ok(pipeline)
+}
+
+fn set_pipeline_playing(pipeline: &gst::Pipeline, label: &str) -> Result<(), AppError> {
+    pipeline
+        .set_state(gst::State::Playing)
+        .map_err(|error| pipeline_state_error(pipeline, label, error))?;
+
+    if let Some(message) = pipeline_bus_error(pipeline, label, 1_000) {
+        let _ = pipeline.set_state(gst::State::Null);
+        eprintln!("GStreamer pipeline error: {message}");
+        return Err(AppError::Media(message));
+    }
+    Ok(())
+}
+
+fn pipeline_state_error(
+    pipeline: &gst::Pipeline,
+    label: &str,
+    state_error: gst::StateChangeError,
+) -> AppError {
+    let bus_error = pipeline_bus_error(pipeline, label, 1_000);
+    let message = bus_error.unwrap_or_else(|| format!("{label}: {state_error}"));
+    eprintln!("GStreamer pipeline error: {message}");
+    let _ = pipeline.set_state(gst::State::Null);
+    AppError::Media(message)
+}
+
+fn pipeline_bus_error(pipeline: &gst::Pipeline, label: &str, timeout_ms: u64) -> Option<String> {
+    let bus = pipeline.bus()?;
+    let message = bus.timed_pop_filtered(
+        gst::ClockTime::from_mseconds(timeout_ms),
+        &[gst::MessageType::Error],
+    )?;
+    match message.view() {
+        gst::MessageView::Error(error) => {
+            Some(format!("{label}: {} ({:?})", error.error(), error.debug()))
+        }
+        _ => None,
+    }
+}
+
+fn stop_pipeline(
+    pipeline: &gst::Pipeline,
+    source: Option<&gst::Element>,
+    health: Option<&PipelineHealth>,
+) -> Result<(), AppError> {
+    if health.is_none_or(|health| !health.is_terminal()) {
+        pipeline
+            .set_state(gst::State::Playing)
+            .map_err(|error| pipeline_state_error(pipeline, "capture resume for stop", error))?;
+    }
+
+    // Do not let a portal disconnect inject a second terminal event while the
+    // explicit EOS is travelling through the downstream gate.
+    if let Some(screen_source) = pipeline.by_name("screen_source") {
+        screen_source.set_property_from_str("on-disconnect", "none");
+    }
+
+    if health.is_none_or(|health| !health.is_terminal()) {
+        tracing::debug!("GStreamer stop: sending EOS");
+        let eos_sent = source
+            .map(|source| source.send_event(gst::event::Eos::new()))
+            .unwrap_or_else(|| pipeline.send_event(gst::event::Eos::new()));
+        tracing::debug!(eos_sent, "GStreamer stop: EOS dispatched");
+        if !eos_sent {
+            tracing::debug!("GStreamer stop EOS was already handled by the pipeline");
+        }
+
+        if let Some(bus) = pipeline.bus() {
+            tracing::debug!("GStreamer stop: waiting for EOS");
+            let message = bus.timed_pop_filtered(
+                gst::ClockTime::from_seconds(5),
+                &[gst::MessageType::Eos, gst::MessageType::Error],
+            );
+            tracing::debug!("GStreamer stop: bus wait completed");
+            match message {
+                Some(message) => match message.view() {
+                    gst::MessageView::Eos(_) => {}
+                    gst::MessageView::Error(error) => {
+                        return Err(AppError::Media(format!(
+                            "GStreamer pipeline error while stopping: {} ({:?})",
+                            error.error(),
+                            error.debug()
+                        )));
+                    }
+                    _ => {
+                        return Err(AppError::Media(
+                            "unexpected GStreamer message while stopping".to_owned(),
+                        ));
+                    }
+                },
+                None => {
+                    return Err(AppError::Media(
+                        "timed out waiting for GStreamer pipeline to finish".to_owned(),
+                    ));
+                }
+            }
+        } else if health.is_some() {
+            return Err(AppError::Media(
+                "media pipeline has no bus while stopping".to_owned(),
+            ));
+        }
+    }
+    tracing::debug!("GStreamer stop: setting pipeline NULL");
+    pipeline
+        .set_state(gst::State::Null)
+        .map(|_| ())
+        .map_err(|error| AppError::Media(error.to_string()))
+}
+
+fn attach_buffer_probe(
+    pipeline: &gst::Pipeline,
+    element_name: &str,
+    health: &Arc<PipelineHealth>,
+) -> Result<(), AppError> {
+    let element = pipeline
+        .by_name(element_name)
+        .ok_or_else(|| AppError::Media(format!("capture element {element_name} is missing")))?;
+    let pad = element.static_pad("sink").ok_or_else(|| {
+        AppError::Media(format!("capture element {element_name} has no sink pad"))
+    })?;
+    let health = Arc::clone(health);
+    pad.add_probe(gst::PadProbeType::BUFFER, move |_pad, info| {
+        if info.buffer().is_some() {
+            health.record_buffer();
+        }
+        gst::PadProbeReturn::Ok
+    })
+    .ok_or_else(|| AppError::Media(format!("could not monitor buffers on {element_name}")))?;
+    Ok(())
+}
+
+fn crop_fragment(source: &CaptureSource, selection: &PortalSelection) -> Result<String, AppError> {
+    let CaptureSource::Region {
+        x,
+        y,
+        width,
+        height,
+    } = source
+    else {
+        return Ok("identity".to_owned());
+    };
+
+    let source_width = selection
+        .width
+        .ok_or_else(|| AppError::Media("portal did not provide stream width".to_owned()))?;
+    let source_height = selection
+        .height
+        .ok_or_else(|| AppError::Media("portal did not provide stream height".to_owned()))?;
+    let crop_x = i64::from(*x) - i64::from(selection.x);
+    let crop_y = i64::from(*y) - i64::from(selection.y);
+    if crop_x < 0 || crop_y < 0 || *width == 0 || *height == 0 {
+        return Err(AppError::InvalidState(
+            "invalid region dimensions".to_owned(),
+        ));
+    }
+
+    let crop_x = u32::try_from(crop_x)
+        .map_err(|_| AppError::InvalidState("invalid region x coordinate".to_owned()))?;
+    let crop_y = u32::try_from(crop_y)
+        .map_err(|_| AppError::InvalidState("invalid region y coordinate".to_owned()))?;
+    let right = source_width.saturating_sub(crop_x.saturating_add(*width));
+    let bottom = source_height.saturating_sub(crop_y.saturating_add(*height));
+    if crop_x.saturating_add(*width) > source_width
+        || crop_y.saturating_add(*height) > source_height
+    {
+        return Err(AppError::InvalidState(
+            "region exceeds selected stream bounds".to_owned(),
+        ));
+    }
+
+    Ok(format!(
+        "videocrop left={} top={} right={} bottom={} ! video/x-raw",
+        crop_x, crop_y, right, bottom
+    ))
+}
+
+fn even_dimensions_fragment(
+    source: &CaptureSource,
+    selection: &PortalSelection,
+) -> Result<String, AppError> {
+    let (width, height) = match source {
+        CaptureSource::Monitor | CaptureSource::Window => (
+            selection
+                .width
+                .ok_or_else(|| AppError::Media("portal did not provide stream width".to_owned()))?,
+            selection.height.ok_or_else(|| {
+                AppError::Media("portal did not provide stream height".to_owned())
+            })?,
+        ),
+        CaptureSource::Region { width, height, .. } => (*width, *height),
+    };
+
+    if width < 2 || height < 2 {
+        return Err(AppError::Media(format!(
+            "capture stream is too small for H.264 encoding ({width}x{height})"
+        )));
+    }
+
+    let right = width % 2;
+    let bottom = height % 2;
+    if right == 0 && bottom == 0 {
+        return Ok("identity".to_owned());
+    }
+
+    tracing::debug!(
+        source = ?source,
+        width,
+        height,
+        output_width = width - right,
+        output_height = height - bottom,
+        "cropping odd capture dimension before H.264 encoding"
+    );
+    Ok(format!(
+        "videocrop right={} bottom={} ! video/x-raw",
+        right, bottom
+    ))
+}
+
+fn escape_gst_string(value: &str) -> String {
+    value.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{even_dimensions_fragment, PipelineHealth, FIRST_FRAME_TIMEOUT};
+    use crate::capture::{CaptureSource, PortalSelection};
+    use std::fs::File;
+    use std::time::{Duration, Instant};
+
+    fn selection(width: u32, height: u32) -> PortalSelection {
+        PortalSelection {
+            node_id: 1,
+            remote_fd: File::open("/dev/null")
+                .expect("test should open /dev/null")
+                .into(),
+            x: 0,
+            y: 0,
+            position: Some((0, 0)),
+            width: Some(width),
+            height: Some(height),
+        }
+    }
+
+    #[test]
+    fn intentional_eos_is_not_reported_as_recording_failure() {
+        let health = PipelineHealth::new("test");
+        health.request_stop();
+        health.mark_eos();
+
+        assert!(health.is_terminal());
+        assert!(health.failure().is_none());
+    }
+
+    #[test]
+    fn unexpected_eos_is_reported() {
+        let health = PipelineHealth::new("test");
+        health.mark_eos();
+
+        assert_eq!(
+            health.failure().expect("EOS should be reported").code,
+            "media_unexpected_eos"
+        );
+    }
+
+    #[test]
+    fn missing_first_frame_is_reported_as_stall() {
+        let health = PipelineHealth::new("test");
+        *health
+            .waiting_since
+            .lock()
+            .expect("health lock should not be poisoned") =
+            Instant::now() - FIRST_FRAME_TIMEOUT - Duration::from_secs(1);
+
+        health.check_for_stall();
+
+        assert_eq!(
+            health.failure().expect("stall should be reported").code,
+            "media_stalled"
+        );
+    }
+
+    #[test]
+    fn crops_odd_window_dimensions_before_h264_encoding() {
+        assert_eq!(
+            even_dimensions_fragment(&CaptureSource::Window, &selection(861, 201))
+                .expect("odd window dimensions should be normalized"),
+            "videocrop right=1 bottom=1 ! video/x-raw"
+        );
+    }
+
+    #[test]
+    fn keeps_even_monitor_dimensions_unchanged() {
+        assert_eq!(
+            even_dimensions_fragment(&CaptureSource::Monitor, &selection(1920, 1080))
+                .expect("even monitor dimensions should be accepted"),
+            "identity"
+        );
+    }
+}
