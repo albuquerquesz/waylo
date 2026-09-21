@@ -1,0 +1,410 @@
+import {
+	currentMonitor,
+	getCurrentWindow,
+	LogicalPosition,
+	LogicalSize,
+} from "@tauri-apps/api/window";
+import { getRuntimeErrorMessage } from "./runtime/runtimeErrors";
+import {
+	isTauriRuntime,
+	type TauriAudioDevice,
+	type TauriRecordingSession,
+	tauriApi,
+} from "./tauriApi";
+import { waylandRuntime } from "./waylandRuntime";
+
+type CompatSource = {
+	id: string;
+	name: string;
+	display_id: string;
+	thumbnail: null;
+	appIcon: null;
+	sourceType: "screen" | "window";
+};
+
+const portalSource: CompatSource = {
+	id: "screen:linux-portal",
+	name: "Linux Portal",
+	display_id: "",
+	thumbnail: null,
+	appIcon: null,
+	sourceType: "screen",
+};
+const portalWindowSource: CompatSource = {
+	id: "window:linux-portal",
+	name: "Window (Portal)",
+	display_id: "",
+	thumbnail: null,
+	appIcon: null,
+	sourceType: "window",
+};
+const regionSource: CompatSource = {
+	id: "region:slurp",
+	name: "Region (slurp)",
+	display_id: "",
+	thumbnail: null,
+	appIcon: null,
+	sourceType: "screen",
+};
+
+let selectedSource: CompatSource = portalSource;
+let countdownDelay = 3;
+let recordingPreferences = {
+	microphoneEnabled: false,
+	microphoneDeviceId: undefined as string | undefined,
+	systemAudioEnabled: false,
+	webcamEnabled: false,
+	webcamDeviceId: undefined as string | undefined,
+};
+const sourceListeners = new Set<(source: CompatSource | null) => void>();
+const HUD_WINDOW_SIZE = { width: 860, height: 160 };
+const EXPERIMENTAL_UPDATES_SETTING_KEY = "recordly.experimentalUpdates";
+
+function getTauriAppSetting(key: string) {
+	try {
+		const value = window.localStorage.getItem(key);
+		if (value === null) return null;
+		return JSON.parse(value) as unknown;
+	} catch {
+		return null;
+	}
+}
+
+function setTauriAppSetting(key: string, value: unknown) {
+	try {
+		if (value === undefined) {
+			window.localStorage.removeItem(key);
+		} else {
+			window.localStorage.setItem(key, JSON.stringify(value));
+		}
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+async function configureTauriHudWindow() {
+	if (
+		!isTauriRuntime() ||
+		new URLSearchParams(window.location.search).get("windowType") !== "hud-overlay"
+	) {
+		return;
+	}
+
+	try {
+		const windowHandle = getCurrentWindow();
+		await Promise.all([
+			windowHandle.setDecorations(false),
+			windowHandle.setResizable(false),
+			windowHandle.setAlwaysOnTop(true),
+			windowHandle.setSkipTaskbar(true),
+			windowHandle.setVisibleOnAllWorkspaces(true),
+			windowHandle.setFocus(),
+			windowHandle.setSize(new LogicalSize(HUD_WINDOW_SIZE.width, HUD_WINDOW_SIZE.height)),
+		]);
+
+		const monitor = await currentMonitor();
+		if (monitor) {
+			const x =
+				monitor.position.x + Math.round((monitor.size.width - HUD_WINDOW_SIZE.width) / 2);
+			const y = monitor.position.y + monitor.size.height - HUD_WINDOW_SIZE.height;
+			await windowHandle.setPosition(new LogicalPosition(x, y));
+		}
+	} catch (error) {
+		console.warn("Failed to configure the Tauri HUD window:", error);
+	}
+}
+
+function toCaptureSource(source: CompatSource) {
+	return source.sourceType === "window" || source.id.startsWith("window:")
+		? { kind: "window" as const }
+		: { kind: "monitor" as const };
+}
+
+async function chooseAudioNode(
+	devices: TauriAudioDevice[],
+	kind: TauriAudioDevice["kind"],
+	preferredId?: string,
+) {
+	return (
+		devices.find((device) => device.kind === kind && device.id === preferredId) ??
+		devices.find((device) => device.kind === kind && device.isDefault) ??
+		devices.find((device) => device.kind === kind)
+	)?.id;
+}
+
+async function navigateToWindow(windowType: string) {
+	if (isTauriRuntime() && windowType === "editor") {
+		await waylandRuntime.openEditorForCurrentSession();
+		// Keep the HUD window alive as an independent surface, but remove it
+		// from the editor's workspace once the dedicated opaque window is ready.
+		// Closing it can be rejected by a native close guard while finalization
+		// callbacks are still unwinding; hiding is deterministic and reversible.
+		await getCurrentWindow().hide();
+		return;
+	}
+
+	const url = new URL(window.location.href);
+	if (windowType) {
+		url.searchParams.set("windowType", windowType);
+	} else {
+		url.searchParams.delete("windowType");
+	}
+	window.history.pushState({}, "", url);
+	window.dispatchEvent(new PopStateEvent("popstate"));
+
+	if (!isTauriRuntime()) {
+		return;
+	}
+
+	try {
+		const windowHandle = getCurrentWindow();
+		await windowHandle.show();
+	} catch (error) {
+		console.warn("Failed to configure the Tauri editor window:", error);
+	}
+}
+
+function toBytes(value: ArrayBuffer | Uint8Array) {
+	return value instanceof Uint8Array ? value : new Uint8Array(value);
+}
+
+export function createTauriElectronCompat() {
+	return {
+		getPlatform: tauriApi.getPlatform,
+		getCaptureCapabilities: tauriApi.getCaptureCapabilities,
+		getRuntimeCapabilities: waylandRuntime.getCapabilities,
+		getAppVersion: async () => "1.4.0",
+		getAppSetting: getTauriAppSetting,
+		setAppSetting: setTauriAppSetting,
+		getExperimentalUpdatesEnabled: async () =>
+			getTauriAppSetting(EXPERIMENTAL_UPDATES_SETTING_KEY) === true,
+		setExperimentalUpdatesEnabled: async (enabled: boolean) => ({
+			success: setTauriAppSetting(EXPERIMENTAL_UPDATES_SETTING_KEY, enabled),
+			enabled,
+		}),
+		getSelectedSource: async () => selectedSource,
+		onSelectedSourceChanged: (callback: (source: CompatSource | null) => void) => {
+			sourceListeners.add(callback);
+			return () => sourceListeners.delete(callback);
+		},
+		selectSource: async (source: CompatSource) => {
+			selectedSource = source;
+			for (const listener of sourceListeners) listener(source);
+			return source;
+		},
+		getSources: async () => [portalSource, portalWindowSource, regionSource],
+		showSourceHighlight: async () => ({ success: true }),
+		openSourceSelector: async () => undefined,
+		getRecordingsDirectory: async () => ({
+			success: true,
+			path: await tauriApi.getRecordingsDirectory(),
+		}),
+		chooseRecordingsDirectory: async () => ({ canceled: true, success: false }),
+		getHudOverlayMousePassthroughSupported: async () => ({
+			success: true,
+			supported: false,
+		}),
+		getHudOverlayCaptureProtection: async () => ({ success: true, enabled: true }),
+		setHudOverlayCaptureProtection: async (enabled: boolean) => ({ success: true, enabled }),
+		hudOverlayRendererReady: () => {
+			void configureTauriHudWindow();
+			void tauriApi.focusHyprlandWindow().catch((error) => {
+				console.warn("Failed to focus the Tauri HUD window:", error);
+			});
+		},
+		hudOverlaySetIgnoreMouse: () => undefined,
+		hudOverlaySetSourceSelectionActive: () => undefined,
+		hudOverlaySetWebcamPreviewVisible: () => undefined,
+		hudOverlayHide: () => {
+			void getCurrentWindow().hide();
+		},
+		hudOverlayClose: () => {
+			if (new URLSearchParams(window.location.search).get("windowType") === "hud-overlay") {
+				void getCurrentWindow().close();
+			}
+		},
+		hideOsCursor: async () => ({ success: true }),
+		getRecordingAudioLabConfig: async () => ({
+			browserMicrophoneProfile: "processed",
+			requestedBrowserMicrophoneProfile: null,
+		}),
+		getCountdownDelay: async () => ({ success: true, delay: countdownDelay }),
+		setCountdownDelay: async (delay: number) => {
+			countdownDelay = delay;
+			return { success: true, delay };
+		},
+		getRecordingPreferences: async () => ({ success: true, ...recordingPreferences }),
+		setRecordingPreferences: async (next: Partial<typeof recordingPreferences>) => {
+			recordingPreferences = { ...recordingPreferences, ...next };
+			return { success: true };
+		},
+		startCountdown: async (seconds: number) => {
+			await new Promise<void>((resolve) =>
+				window.setTimeout(resolve, Math.max(0, seconds) * 1000),
+			);
+			return { success: true, cancelled: false };
+		},
+		cancelCountdown: async () => ({ success: true }),
+		setRecordingState: async () => undefined,
+		onRecordingStateChanged: () => () => undefined,
+		onRecordingInterrupted: () => () => undefined,
+		onStopRecordingFromTray: () => () => undefined,
+		startNativeScreenRecording: async (
+			source: CompatSource,
+			options: {
+				capturesSystemAudio?: boolean;
+				capturesMicrophone?: boolean;
+				microphoneDeviceId?: string;
+			} = {},
+		) => {
+			const devices =
+				options.capturesMicrophone || options.capturesSystemAudio
+					? await tauriApi.listAudioDevices().catch(() => [])
+					: [];
+			const config = {
+				source:
+					source.id === "region:slurp"
+						? await tauriApi.selectRegion()
+						: toCaptureSource(source),
+				fps: 60 as const,
+				// The editor renders the cursor from cursor.json so it can apply
+				// custom assets, smoothing, and click effects. Do not bake the
+				// compositor cursor into the source video as well.
+				cursorMode: "hidden" as const,
+				...(options.capturesMicrophone
+					? {
+							microphoneNode: await chooseAudioNode(
+								devices,
+								"microphone",
+								options.microphoneDeviceId,
+							),
+						}
+					: {}),
+				...(options.capturesSystemAudio
+					? { systemAudioNode: await chooseAudioNode(devices, "system") }
+					: {}),
+			};
+			try {
+				const session = await waylandRuntime.startRecording(config);
+				return {
+					success: true,
+					path: session.artifact?.videoPath,
+					microphoneFallbackRequired: false,
+				};
+			} catch (error) {
+				return { success: false, error: getRuntimeErrorMessage(error) };
+			}
+		},
+		stopNativeScreenRecording: async () => {
+			try {
+				const artifact = await waylandRuntime.stopRecording();
+				return { success: true, path: artifact.videoPath, artifact };
+			} catch (error) {
+				return { success: false, error: getRuntimeErrorMessage(error) };
+			}
+		},
+		pauseNativeScreenRecording: async () => {
+			try {
+				await waylandRuntime.pauseRecording();
+				return { success: true };
+			} catch (error) {
+				return { success: false, error: getRuntimeErrorMessage(error) };
+			}
+		},
+		resumeNativeScreenRecording: async () => {
+			try {
+				await waylandRuntime.resumeRecording();
+				return { success: true };
+			} catch (error) {
+				return { success: false, error: getRuntimeErrorMessage(error) };
+			}
+		},
+		recoverNativeScreenRecording: async () => ({ success: false }),
+		deleteRecordingFile: async (path: string) => tauriApi.deleteRecordingFile(path),
+		pauseCursorCapture: async () => undefined,
+		resumeCursorCapture: async () => undefined,
+		setCurrentVideoPath: async (path: string) => {
+			await tauriApi.setCurrentVideoPath(path);
+			return { success: true };
+		},
+		getCurrentVideoPath: tauriApi.getCurrentVideoPath,
+		setCurrentRecordingSession: async (session: TauriRecordingSession) => {
+			await tauriApi.setCurrentRecordingSession(session);
+			return { success: true };
+		},
+		getCurrentRecordingSession: tauriApi.getCurrentRecordingSession,
+		getVideoAudioFallbackPaths: tauriApi.getVideoAudioFallbackPaths,
+		switchToEditor: async () => navigateToWindow("editor"),
+		getLocalMediaUrl: tauriApi.getLocalMediaUrl,
+		// These Electron callbacks are optional desktop integrations in the editor.
+		// Keep the Tauri runtime mount-safe while the corresponding native features
+		// remain unavailable in the Hyprland-only build.
+		onWhisperSmallModelDownloadProgress: (_callback: (state: unknown) => void) => () =>
+			undefined,
+		getWhisperSmallModelStatus: async () => ({
+			success: true,
+			exists: false,
+			path: null,
+		}),
+		openWhisperExecutablePicker: async () => ({ canceled: true, success: false }),
+		openWhisperModelPicker: async () => ({ canceled: true, success: false }),
+		downloadWhisperSmallModel: async () => ({
+			success: false,
+			error: "Whisper model downloads are not available in the Tauri runtime",
+		}),
+		deleteWhisperSmallModel: async () => ({ success: true }),
+		onMenuLoadProject: () => () => undefined,
+		onMenuSaveProject: () => () => undefined,
+		onMenuSaveProjectAs: () => () => undefined,
+		setHasUnsavedChanges: (_hasUnsavedChanges: boolean) => undefined,
+		onRequestSaveBeforeClose: (_callback: () => unknown) => () => undefined,
+		openVideoFilePicker: async () => ({ canceled: true, success: false }),
+		openProjectFileAtPath: tauriApi.openProjectFileAtPath,
+		listProjectFiles: tauriApi.listProjectFiles,
+		loadCurrentProjectFile: tauriApi.loadCurrentProjectFile,
+		saveProjectFile: (
+			project: unknown,
+			suggestedName?: string,
+			existingProjectPath?: string,
+			_thumbnailDataUrl?: string | null,
+		) => tauriApi.saveProjectFile(project, suggestedName, existingProjectPath),
+		saveProjectFileNamed: (
+			project: unknown,
+			projectName: string,
+			_thumbnailDataUrl?: string | null,
+			mode?: "rename" | "copy",
+		) => tauriApi.saveProjectFileNamed(project, projectName, mode),
+		onRecordingSessionChanged: () => () => undefined,
+		openExternalUrl: async (url: string) => {
+			window.open(url, "_blank", "noopener,noreferrer");
+			return { success: true };
+		},
+		getCursorTelemetry: tauriApi.getCursorTelemetry,
+		saveExportedVideo: async (data: ArrayBuffer | Uint8Array, fileName: string) =>
+			tauriApi.saveExportedVideo(toBytes(data), fileName),
+		writeExportedVideoToPath: async (data: ArrayBuffer | Uint8Array, path: string) =>
+			tauriApi.writeExportedVideoToPath(toBytes(data), path),
+		finalizeExportedVideo: async () => ({
+			success: false,
+			message: "Native temporary export finalization is not available in Tauri yet",
+		}),
+		discardExportedTemp: async () => ({ success: true }),
+		getAnnouncements: async () => null,
+		previewUpdateToast: async () => undefined,
+		getAssetBasePath: async () => null,
+	};
+}
+
+export function installTauriElectronCompat() {
+	if (!isTauriRuntime() || typeof window === "undefined" || window.electronAPI) {
+		return;
+	}
+
+	Object.defineProperty(window, "electronAPI", {
+		configurable: true,
+		enumerable: false,
+		value: createTauriElectronCompat(),
+		writable: false,
+	});
+}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { isTauriRuntime, tauriApi } from "@/lib/tauriApi";
 
 export interface MicrophoneDevice {
 	deviceId: string;
@@ -27,6 +28,28 @@ export function useMicrophoneDevices(enabled: boolean = true, preferredDeviceId?
 			try {
 				setIsLoading(true);
 				setError(null);
+
+				if (isTauriRuntime()) {
+					const nativeDevices = await tauriApi.listAudioDevices();
+					const audioInputs = nativeDevices
+						.filter((device) => device.kind === "microphone")
+						.map((device) => ({
+							deviceId: device.id,
+							label: device.name,
+							groupId: "",
+						}));
+					if (mounted) {
+						setDevices(audioInputs);
+						setSelectedDeviceId(
+							preferredDeviceId &&
+								audioInputs.some((device) => device.deviceId === preferredDeviceId)
+								? preferredDeviceId
+								: (audioInputs[0]?.deviceId ?? "default"),
+						);
+						setIsLoading(false);
+					}
+					return;
+				}
 
 				let allDevices = await navigator.mediaDevices.enumerateDevices();
 				let audioInputs = allDevices

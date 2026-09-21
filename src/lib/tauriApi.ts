@@ -1,0 +1,210 @@
+import { invoke } from "@tauri-apps/api/core";
+
+export type TauriCaptureSource =
+	| { kind: "monitor" }
+	| { kind: "window" }
+	| { kind: "region"; x: number; y: number; width: number; height: number };
+
+export type TauriRecordingConfig = {
+	source: TauriCaptureSource;
+	fps?: 30 | 60;
+	cursorMode?: "embedded" | "metadata" | "hidden";
+	microphoneNode?: string;
+	systemAudioNode?: string;
+	outputDirectory?: string;
+};
+
+export type TauriAudioDevice = {
+	id: string;
+	name: string;
+	kind: "microphone" | "system";
+	isDefault: boolean;
+};
+
+export type TauriRecordingStatus = {
+	sessionId: string;
+	state:
+		| "starting"
+		| "recording"
+		| "paused"
+		| "stopping"
+		| "completed"
+		| "failed"
+		| "cancelling"
+		| "cancelled";
+	videoPath: string;
+	microphonePath?: string | null;
+	systemAudioPath?: string | null;
+	startedAtMs: number;
+	elapsedMs: number;
+	frameRate: number;
+	source: TauriCaptureSource;
+};
+
+export type TauriCaptureCapabilities = {
+	platform: "linux";
+	portalAvailable: boolean;
+	pipewireAvailable: boolean;
+	gstreamerAvailable: boolean;
+	hyprland: boolean;
+	monitor: boolean;
+	window: boolean;
+	region: boolean;
+	microphone: boolean;
+	systemAudio: boolean;
+	cursorPolling: boolean;
+	cursorMetadata: boolean;
+	telemetryPlugin: boolean;
+};
+
+export type TauriRecordingSession = {
+	videoPath: string;
+	webcamPath?: string | null;
+	timeOffsetMs?: number | null;
+	hideOverlayCursorByDefault?: boolean | null;
+};
+
+export type TauriCursorTelemetryPoint = {
+	timeMs: number;
+	cx: number;
+	cy: number;
+	visible?: boolean;
+	interactionType?: string;
+	cursorType?: string;
+};
+
+export type TauriProjectResult = {
+	success: boolean;
+	path?: string | null;
+	project?: unknown;
+	projectId?: string | null;
+	canceled?: boolean;
+	message?: string | null;
+};
+
+export type TauriApi = {
+	getPlatform: () => Promise<string>;
+	focusHyprlandWindow: () => Promise<void>;
+	getCaptureCapabilities: () => Promise<TauriCaptureCapabilities>;
+	listAudioDevices: () => Promise<TauriAudioDevice[]>;
+	getRecordingStatus: () => Promise<TauriRecordingStatus | null>;
+	startRecording: (config: TauriRecordingConfig) => Promise<TauriRecordingStatus>;
+	pauseRecording: () => Promise<TauriRecordingStatus>;
+	resumeRecording: () => Promise<TauriRecordingStatus>;
+	stopRecording: () => Promise<TauriRecordingStatus>;
+	cancelRecording: () => Promise<void>;
+	sampleHyprlandCursor: () => Promise<{ x: number; y: number; sampledAtMs: number }>;
+	getRecordingsDirectory: () => Promise<string>;
+	setCurrentVideoPath: (path: string) => Promise<void>;
+	getCurrentVideoPath: () => Promise<{ success: boolean; path?: string | null }>;
+	setCurrentRecordingSession: (session: TauriRecordingSession) => Promise<void>;
+	getCurrentRecordingSession: () => Promise<{
+		success: boolean;
+		session?: TauriRecordingSession | null;
+	}>;
+	getVideoAudioFallbackPaths: (videoPath: string) => Promise<{
+		success: boolean;
+		paths?: string[];
+		startDelayMsByPath?: Record<string, number>;
+		error?: string;
+	}>;
+	deleteRecordingFile: (path: string) => Promise<void>;
+	selectRegion: () => Promise<Extract<TauriCaptureSource, { kind: "region" }>>;
+	getCursorTelemetry: (videoPath: string) => Promise<{
+		success: boolean;
+		samples: TauriCursorTelemetryPoint[];
+	}>;
+	saveExportedVideo: (
+		bytes: Uint8Array,
+		fileName: string,
+	) => Promise<{
+		success: boolean;
+		path?: string;
+	}>;
+	writeExportedVideoToPath: (
+		bytes: Uint8Array,
+		path: string,
+	) => Promise<{
+		success: boolean;
+		path?: string;
+	}>;
+	saveProjectFile: (
+		project: unknown,
+		suggestedName?: string,
+		existingProjectPath?: string,
+	) => Promise<TauriProjectResult>;
+	saveProjectFileNamed: (
+		project: unknown,
+		projectName: string,
+		mode?: "rename" | "copy",
+	) => Promise<TauriProjectResult>;
+	loadCurrentProjectFile: () => Promise<TauriProjectResult>;
+	openProjectFileAtPath: (path: string) => Promise<TauriProjectResult>;
+	listProjectFiles: () => Promise<{
+		success: boolean;
+		projectsDir?: string;
+		entries: Array<{
+			path: string;
+			name: string;
+			updatedAt: number;
+			thumbnailPath: string | null;
+			isCurrent: boolean;
+			isInProjectsDirectory: boolean;
+		}>;
+	}>;
+	getLocalMediaUrl: (path: string) => Promise<{ success: boolean; url: string }>;
+};
+
+export const isTauriRuntime = (): boolean => {
+	if (typeof window === "undefined") {
+		return false;
+	}
+
+	return (
+		"__TAURI_INTERNALS__" in window ||
+		window.location.protocol === "tauri:" ||
+		window.location.hostname === "tauri.localhost"
+	);
+};
+
+export const tauriApi: TauriApi = {
+	getPlatform: () => invoke("get_platform"),
+	focusHyprlandWindow: () => invoke("focus_hyprland_window"),
+	getCaptureCapabilities: () => invoke("get_capture_capabilities"),
+	listAudioDevices: () => invoke("list_audio_devices"),
+	getRecordingStatus: () => invoke("get_recording_status"),
+	startRecording: (config) => invoke("start_recording", { config }),
+	pauseRecording: () => invoke("pause_recording"),
+	resumeRecording: () => invoke("resume_recording"),
+	stopRecording: () => invoke("stop_recording"),
+	cancelRecording: () => invoke("cancel_recording"),
+	sampleHyprlandCursor: () => invoke("sample_hyprland_cursor"),
+	getRecordingsDirectory: () => invoke("get_recordings_directory"),
+	setCurrentVideoPath: (path) => invoke("set_current_video_path", { path }),
+	getCurrentVideoPath: () => invoke("get_current_video_path"),
+	setCurrentRecordingSession: (session) => invoke("set_current_recording_session", { session }),
+	getCurrentRecordingSession: () => invoke("get_current_recording_session"),
+	getVideoAudioFallbackPaths: (videoPath) =>
+		invoke("get_video_audio_fallback_paths", { videoPath }),
+	deleteRecordingFile: (path) => invoke("delete_recording_file", { path }),
+	selectRegion: () => invoke("select_region"),
+	getCursorTelemetry: (videoPath) => invoke("get_cursor_telemetry", { videoPath }),
+	saveExportedVideo: (bytes, fileName) =>
+		invoke("save_exported_video", { bytes: Array.from(bytes), fileName }),
+	writeExportedVideoToPath: (bytes, path) =>
+		invoke("write_exported_video_to_path", { bytes: Array.from(bytes), path }),
+	saveProjectFile: (project, suggestedName, existingProjectPath) =>
+		invoke("save_project_file", { project, suggestedName, existingProjectPath }),
+	saveProjectFileNamed: (project, projectName, mode) =>
+		invoke("save_project_file_named", { project, projectName, mode }),
+	loadCurrentProjectFile: () => invoke("load_current_project_file"),
+	openProjectFileAtPath: (path) => invoke("open_project_file_at_path", { path }),
+	listProjectFiles: () => invoke("list_project_files"),
+	getLocalMediaUrl: async (path) => {
+		try {
+			return await invoke<{ success: boolean; url: string }>("get_local_media_url", { path });
+		} catch {
+			return { success: false, url: "" };
+		}
+	},
+};
