@@ -98,9 +98,12 @@ import {
 } from "./videoPlayback/cursorFollowCamera";
 import {
 	DEFAULT_CURSOR_CONFIG,
+	interpolateCursorPosition,
 	PixiCursorOverlay,
 	preloadCursorAssets,
 } from "./videoPlayback/cursorRenderer";
+import { getCursorViewportScale } from "./videoPlayback/cursorScale";
+import { projectCursorPositionToViewport } from "./videoPlayback/cursorViewport";
 import { clampFocusToStage as clampFocusToStageUtil } from "./videoPlayback/focusUtils";
 import {
 	computePaddedLayout,
@@ -116,6 +119,7 @@ import {
 	stepSpringValue,
 } from "./videoPlayback/motionSmoothing";
 import { updateOverlayIndicator } from "./videoPlayback/overlayUtils";
+import { cursorSetAssets } from "./videoPlayback/uploadedCursorAssets";
 import {
 	canReadVideoFrame,
 	requiresAnonymousMediaCors,
@@ -190,6 +194,13 @@ type PixiRendererAttempt = {
 	message: string;
 };
 const PIXI_RENDERER_INIT_TIMEOUT_MS = 8_000;
+
+function getNativeCursorAsset(style: CursorStyle) {
+	if (style === "macos") return cursorSetAssets.macos.arrow;
+	if (style === "windows11") return cursorSetAssets.windows11.arrow;
+
+	return cursorSetAssets.tahoe.arrow;
+}
 
 function isCanvasRenderer(application: Application): boolean {
 	const rendererName = application?.renderer?.constructor?.name?.toLowerCase();
@@ -402,6 +413,7 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 		const previewFrameRef = useRef<HTMLDivElement | null>(null);
 		const containerRef = useRef<HTMLDivElement | null>(null);
 		const nativePreviewFrameRef = useRef<HTMLDivElement | null>(null);
+		const nativeCursorRef = useRef<HTMLImageElement | null>(null);
 		const nativePreviewTickerRef = useRef<(() => void) | null>(null);
 		const appRef = useRef<Application | null>(null);
 		const videoSpriteRef = useRef<Sprite | null>(null);
@@ -1066,6 +1078,58 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 			[borderRadius, cropRegion, padding],
 		);
 
+		const updateNativeCursor = useCallback(
+			(transform: { scale: number; x: number; y: number }) => {
+				const cursor = nativeCursorRef.current;
+				const viewport = baseMaskRef.current;
+				if (
+					!cursor ||
+					!showCursorRef.current ||
+					viewport.width <= 0 ||
+					viewport.height <= 0
+				) {
+					if (cursor) cursor.style.display = "none";
+					return;
+				}
+
+				const target = interpolateCursorPosition(
+					cursorTelemetryRef.current,
+					currentTimeRef.current,
+				);
+				if (!target || target.visible === false) {
+					cursor.style.display = "none";
+					return;
+				}
+
+				const projected = projectCursorPositionToViewport(target, viewport.sourceCrop);
+				if (!projected.visible) {
+					cursor.style.display = "none";
+					return;
+				}
+
+				const asset = getNativeCursorAsset(cursorStyleRef.current);
+				const scale = Math.max(0.001, transform.scale);
+				const height =
+					DEFAULT_CURSOR_CONFIG.dotRadius *
+					cursorSizeRef.current *
+					getCursorViewportScale(viewport.width, 0) *
+					scale;
+				const aspectRatio =
+					cursor.naturalHeight > 0 ? cursor.naturalWidth / cursor.naturalHeight : 1;
+				const x =
+					transform.x + scale * (viewport.x + projected.cx * viewport.width) - viewport.x;
+				const y =
+					transform.y +
+					scale * (viewport.y + projected.cy * viewport.height) -
+					viewport.y;
+
+				cursor.style.display = "block";
+				cursor.style.height = `${Math.max(1, height)}px`;
+				cursor.style.transform = `translate3d(${x - asset.fallbackAnchor.x * height * aspectRatio}px, ${y - asset.fallbackAnchor.y * height}px, 0)`;
+			},
+			[],
+		);
+
 		const layoutVideoContent = useCallback(() => {
 			const container = containerRef.current;
 			const app = appRef.current;
@@ -1551,19 +1615,31 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 
 		useEffect(() => {
 			cursorTelemetryRef.current = cursorTelemetry;
-		}, [cursorTelemetry]);
+			if (previewRenderMode === "native-fallback" && !isPlayingRef.current) {
+				nativePreviewTickerRef.current?.();
+			}
+		}, [cursorTelemetry, previewRenderMode]);
 
 		useEffect(() => {
 			showCursorRef.current = showCursor;
-		}, [showCursor]);
+			if (previewRenderMode === "native-fallback" && !isPlayingRef.current) {
+				nativePreviewTickerRef.current?.();
+			}
+		}, [previewRenderMode, showCursor]);
 
 		useEffect(() => {
 			cursorStyleRef.current = cursorStyle;
-		}, [cursorStyle]);
+			if (previewRenderMode === "native-fallback" && !isPlayingRef.current) {
+				nativePreviewTickerRef.current?.();
+			}
+		}, [cursorStyle, previewRenderMode]);
 
 		useEffect(() => {
 			cursorSizeRef.current = cursorSize;
-		}, [cursorSize]);
+			if (previewRenderMode === "native-fallback" && !isPlayingRef.current) {
+				nativePreviewTickerRef.current?.();
+			}
+		}, [cursorSize, previewRenderMode]);
 
 		useEffect(() => {
 			cursorSmoothingRef.current = cursorSmoothing;
@@ -2341,6 +2417,9 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 				}
 
 				applyTransform({ scale: appliedScale, x: appliedX, y: appliedY }, targetFocus);
+				if (!usePixiPreview) {
+					updateNativeCursor({ scale: appliedScale, x: appliedX, y: appliedY });
+				}
 
 				applyWebcamBubbleLayout(animationStateRef.current.appliedScale || 1);
 
@@ -2393,6 +2472,7 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 			previewRenderMode,
 			suspendRendering,
 			updateNativePreviewTransform,
+			updateNativeCursor,
 			videoReady,
 		]);
 
@@ -3123,6 +3203,16 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 							onError(`Failed to load video (${detail})`);
 						}}
 					/>
+					{useNativePreview && (
+						<img
+							ref={nativeCursorRef}
+							src={getNativeCursorAsset(cursorStyle).url}
+							alt=""
+							aria-hidden="true"
+							className="pointer-events-none absolute left-0 top-0 z-10 max-w-none"
+							style={{ display: "none", transformOrigin: "top left" }}
+						/>
+					)}
 				</div>
 			</div>
 		);
