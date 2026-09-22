@@ -79,17 +79,17 @@ export async function getAssetPath(relativePath: string): Promise<string> {
 		}
 	}
 
-	if (isWebContext) {
-		// Dev and browser contexts serve public assets from the site root. Packaged
-		// Electron windows resolve above to the single extraResources asset copy.
-		return `/${encodedRelativePath}`;
-	}
-
 	if (isTauriAppContext && window.location?.href) {
 		// Tauri packages frontendDist into the app origin instead of exposing an
 		// Electron-style resource directory. Resolve the public asset through that
 		// origin so WebKit can load it during canvas-based export as well.
 		return new URL(`/${encodedRelativePath}`, window.location.href).toString();
+	}
+
+	if (isWebContext) {
+		// Dev and browser contexts serve public assets from the site root. Packaged
+		// Electron windows resolve above to the single extraResources asset copy.
+		return `/${encodedRelativePath}`;
 	}
 
 	throw new Error(`Failed to resolve asset base path for ${relativePath}`);

@@ -52,6 +52,20 @@ describe("getAssetPath", () => {
 			"tauri://localhost/wallpapers/levels.jpg",
 		);
 	});
+
+	it("recognizes the HTTPS Tauri production origin before generic web handling", async () => {
+		vi.stubGlobal("window", {
+			location: {
+				protocol: "https:",
+				hostname: "tauri.localhost",
+				href: "https://tauri.localhost/index.html?windowType=editor",
+			},
+		});
+
+		await expect(getAssetPath("wallpapers/levels.jpg")).resolves.toBe(
+			"https://tauri.localhost/wallpapers/levels.jpg",
+		);
+	});
 });
 
 describe("getRenderableAssetUrl", () => {
