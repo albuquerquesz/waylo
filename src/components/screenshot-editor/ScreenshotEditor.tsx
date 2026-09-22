@@ -12,7 +12,7 @@ const defaultDocument = (imagePath: string): ScreenshotDocument => ({
 
 export default function ScreenshotEditor() {
 	const imagePath = new URLSearchParams(window.location.search).get("imagePath") || "";
-	const sidecarPath = imagePath.replace(/\.png$/i, ".screen-recorder.json");
+	const sidecarPath = imagePath.replace(/\.png$/i, ".pico.json");
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const imageRef = useRef<HTMLImageElement | null>(null);
 	const drawingRef = useRef<{ x: number; y: number; points: Array<{ x: number; y: number }> } | null>(null);

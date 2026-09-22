@@ -41,7 +41,7 @@ pub fn capture(mode: ScreenshotMode) -> Result<ScreenshotCaptureResult, AppError
         .as_secs();
     let base = directory.join(format!("Screenshot-{stamp}"));
     let original = base.with_extension("png");
-    let sidecar = PathBuf::from(format!("{}.screen-recorder.json", base.display()));
+    let sidecar = PathBuf::from(format!("{}.pico.json", base.display()));
     let png = capture_png(mode)?;
     atomic_write(&original, &png)?;
     let (width, height) = png_dimensions(&png)

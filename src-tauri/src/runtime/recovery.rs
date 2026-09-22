@@ -180,7 +180,7 @@ mod tests {
     #[test]
     fn classifies_incomplete_manifest_without_deleting_it() {
         let root =
-            std::env::temp_dir().join(format!("screen-recorder-recovery-{}", std::process::id()));
+            std::env::temp_dir().join(format!("pico-recovery-{}", std::process::id()));
         let session = root.join("recording-recovery");
         fs::create_dir_all(&session).expect("session directory should exist");
         let manifest = SessionManifest {

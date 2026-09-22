@@ -216,8 +216,8 @@ npm run desktop:dev
 ### Steps
 
 ```bash
-git clone https://github.com/webadderallorg/Recordly.git screen-recorder
-cd screen-recorder
+git clone https://github.com/webadderallorg/Recordly.git pico
+cd pico
 npm install
 npm run desktop:dev
 ```
@@ -254,20 +254,20 @@ The packaged binary also has an independent screenshot workflow. It does not
 start, stop, or otherwise affect an active recording:
 
 ```bash
-screen-recorder screenshot          # full screen
-screen-recorder screenshot --area   # select an area
+pico screenshot          # full screen
+pico screenshot --area   # select an area
 ```
 
 Each capture is stored under `~/Pictures/Pico/Screenshots`, copied
 to the Wayland clipboard when `wl-copy` is available, and opened in the
 Screenshot Editor. The original PNG remains untouched; annotations and frame
-settings are saved in a neighboring `.screen-recorder.json` file.
+settings are saved in a neighboring `.pico.json` file.
 
 For Hyprland, bind the command directly:
 
 ```ini
-bind = $mainMod, S, exec, screen-recorder screenshot
-bind = $mainMod SHIFT, S, exec, screen-recorder screenshot --area
+bind = $mainMod, S, exec, pico screenshot
+bind = $mainMod SHIFT, S, exec, pico screenshot --area
 ```
 
 ## Edit
