@@ -2669,20 +2669,15 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 			};
 		}, []);
 
-		const isImageUrl =
-			resolvedWallpaperKind === "image" &&
-			Boolean(
-				resolvedWallpaper &&
-					(resolvedWallpaper.startsWith("file://") ||
-						resolvedWallpaper.startsWith("http") ||
-						resolvedWallpaper.startsWith("/") ||
-						resolvedWallpaper.startsWith("data:")),
-			);
-		const backgroundStyle = isImageUrl
-			? { backgroundImage: `url(${resolvedWallpaper || ""})` }
-			: resolvedWallpaperKind === "video"
-				? {}
-				: { background: resolvedWallpaper || "" };
+		// Tauri can expose bundled assets through either its custom `tauri:` scheme
+		// or the `https://tauri.localhost` origin. The image has already been
+		// resolved by kind above, so do not filter it again by URL scheme here.
+		const backgroundStyle =
+			resolvedWallpaperKind === "image" && resolvedWallpaper
+				? { backgroundImage: `url(${JSON.stringify(resolvedWallpaper)})` }
+				: resolvedWallpaperKind === "video"
+					? {}
+					: { background: resolvedWallpaper || "" };
 		// Overscan blurred wallpaper layers so the browser never samples transparent
 		// pixels beyond the preview bounds, which otherwise looks like a vignette.
 		const backgroundBlurOverscan = backgroundBlur > 0 ? Math.ceil(backgroundBlur * 2) : 0;
