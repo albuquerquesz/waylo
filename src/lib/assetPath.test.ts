@@ -38,6 +38,20 @@ describe("getAssetPath", () => {
 			"/wallpapers/tahoe-light.jpg",
 		);
 	});
+
+	it("uses the packaged Tauri app origin for bundled assets", async () => {
+		vi.stubGlobal("window", {
+			location: {
+				protocol: "tauri:",
+				hostname: "localhost",
+				href: "tauri://localhost/index.html?windowType=editor",
+			},
+		});
+
+		await expect(getAssetPath("wallpapers/levels.jpg")).resolves.toBe(
+			"tauri://localhost/wallpapers/levels.jpg",
+		);
+	});
 });
 
 describe("getRenderableAssetUrl", () => {
