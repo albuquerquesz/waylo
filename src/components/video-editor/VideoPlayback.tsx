@@ -2450,6 +2450,7 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 				app.ticker.add(ticker);
 			} else if (!usePixiPreview) {
 				nativePreviewTickerRef.current = ticker;
+				ticker();
 				if (isPlaying && !suspendRendering) {
 					scheduleNativeFrame();
 				}
