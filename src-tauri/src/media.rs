@@ -228,7 +228,7 @@ impl PipelineMonitor {
 pub struct MediaRecorder {
     pipeline: gst::Pipeline,
     audio_pipelines: Vec<gst::Pipeline>,
-    pause_gates: Vec<gst::Element>,
+    video_stop_gate: gst::Element,
     video_health: Arc<PipelineHealth>,
     video_monitor: Option<PipelineMonitor>,
     output_path: PathBuf,
@@ -263,13 +263,13 @@ impl MediaRecorder {
             concat!(
                 // Keep a portal disconnect from injecting an early EOS into
                 // the muxer. The explicit stop below sends EOS downstream
-                // after the pause gate is open, and MediaStore validation
+                // after the stop gate is opened, and MediaStore validation
                 // rejects an unusable or zero-duration artifact.
                 "pipewiresrc name=screen_source fd={} path={} do-timestamp=true automatic-eos=false on-disconnect=none keepalive-time=1000 use-bufferpool=false always-copy=true ! ",
                 "video/x-raw ! ",
                 "queue name=video_input_queue ! videoconvert ! {} ! {} ! ",
                 "imagefreeze name=video_freeze is-live=true allow-replace=true ! ",
-                "valve name=video_pause_gate drop=false drop-mode=transform-to-gap ! ",
+                "valve name=video_stop_gate drop=false drop-mode=transform-to-gap ! ",
                 "queue name=video_output_queue ! videorate max-rate={} drop-only=false ! ",
                 "{}{} ! ",
                 "h264parse ! mp4mux faststart=true ! filesink location=\"{}\"",
@@ -290,16 +290,15 @@ impl MediaRecorder {
         let pipeline = element
             .downcast::<gst::Pipeline>()
             .map_err(|_| AppError::Media("capture pipeline is not a pipeline".to_owned()))?;
-        let video_pause_gate = pipeline
-            .by_name("video_pause_gate")
-            .ok_or_else(|| AppError::Media("capture pause gate is missing".to_owned()))?;
+        let video_stop_gate = pipeline
+            .by_name("video_stop_gate")
+            .ok_or_else(|| AppError::Media("capture stop gate is missing".to_owned()))?;
         let video_health = PipelineHealth::new("capture");
         attach_buffer_probe(&pipeline, "video_output_queue", &video_health)?;
         set_pipeline_playing(&pipeline, "capture")?;
         let video_monitor = PipelineMonitor::start(&pipeline, Arc::clone(&video_health))?;
 
         let mut audio_pipelines = Vec::new();
-        let mut pause_gates = vec![video_pause_gate];
         let mut microphone_output_path = None;
         let mut system_audio_output_path = None;
         for (kind, node, path) in [
@@ -326,11 +325,7 @@ impl MediaRecorder {
             };
             match start_audio_pipeline(node, path) {
                 Ok(audio_pipeline) => {
-                    let audio_pause_gate = audio_pipeline
-                        .by_name("audio_pause_gate")
-                        .ok_or_else(|| AppError::Media(format!("{kind} pause gate is missing")))?;
                     audio_pipelines.push(audio_pipeline);
-                    pause_gates.push(audio_pause_gate);
                     if kind == "microphone" {
                         microphone_output_path = Some(path.to_path_buf());
                     } else {
@@ -346,7 +341,7 @@ impl MediaRecorder {
         Ok(Self {
             pipeline,
             audio_pipelines,
-            pause_gates,
+            video_stop_gate,
             video_health,
             video_monitor: Some(video_monitor),
             output_path: options.output_path.to_path_buf(),
@@ -365,25 +360,30 @@ impl MediaRecorder {
     }
 
     pub fn pause(&self) -> Result<(), AppError> {
-        for gate in &self.pause_gates {
-            gate.set_property("drop", true);
-        }
+        self.transition_recording_pipelines(gst::State::Paused, "pause")?;
         self.video_health.set_paused(true);
         Ok(())
     }
 
     pub fn resume(&self) -> Result<(), AppError> {
-        for gate in &self.pause_gates {
-            gate.set_property("drop", false);
-        }
+        self.transition_recording_pipelines(gst::State::Playing, "resume")?;
         self.video_health.set_paused(false);
         Ok(())
     }
 
+    fn transition_recording_pipelines(
+        &self,
+        target: gst::State,
+        operation: &str,
+    ) -> Result<(), AppError> {
+        let mut pipelines = Vec::with_capacity(self.audio_pipelines.len() + 1);
+        pipelines.push(("capture", &self.pipeline));
+        pipelines.extend(self.audio_pipelines.iter().map(|pipeline| ("audio", pipeline)));
+        transition_pipelines(&pipelines, target, operation)
+    }
+
     pub fn stop(&mut self) -> Result<MediaStopReport, AppError> {
-        // A paused session is implemented by gates while the pipelines remain
-        // PLAYING. Open the gates before EOS so finalization is not blocked by
-        // a downstream element that is still in a paused/drop state.
+        // Resume a paused pipeline before EOS so the encoder can flush normally.
         self.resume()?;
         self.video_health.request_stop();
         // The monitor owns the pipeline bus while recording. Stop it before
@@ -391,12 +391,10 @@ impl MediaRecorder {
         if let Some(video_monitor) = self.video_monitor.take() {
             video_monitor.shutdown();
         }
-        if let Some(video_pause_gate) = self.pipeline.by_name("video_pause_gate") {
-            // Stop accepting frames from imagefreeze before sending EOS to
-            // the downstream queue. Otherwise the live source can keep the
-            // queue's serialized event path occupied indefinitely.
-            video_pause_gate.set_property("drop", true);
-        }
+        // Stop accepting frames from imagefreeze before sending EOS to the
+        // downstream queue. Otherwise the live source can keep the queue's
+        // serialized event path occupied indefinitely.
+        self.video_stop_gate.set_property("drop", true);
         // Let already queued buffers reach the encoder before its EOS is
         // delivered. This is enough to flush encoder look-ahead without
         // waiting on imagefreeze's intentionally unbounded source.
@@ -412,7 +410,7 @@ impl MediaRecorder {
         );
         let mut audio_error = None;
         for pipeline in &self.audio_pipelines {
-            let audio_end_gate = pipeline.by_name("audio_pause_gate");
+            let audio_end_gate = pipeline.by_name("audio_stop_gate");
             if let Err(error) = stop_pipeline(pipeline, audio_end_gate.as_ref(), None) {
                 warn!(%error, "audio pipeline did not finalize cleanly");
                 audio_error.get_or_insert(error);
@@ -438,6 +436,33 @@ impl MediaRecorder {
             failure: self.video_health.failure(),
         })
     }
+}
+
+fn transition_pipelines(
+    pipelines: &[(&str, &gst::Pipeline)],
+    target: gst::State,
+    operation: &str,
+) -> Result<(), AppError> {
+    let restore_state = if target == gst::State::Paused {
+        gst::State::Playing
+    } else {
+        gst::State::Paused
+    };
+    let mut transitioned: Vec<&gst::Pipeline> = Vec::with_capacity(pipelines.len());
+
+    for &(label, pipeline) in pipelines {
+        if let Err(error) = pipeline.set_state(target) {
+            for pipeline in transitioned {
+                let _ = pipeline.set_state(restore_state);
+            }
+            return Err(AppError::Media(format!(
+                "could not {operation} {label} pipeline: {error}"
+            )));
+        }
+        transitioned.push(pipeline);
+    }
+
+    Ok(())
 }
 
 impl Drop for MediaRecorder {
@@ -532,7 +557,7 @@ fn start_audio_pipeline(node: &str, output_path: &Path) -> Result<gst::Pipeline,
     let description = format!(
         concat!(
             "pulsesrc device=\"{}\" do-timestamp=true ! ",
-            "valve name=audio_pause_gate drop=false drop-mode=transform-to-gap ! ",
+            "valve name=audio_stop_gate drop=false drop-mode=transform-to-gap ! ",
             "queue ! audioconvert ! audioresample ! ",
             "audio/x-raw,rate=48000,channels=2 ! wavenc ! ",
             "filesink location=\"{}\"",
@@ -771,9 +796,16 @@ fn escape_gst_string(value: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{even_dimensions_fragment, PipelineHealth, FIRST_FRAME_TIMEOUT};
+    use super::{
+        even_dimensions_fragment, transition_pipelines, PipelineHealth, FIRST_FRAME_TIMEOUT,
+    };
     use crate::capture::{CaptureSource, PortalSelection};
+    use gstreamer as gst;
+    use gstreamer::prelude::*;
     use std::fs::File;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+    use std::thread;
     use std::time::{Duration, Instant};
 
     fn selection(width: u32, height: u32) -> PortalSelection {
@@ -843,6 +875,54 @@ mod tests {
             even_dimensions_fragment(&CaptureSource::Monitor, &selection(1920, 1080))
                 .expect("even monitor dimensions should be accepted"),
             "identity"
+        );
+    }
+
+    #[test]
+    fn pipeline_pause_stops_buffers_and_resume_restarts_them() {
+        gst::init().expect("GStreamer should initialize for the pipeline test");
+        let element = gst::parse::launch(
+            "videotestsrc is-live=true ! video/x-raw,framerate=30/1 ! identity name=probe ! fakesink sync=true",
+        )
+        .expect("test pipeline should parse");
+        let pipeline = element
+            .downcast::<gst::Pipeline>()
+            .expect("test pipeline should be a pipeline");
+        let probe = pipeline.by_name("probe").expect("probe should exist");
+        let pad = probe.static_pad("src").expect("probe should have a source pad");
+        let buffer_count = Arc::new(AtomicUsize::new(0));
+        let count_for_probe = Arc::clone(&buffer_count);
+        pad.add_probe(gst::PadProbeType::BUFFER, move |_pad, _info| {
+            count_for_probe.fetch_add(1, Ordering::Relaxed);
+            gst::PadProbeReturn::Ok
+        })
+        .expect("buffer probe should attach");
+
+        pipeline
+            .set_state(gst::State::Playing)
+            .expect("test pipeline should start");
+        thread::sleep(Duration::from_millis(350));
+        let before_pause = buffer_count.load(Ordering::Relaxed);
+        assert!(before_pause >= 5, "pipeline should produce frames before pause");
+
+        transition_pipelines(&[("test", &pipeline)], gst::State::Paused, "pause")
+            .expect("pipeline pause should succeed");
+        thread::sleep(Duration::from_millis(250));
+        let while_paused = buffer_count.load(Ordering::Relaxed);
+        assert!(
+            while_paused <= before_pause + 1,
+            "pipeline should not keep producing frames while paused"
+        );
+
+        transition_pipelines(&[("test", &pipeline)], gst::State::Playing, "resume")
+            .expect("pipeline resume should succeed");
+        thread::sleep(Duration::from_millis(350));
+        let after_resume = buffer_count.load(Ordering::Relaxed);
+        let _ = pipeline.set_state(gst::State::Null);
+
+        assert!(
+            after_resume >= while_paused + 5,
+            "pipeline should produce frames again after resume"
         );
     }
 }
