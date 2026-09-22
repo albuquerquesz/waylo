@@ -83,6 +83,32 @@ export type TauriProjectResult = {
 	message?: string | null;
 };
 
+export type ScreenshotAnnotation = {
+	id: string;
+	type: "rectangle" | "ellipse" | "arrow" | "pen" | "text";
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+	points?: Array<{ x: number; y: number }>;
+	text?: string;
+	color?: string;
+};
+
+export type ScreenshotDocument = {
+	version: 1;
+	source: { path: string; width: number; height: number };
+	frame: {
+		padding: number;
+		radius: number;
+		shadow: number;
+		background:
+			| { kind: "solid"; color: string }
+			| { kind: "gradient"; from: string; to: string; angle: number };
+	};
+	annotations: ScreenshotAnnotation[];
+};
+
 export type TauriApi = {
 	getPlatform: () => Promise<string>;
 	focusHyprlandWindow: () => Promise<void>;
@@ -154,6 +180,10 @@ export type TauriApi = {
 		}>;
 	}>;
 	getLocalMediaUrl: (path: string) => Promise<{ success: boolean; url: string }>;
+	loadScreenshotDocument: (path: string) => Promise<ScreenshotDocument>;
+	saveScreenshotDocument: (path: string, document: ScreenshotDocument) => Promise<void>;
+	copyScreenshotPng: (bytes: Uint8Array) => Promise<void>;
+	exportScreenshotPng: (bytes: Uint8Array, path: string) => Promise<string>;
 };
 
 export const isTauriRuntime = (): boolean => {
@@ -208,4 +238,8 @@ export const tauriApi: TauriApi = {
 			return { success: false, url: "" };
 		}
 	},
+	loadScreenshotDocument: (path) => invoke("load_screenshot_document", { path }),
+	saveScreenshotDocument: (path, document) => invoke("save_screenshot_document", { path, document }),
+	copyScreenshotPng: (bytes) => invoke("copy_screenshot_png", { bytes: Array.from(bytes) }),
+	exportScreenshotPng: (bytes, path) => invoke("export_screenshot_png", { bytes: Array.from(bytes), path }),
 };

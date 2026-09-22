@@ -18,6 +18,7 @@ const UpdateToastWindow = lazy(() =>
 	})),
 );
 const EditorWindow = lazy(() => import("./components/video-editor/EditorWindow"));
+const ScreenshotEditor = lazy(() => import("./components/screenshot-editor/ScreenshotEditor"));
 
 function getWindowType() {
 	return new URLSearchParams(window.location.search).get("windowType") || "";
@@ -94,6 +95,9 @@ export default function App() {
 			break;
 		case "editor":
 			content = <EditorWindow />;
+			break;
+		case "screenshot-editor":
+			content = <ScreenshotEditor />;
 			break;
 		default:
 			content = (
