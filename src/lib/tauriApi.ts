@@ -85,7 +85,7 @@ export type TauriProjectResult = {
 
 export type ScreenshotAnnotation = {
 	id: string;
-	type: "rectangle" | "ellipse" | "arrow" | "pen" | "text";
+	type: "rectangle" | "ellipse" | "arrow" | "pen" | "highlighter" | "blur" | "text";
 	x: number;
 	y: number;
 	width: number;
