@@ -738,6 +738,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 			webcamPath?: string | null;
 			timeOffsetMs?: number;
 			hideOverlayCursorByDefault?: boolean;
+			showOverlayCursorByDefault?: boolean;
 		},
 		options?: { preserveProjectPath?: boolean },
 	) => {

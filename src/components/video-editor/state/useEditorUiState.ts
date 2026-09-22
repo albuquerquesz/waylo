@@ -9,6 +9,7 @@ import type { VideoPlaybackRef } from "../VideoPlayback";
 
 type SessionPresentation = {
 	hideOverlayCursorByDefault?: boolean;
+	showOverlayCursorByDefault?: boolean;
 	nativeCaptureUnavailable?: boolean;
 };
 
@@ -87,7 +88,13 @@ export function useEditorUiState(
 
 	const applySessionPresentation = useCallback(
 		(session: SessionPresentation | null | undefined) => {
-			setSessionShowCursorOverride(session?.hideOverlayCursorByDefault ? false : null);
+			setSessionShowCursorOverride(
+				session?.showOverlayCursorByDefault
+					? true
+					: session?.hideOverlayCursorByDefault
+						? false
+						: null,
+			);
 			setSessionNativeCaptureUnavailable(Boolean(session?.nativeCaptureUnavailable));
 			setNativeCaptureUnavailableModalOpen(Boolean(session?.nativeCaptureUnavailable));
 		},

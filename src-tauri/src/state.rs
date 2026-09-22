@@ -17,6 +17,8 @@ pub struct RecordingSessionData {
     pub time_offset_ms: Option<i64>,
     #[serde(default)]
     pub hide_overlay_cursor_by_default: Option<bool>,
+    #[serde(default)]
+    pub show_overlay_cursor_by_default: Option<bool>,
 }
 
 #[derive(Clone, Default)]

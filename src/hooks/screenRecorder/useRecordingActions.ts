@@ -238,6 +238,8 @@ export function useRecordingActions({
 									timeOffsetMs: webcamTimeOffsetMs.current,
 									hideOverlayCursorByDefault:
 										hideEditorOverlayCursorByDefault.current,
+									showOverlayCursorByDefault:
+										!hideEditorOverlayCursorByDefault.current,
 								});
 							} catch (sessionError) {
 								console.error(
@@ -283,6 +285,7 @@ export function useRecordingActions({
 						webcamPath,
 						timeOffsetMs: webcamTimeOffsetMs.current,
 						hideOverlayCursorByDefault: hideEditorOverlayCursorByDefault.current,
+						showOverlayCursorByDefault: !hideEditorOverlayCursorByDefault.current,
 					});
 
 					console.log(

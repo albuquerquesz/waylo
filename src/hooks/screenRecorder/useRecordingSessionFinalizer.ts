@@ -29,6 +29,7 @@ export function useRecordingSessionFinalizer({
 			const start = performance.now();
 			console.log("[PERF:RENDERER] Finalize Session & Switch to Editor: STARTED");
 			const hideOverlayCursor = hideEditorOverlayCursorByDefault.current;
+			const showOverlayCursor = !hideOverlayCursor;
 
 			let persisted = false;
 			try {
@@ -38,10 +39,15 @@ export function useRecordingSessionFinalizer({
 						webcamPath,
 						timeOffsetMs: webcamTimeOffsetMs.current,
 						hideOverlayCursorByDefault: hideOverlayCursor,
+						showOverlayCursorByDefault: showOverlayCursor,
 					});
 				} else {
-					await window.electronAPI.setCurrentVideoPath(videoPath, {
+					await window.electronAPI.setCurrentRecordingSession({
+						videoPath,
+						webcamPath: null,
+						timeOffsetMs: 0,
 						hideOverlayCursorByDefault: hideOverlayCursor,
+						showOverlayCursorByDefault: showOverlayCursor,
 					});
 				}
 				persisted = true;

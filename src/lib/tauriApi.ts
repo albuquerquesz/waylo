@@ -62,6 +62,7 @@ export type TauriRecordingSession = {
 	webcamPath?: string | null;
 	timeOffsetMs?: number | null;
 	hideOverlayCursorByDefault?: boolean | null;
+	showOverlayCursorByDefault?: boolean | null;
 };
 
 export type TauriCursorTelemetryPoint = {

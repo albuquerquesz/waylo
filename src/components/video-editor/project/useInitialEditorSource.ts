@@ -9,6 +9,7 @@ import { DEFAULT_WEBCAM_TIME_OFFSET_MS } from "../types";
 
 type SessionPresentation = {
 	hideOverlayCursorByDefault?: boolean;
+	showOverlayCursorByDefault?: boolean;
 	nativeCaptureUnavailable?: boolean;
 };
 

@@ -46,7 +46,11 @@ type Input = {
 	setDuration: Dispatch<SetStateAction<number>>;
 	applySessionPresentation: (
 		session:
-			| { hideOverlayCursorByDefault?: boolean; nativeCaptureUnavailable?: boolean }
+			| {
+					hideOverlayCursorByDefault?: boolean;
+					showOverlayCursorByDefault?: boolean;
+					nativeCaptureUnavailable?: boolean;
+			  }
 			| null
 			| undefined,
 	) => void;

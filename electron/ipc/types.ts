@@ -48,6 +48,7 @@ export type RecordingSessionData = {
 	webcamPath?: string | null;
 	timeOffsetMs?: number;
 	hideOverlayCursorByDefault?: boolean;
+	showOverlayCursorByDefault?: boolean;
 };
 
 export type PauseSegment = {

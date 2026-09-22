@@ -350,6 +350,7 @@ pub fn open_editor_window(
             webcam_path: None,
             time_offset_ms: None,
             hide_overlay_cursor_by_default: None,
+            show_overlay_cursor_by_default: None,
         })?;
     }
 
@@ -398,6 +399,7 @@ pub fn set_current_video_path(
         webcam_path: None,
         time_offset_ms: None,
         hide_overlay_cursor_by_default: None,
+        show_overlay_cursor_by_default: None,
     })
 }
 
