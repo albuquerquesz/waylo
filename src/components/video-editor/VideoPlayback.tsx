@@ -103,6 +103,7 @@ import {
 	preloadCursorAssets,
 } from "./videoPlayback/cursorRenderer";
 import { getCursorViewportScale } from "./videoPlayback/cursorScale";
+import { getCursorRenderTimeMs } from "./videoPlayback/cursorTiming";
 import { projectCursorPositionToViewport } from "./videoPlayback/cursorViewport";
 import { clampFocusToStage as clampFocusToStageUtil } from "./videoPlayback/focusUtils";
 import {
@@ -119,12 +120,12 @@ import {
 	stepSpringValue,
 } from "./videoPlayback/motionSmoothing";
 import { updateOverlayIndicator } from "./videoPlayback/overlayUtils";
-import { cursorSetAssets } from "./videoPlayback/uploadedCursorAssets";
 import {
 	canReadVideoFrame,
 	requiresAnonymousMediaCors,
 } from "./videoPlayback/previewMediaSecurity";
 import { PreviewVideoSource } from "./videoPlayback/previewVideoSource";
+import { cursorSetAssets } from "./videoPlayback/uploadedCursorAssets";
 import { createVideoEventHandlers } from "./videoPlayback/videoEventHandlers";
 import {
 	getWebcamMediaTargetTimeSeconds,
@@ -1094,7 +1095,7 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 
 				const target = interpolateCursorPosition(
 					cursorTelemetryRef.current,
-					currentTimeRef.current,
+					getCursorRenderTimeMs(currentTimeRef.current),
 				);
 				if (!target || target.visible === false) {
 					cursor.style.display = "none";

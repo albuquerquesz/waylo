@@ -23,9 +23,6 @@ export interface CursorSpringTuning {
 
 const CURSOR_SMOOTHING_MIN = 0;
 const CURSOR_SMOOTHING_MAX = 2;
-const CURSOR_SMOOTHING_LEGACY_MAX = 0.5;
-const DEFAULT_CURSOR_STIFFNESS_BOOST = 1.12;
-
 function clampSpringMultiplier(value: number | undefined) {
 	if (typeof value !== "number" || !Number.isFinite(value)) {
 		return 1;
@@ -235,42 +232,20 @@ export function getCursorSpringConfig(
 		);
 	}
 
-	if (clamped <= CURSOR_SMOOTHING_LEGACY_MAX) {
-		const legacyNormalized = Math.min(
-			1,
-			Math.max(
-				0,
-				(clamped - CURSOR_SMOOTHING_MIN) /
-					(CURSOR_SMOOTHING_LEGACY_MAX - CURSOR_SMOOTHING_MIN),
-			),
-		);
-
-		return applyCursorSpringTuning(
-			{
-				stiffness: (760 - legacyNormalized * 420) * DEFAULT_CURSOR_STIFFNESS_BOOST,
-				damping: 34 + legacyNormalized * 24,
-				mass: 0.85 + legacyNormalized * 0.55,
-				restDelta: 0.0002,
-				restSpeed: 0.01,
-			},
-			tuning,
-		);
-	}
-
-	const extendedNormalized = Math.min(
-		1,
-		Math.max(
-			0,
-			(clamped - CURSOR_SMOOTHING_LEGACY_MAX) /
-				(CURSOR_SMOOTHING_MAX - CURSOR_SMOOTHING_LEGACY_MAX),
-		),
-	);
+	// The cursor is sampled asynchronously from the screen capture. A spring
+	// tuned like the old zoom-style curve added 100ms+ of visible lag. Keep the
+	// response critically damped and map the preference to roughly 30-50ms to
+	// reach 90% of a new target.
+	const normalized = clamped / CURSOR_SMOOTHING_MAX;
+	const stiffness = 9000 - normalized * 4500;
+	const mass = 0.45 + normalized * 0.3;
+	const damping = 2 * Math.sqrt(stiffness * mass);
 
 	return applyCursorSpringTuning(
 		{
-			stiffness: (340 - extendedNormalized * 180) * DEFAULT_CURSOR_STIFFNESS_BOOST,
-			damping: 58 + extendedNormalized * 22,
-			mass: 1.35 + extendedNormalized * 0.45,
+			stiffness,
+			damping,
+			mass,
 			restDelta: 0.0002,
 			restSpeed: 0.01,
 		},

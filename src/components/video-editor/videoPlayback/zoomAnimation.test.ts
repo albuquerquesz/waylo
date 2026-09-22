@@ -206,15 +206,26 @@ describe("getCursorSpringConfig", () => {
 
 	it("returns config in legacy range at 0.25", () => {
 		const c = getCursorSpringConfig(0.25);
-		expect(c.stiffness).toBeLessThan(760);
-		expect(c.stiffness).toBeGreaterThan(300);
-		expect(c.mass).toBeGreaterThan(1);
+		expect(c.stiffness).toBeGreaterThan(8_000);
+		expect(c.damping).toBeCloseTo(2 * Math.sqrt(c.stiffness * c.mass), 6);
 	});
 
 	it("returns config in extended range at 1.5", () => {
 		const c = getCursorSpringConfig(1.5);
-		expect(c.stiffness).toBeLessThan(340);
-		expect(c.mass).toBeGreaterThan(1.6);
+		expect(c.stiffness).toBeGreaterThan(5_000);
+		expect(c.mass).toBeLessThan(0.75);
+	});
+
+	it("reaches a new target quickly without overshooting", () => {
+		const state = createSpringState(0);
+		const config = getCursorSpringConfig(0.67);
+
+		for (let frame = 0; frame < 4; frame += 1) {
+			stepSpringValue(state, 1, 1000 / 60, config);
+		}
+
+		expect(state.value).toBeGreaterThan(0.9);
+		expect(state.value).toBeLessThanOrEqual(1);
 	});
 
 	it("clamps at max smoothing", () => {

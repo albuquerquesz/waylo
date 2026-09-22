@@ -852,6 +852,8 @@ struct CursorTelemetryClock {
     paused_total: Duration,
 }
 
+const CURSOR_POLL_INTERVAL_MS: u64 = 16;
+
 impl CursorTelemetryClock {
     fn elapsed(&self, now: Instant) -> Duration {
         let elapsed = now.saturating_duration_since(self.started);
@@ -901,7 +903,7 @@ impl CursorTelemetryCapture {
                         });
                     }
                 }
-                std::thread::sleep(Duration::from_millis(33));
+                std::thread::sleep(Duration::from_millis(CURSOR_POLL_INTERVAL_MS));
             }
         });
         Some(Self {

@@ -17,6 +17,7 @@ import {
 } from "../types";
 import { getCursorViewportScale } from "./cursorScale";
 import { computeCursorSwayRotation } from "./cursorSway";
+import { clampCursorSpringValue, getCursorRenderTimeMs } from "./cursorTiming";
 import { type CursorViewportRect, projectCursorPositionToViewport } from "./cursorViewport";
 import {
 	type CursorSpringTuning,
@@ -1096,8 +1097,20 @@ export class SmoothedCursorState {
 		this.lastTimeMs = timeMs;
 
 		const springConfig = getCursorSpringConfig(this.smoothingFactor, this.springTuning);
-		this.x = stepSpringValue(this.xSpring, targetX, deltaMs, springConfig);
-		this.y = stepSpringValue(this.ySpring, targetY, deltaMs, springConfig);
+		const previousX = this.x;
+		const previousY = this.y;
+		const nextX = stepSpringValue(this.xSpring, targetX, deltaMs, springConfig);
+		const nextY = stepSpringValue(this.ySpring, targetY, deltaMs, springConfig);
+		this.x = clampCursorSpringValue(nextX, previousX, targetX);
+		this.y = clampCursorSpringValue(nextY, previousY, targetY);
+		if (this.x !== nextX) {
+			this.xSpring.value = this.x;
+			this.xSpring.velocity = 0;
+		}
+		if (this.y !== nextY) {
+			this.ySpring.value = this.y;
+			this.ySpring.velocity = 0;
+		}
 	}
 
 	setSmoothingFactor(smoothingFactor: number): void {
@@ -1358,7 +1371,8 @@ export class PixiCursorOverlay {
 			return;
 		}
 
-		const target = interpolateCursorPosition(samples, timeMs);
+		const renderTimeMs = getCursorRenderTimeMs(timeMs);
+		const target = interpolateCursorPosition(samples, renderTimeMs);
 		if (!target) {
 			this.container.visible = false;
 			this.cursorVisible = false;
@@ -1374,7 +1388,7 @@ export class PixiCursorOverlay {
 		const { cursorType, clickSample, clickBounceProgress, clickProgress } =
 			getCursorVisualState(
 				samples,
-				timeMs,
+				renderTimeMs,
 				this.config.clickBounceDuration,
 				this.config.clickEffectDurationMs,
 			);
@@ -1426,18 +1440,18 @@ export class PixiCursorOverlay {
 		if (shouldShowCursorSprite) {
 			const sameFrameTime =
 				this.lastRenderedTimeMs !== null &&
-				Math.abs(this.lastRenderedTimeMs - timeMs) < 0.0001;
+				Math.abs(this.lastRenderedTimeMs - renderTimeMs) < 0.0001;
 			const hasTimeDiscontinuity =
 				this.lastRenderedTimeMs !== null &&
-				Math.abs(timeMs - this.lastRenderedTimeMs) > CURSOR_TIME_DISCONTINUITY_MS;
+				Math.abs(renderTimeMs - this.lastRenderedTimeMs) > CURSOR_TIME_DISCONTINUITY_MS;
 			shouldFreezeCursorMotion = freeze || hasTimeDiscontinuity;
 
 			if (shouldFreezeCursorMotion) {
 				if (!sameFrameTime || !this.lastRenderedPoint) {
-					this.state.snapTo(projectedTarget.cx, projectedTarget.cy, timeMs);
+					this.state.snapTo(projectedTarget.cx, projectedTarget.cy, renderTimeMs);
 				}
 			} else {
-				this.state.update(projectedTarget.cx, projectedTarget.cy, timeMs);
+				this.state.update(projectedTarget.cx, projectedTarget.cy, renderTimeMs);
 			}
 
 			px = viewport.x + this.state.x * viewport.width;
@@ -1458,7 +1472,7 @@ export class PixiCursorOverlay {
 			1 - Math.sin(clickBounceProgress * Math.PI) * (0.08 * this.config.clickBounce),
 		);
 		const scaledH = h * getCursorStyleSizeMultiplier(this.config.style);
-		const swayRotation = this.updateCursorSway(px, py, timeMs, shouldFreezeCursorMotion);
+		const swayRotation = this.updateCursorSway(px, py, renderTimeMs, shouldFreezeCursorMotion);
 
 		drawClickEffectGraphics(
 			this.clickRingGraphics,
@@ -1547,9 +1561,9 @@ export class PixiCursorOverlay {
 			this.customCursorSprite.rotation = swayRotation;
 		}
 
-		this.applyCursorMotionBlur(px, py, timeMs, shouldFreezeCursorMotion);
+		this.applyCursorMotionBlur(px, py, renderTimeMs, shouldFreezeCursorMotion);
 		this.lastRenderedPoint = shouldShowCursorSprite ? { px, py } : null;
-		this.lastRenderedTimeMs = timeMs;
+		this.lastRenderedTimeMs = renderTimeMs;
 	}
 
 	private updateCursorSway(px: number, py: number, timeMs: number, freeze: boolean) {
@@ -1656,20 +1670,21 @@ export function drawCursorOnCanvas(
 ): void {
 	if (samples.length === 0 || viewport.width <= 0 || viewport.height <= 0) return;
 
-	const target = interpolateCursorPosition(samples, timeMs);
+	const renderTimeMs = getCursorRenderTimeMs(timeMs);
+	const target = interpolateCursorPosition(samples, renderTimeMs);
 	if (!target || target.visible === false) return;
 
 	const projectedTarget = projectCursorPositionToViewport(target, viewport.sourceCrop);
 	if (!projectedTarget.visible) return;
 
-	smoothedState.update(projectedTarget.cx, projectedTarget.cy, timeMs);
+	smoothedState.update(projectedTarget.cx, projectedTarget.cy, renderTimeMs);
 
 	const px = viewport.x + smoothedState.x * viewport.width;
 	const py = viewport.y + smoothedState.y * viewport.height;
 	const h = config.dotRadius * getCursorViewportScale(viewport.width, config.minViewportScale);
 	const { cursorType, clickSample, clickBounceProgress, clickProgress } = getCursorVisualState(
 		samples,
-		timeMs,
+		renderTimeMs,
 		config.clickBounceDuration,
 		config.clickEffectDurationMs,
 	);

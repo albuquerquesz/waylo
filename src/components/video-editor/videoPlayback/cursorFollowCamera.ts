@@ -1,5 +1,6 @@
 import type { CursorTelemetryPoint, ZoomFocus } from "../types";
 import { interpolateCursorPosition } from "./cursorRenderer";
+import { getCursorRenderTimeMs } from "./cursorTiming";
 import { clampFocusToScale } from "./focusUtils";
 
 /**
@@ -150,7 +151,8 @@ export function computeCursorFollowFocus(
 		return clampedRegionFocus;
 	}
 
-	const cursorPos = interpolateCursorPosition(cursorSamples, timeMs);
+	const renderTimeMs = getCursorRenderTimeMs(timeMs);
+	const cursorPos = interpolateCursorPosition(cursorSamples, renderTimeMs);
 	if (!cursorPos || cursorPos.visible === false) {
 		if (state.initialized) {
 			return { cx: state.focusX, cy: state.focusY };
@@ -169,11 +171,11 @@ export function computeCursorFollowFocus(
 		return { cx: state.frozenFocusX, cy: state.frozenFocusY };
 	}
 
-	const timeWentBackwards = state.initialized && timeMs + 0.5 < state.lastTimeMs;
+	const timeWentBackwards = state.initialized && renderTimeMs + 0.5 < state.lastTimeMs;
 
 	if (!state.initialized || !state.wasZoomed || timeWentBackwards) {
 		const initialFocus = clampedRegionFocus;
-		state.lastTimeMs = timeMs;
+		state.lastTimeMs = renderTimeMs;
 		state.initialized = true;
 		state.wasZoomed = true;
 		state.focusX = initialFocus.cx;
@@ -183,7 +185,7 @@ export function computeCursorFollowFocus(
 		return initialFocus;
 	}
 
-	state.lastTimeMs = timeMs;
+	state.lastTimeMs = renderTimeMs;
 
 	const targetFocus = recenterFocusWhenCursorLeavesSafeZone(
 		{ cx: state.focusX, cy: state.focusY },
