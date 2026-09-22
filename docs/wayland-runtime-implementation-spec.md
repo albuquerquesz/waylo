@@ -6,7 +6,7 @@ Escopo: Linux/Wayland, com Hyprland como ambiente suportado no primeiro marco
 
 ## Objetivo
 
-Concluir a migração do Screen Recorder para um runtime Wayland nativo, preservando o core de produto do Recordly quando ele não estiver acoplado ao Electron.
+Concluir a migração do Pico para um runtime Wayland nativo, preservando o core de produto do Recordly quando ele não estiver acoplado ao Electron.
 
 O primeiro marco é:
 

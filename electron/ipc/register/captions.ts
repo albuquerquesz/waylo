@@ -26,14 +26,14 @@ export function registerCaptionHandlers() {
 			const recordingsDir = await getRecordingsDir();
 			const result = await dialog.showOpenDialog({
 				title: includeProjects
-					? "Import Media or Screen Recorder Project"
+					? "Import Media or Pico Project"
 					: "Select Video File",
 				defaultPath: recordingsDir,
 				filters: [
 					...(includeProjects
 						? [
 								{
-									name: "Media or Screen Recorder Projects",
+									name: "Media or Pico Projects",
 									extensions: [
 										...VIDEO_FILE_EXTENSIONS,
 										...PROJECT_FILE_EXTENSIONS,
@@ -45,7 +45,7 @@ export function registerCaptionHandlers() {
 					...(includeProjects
 						? [
 								{
-									name: "Screen Recorder Projects",
+									name: "Pico Projects",
 									extensions: PROJECT_FILE_EXTENSIONS,
 								},
 							]

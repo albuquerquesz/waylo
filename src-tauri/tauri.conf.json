@@ -1,6 +1,6 @@
 {
 	"$schema": "https://schema.tauri.app/config/2",
-	"productName": "Screen Recorder",
+	"productName": "Pico",
 	"version": "1.4.0",
 	"identifier": "dev.screenrecorder.desktop",
 	"build": {
@@ -15,7 +15,7 @@
 			{
 				"label": "main",
 				"url": "index.html?windowType=hud-overlay",
-				"title": "Screen Recorder",
+				"title": "Pico",
 				"width": 860,
 				"height": 160,
 				"minWidth": 320,

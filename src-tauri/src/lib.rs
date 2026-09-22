@@ -130,6 +130,6 @@ pub fn run() {
         ])
         .run(tauri::generate_context!());
     if let Err(error) = result {
-        eprintln!("Screen Recorder failed to start: {error}");
+        eprintln!("Pico failed to start: {error}");
     }
 }

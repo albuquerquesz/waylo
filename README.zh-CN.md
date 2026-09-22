@@ -1,6 +1,6 @@
-# Screen Recorder
+# Pico
 
-Screen Recorder 是一个面向 Hyprland 的 Linux Wayland 屏幕录制与视频编辑器。
+Pico 是一个面向 Hyprland 的 Linux Wayland 屏幕录制与视频编辑器。
 
 ## 支持范围
 

@@ -1,7 +1,7 @@
 {
 	"app": {
-		"name": "Screen Recorder",
-		"editorTitle": "Editor do Screen Recorder",
+		"name": "Pico",
+		"editorTitle": "Editor do Pico",
 		"subtitle": "Gravação e edição de tela",
 		"language": "Idioma",
 		"manageRecordings": "Abrir pasta de gravações"

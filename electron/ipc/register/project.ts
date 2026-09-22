@@ -357,10 +357,10 @@ export function registerProjectHandlers() {
 				const defaultName = `${safeName}.${PROJECT_FILE_EXTENSION}`;
 
 				const result = await dialog.showSaveDialog({
-					title: "Save Screen Recorder Project",
+					title: "Save Pico Project",
 					defaultPath: path.join(projectsDir, defaultName),
 					filters: [
-						{ name: "Screen Recorder Project", extensions: [PROJECT_FILE_EXTENSION] },
+						{ name: "Pico Project", extensions: [PROJECT_FILE_EXTENSION] },
 						{ name: "JSON", extensions: ["json"] },
 					],
 					properties: ["createDirectory", "showOverwriteConfirmation"],
@@ -510,11 +510,11 @@ export function registerProjectHandlers() {
 		try {
 			const projectsDir = await getProjectsDir();
 			const result = await dialog.showOpenDialog({
-				title: "Open Screen Recorder Project",
+				title: "Open Pico Project",
 				defaultPath: projectsDir,
 				filters: [
 					{
-						name: "Screen Recorder Project",
+						name: "Pico Project",
 						extensions: [PROJECT_FILE_EXTENSION],
 					},
 					{ name: "JSON", extensions: ["json"] },

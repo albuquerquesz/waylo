@@ -363,7 +363,7 @@ pub fn open_editor_window(
             "editor",
             tauri::WebviewUrl::App("index.html?windowType=editor".into()),
         )
-        .title("Screen Recorder Editor")
+        .title("Pico Editor")
         .inner_size(1440.0, 900.0)
         .min_inner_size(960.0, 640.0)
         .resizable(true)

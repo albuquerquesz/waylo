@@ -258,7 +258,7 @@ screen-recorder screenshot          # full screen
 screen-recorder screenshot --area   # select an area
 ```
 
-Each capture is stored under `~/Pictures/Screen Recorder/Screenshots`, copied
+Each capture is stored under `~/Pictures/Pico/Screenshots`, copied
 to the Wayland clipboard when `wl-copy` is available, and opened in the
 Screenshot Editor. The original PNG remains untouched; annotations and frame
 settings are saved in a neighboring `.screen-recorder.json` file.
