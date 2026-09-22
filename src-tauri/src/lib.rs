@@ -6,6 +6,7 @@ mod hyprland;
 mod media;
 mod media_server;
 pub mod runtime;
+mod screenshot;
 mod state;
 
 use state::AppState;
@@ -13,6 +14,13 @@ use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let cli_mode = match screenshot::parse_cli(&std::env::args().collect::<Vec<_>>()) {
+        Ok(mode) => mode,
+        Err(error) => {
+            eprintln!("{error}");
+            return;
+        }
+    };
     // WebKitGTK starts its media process before the recording command is
     // invoked. Configure host GStreamer plugins up front so WebKit can find
     // appsrc/appsink and the recorder can find pipewiresrc/x264enc alike.
@@ -26,24 +34,46 @@ pub fn run() {
         .with_target(false)
         .init();
 
-    if let Ok(recordings_dir) = capture::recording_directory(None) {
-        match runtime::recovery::scan(&recordings_dir) {
-            Ok(candidates) if !candidates.is_empty() => {
-                tracing::warn!(
-                    count = candidates.len(),
-                    "incomplete recording sessions are available for recovery"
-                );
-            }
-            Ok(_) => {}
-            Err(error) => {
-                tracing::warn!(%error, "could not scan recording recovery data at startup");
+    if cli_mode.is_none() {
+        if let Ok(recordings_dir) = capture::recording_directory(None) {
+            match runtime::recovery::scan(&recordings_dir) {
+                Ok(candidates) if !candidates.is_empty() => {
+                    tracing::warn!(
+                        count = candidates.len(),
+                        "incomplete recording sessions are available for recovery"
+                    );
+                }
+                Ok(_) => {}
+                Err(error) => {
+                    tracing::warn!(%error, "could not scan recording recovery data at startup");
+                }
             }
         }
     }
 
     let result = tauri::Builder::default()
         .manage(AppState::default())
-        .setup(|app| {
+        .setup(move |app| {
+            if let Some(mode) = cli_mode {
+                if let Some(window) = app.get_webview_window("main") {
+                    window.hide()?;
+                }
+                let handle = app.handle().clone();
+                tauri::async_runtime::spawn_blocking(move || match screenshot::capture(mode) {
+                    Ok(result) => {
+                        if let Err(error) = screenshot::open_editor(&handle, &result.original_path)
+                        {
+                            eprintln!("Could not open screenshot editor: {error}");
+                            handle.exit(1);
+                        }
+                    }
+                    Err(error) => {
+                        eprintln!("Screenshot failed: {error}");
+                        handle.exit(1);
+                    }
+                });
+                return Ok(());
+            }
             if let Some(window) = app.get_webview_window("main") {
                 window.set_focusable(true)?;
                 window.set_always_on_top(true)?;
@@ -93,6 +123,10 @@ pub fn run() {
             commands::open_project_file_at_path,
             commands::list_project_files,
             commands::sample_hyprland_cursor,
+            commands::load_screenshot_document,
+            commands::save_screenshot_document,
+            commands::copy_screenshot_png,
+            commands::export_screenshot_png,
         ])
         .run(tauri::generate_context!());
     if let Err(error) = result {

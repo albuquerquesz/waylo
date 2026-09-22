@@ -10,6 +10,7 @@ use crate::runtime::{
     self, MediaStore, RecordingArtifact, RecordingSession, RuntimeCapabilities, SessionManifest,
     SessionState, VideoValidation, MANIFEST_SCHEMA_VERSION,
 };
+use crate::screenshot;
 use crate::state::{AppState, RecordingSessionData};
 use serde::Serialize;
 use serde_json::Value;
@@ -776,4 +777,26 @@ fn safe_file_name(file_name: &str) -> Result<&str, AppError> {
 #[tauri::command]
 pub fn sample_hyprland_cursor() -> Result<CursorPosition, AppError> {
     crate::hyprland::sample_cursor()
+}
+
+#[tauri::command]
+pub fn load_screenshot_document(path: String) -> Result<Value, AppError> {
+    screenshot::load_document(Path::new(&path))
+}
+
+#[tauri::command]
+pub fn save_screenshot_document(path: String, document: Value) -> Result<(), AppError> {
+    screenshot::save_document(Path::new(&path), &document)
+}
+
+#[tauri::command]
+pub fn copy_screenshot_png(bytes: Vec<u8>) -> Result<(), AppError> {
+    screenshot::copy_to_clipboard(&bytes)
+}
+
+#[tauri::command]
+pub fn export_screenshot_png(bytes: Vec<u8>, path: String) -> Result<String, AppError> {
+    let path = PathBuf::from(path);
+    screenshot::write_export(&path, &bytes)?;
+    Ok(path.to_string_lossy().into_owned())
 }
