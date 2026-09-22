@@ -188,7 +188,7 @@ The Wayland capture path intentionally uses system multimedia components. Instal
 ```bash
 sudo pacman -S xdg-desktop-portal xdg-desktop-portal-hyprland \
   pipewire wireplumber gst-plugin-pipewire gst-plugins-base \
-  gst-plugins-good gst-plugins-ugly gst-libav slurp
+  gst-plugins-good gst-plugins-ugly gst-libav grim slurp wl-clipboard
 ```
 
 Ensure PipeWire/WirePlumber are running in the user session. The encoder selection prefers an available VA-API/NVENC H.264 plugin and falls back to `x264enc`.
@@ -247,6 +247,28 @@ npm run build
 3. Choose microphone and system-audio options.
 4. Start recording.
 5. Stop recording to open the editor.
+
+## Screenshot
+
+The packaged binary also has an independent screenshot workflow. It does not
+start, stop, or otherwise affect an active recording:
+
+```bash
+screen-recorder screenshot          # full screen
+screen-recorder screenshot --area   # select an area
+```
+
+Each capture is stored under `~/Pictures/Screen Recorder/Screenshots`, copied
+to the Wayland clipboard when `wl-copy` is available, and opened in the
+Screenshot Editor. The original PNG remains untouched; annotations and frame
+settings are saved in a neighboring `.screen-recorder.json` file.
+
+For Hyprland, bind the command directly:
+
+```ini
+bind = $mainMod, S, exec, screen-recorder screenshot
+bind = $mainMod SHIFT, S, exec, screen-recorder screenshot --area
+```
 
 ## Edit
 
