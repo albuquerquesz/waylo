@@ -1,7 +1,7 @@
 Language: EN | [简中](README.zh-CN.md)
 
 <p align="center">
-  <img width="220" alt="Recordly Logo" src="https://github.com/user-attachments/assets/414b8838-6731-45d4-a815-6e3c0aa1fe52" />
+  <img width="220" alt="Pico chick logo" src="docs/brand/pico-chick/adjusted-v2/B1.png" />
 </p>
 
 <p align="center">
@@ -9,60 +9,63 @@ Language: EN | [简中](README.zh-CN.md)
   <img src="https://img.shields.io/badge/open%20source-AGPL3.0-2563eb?style=for-the-badge" alt="AGPL 3.0 license" />
 </p>
 
-### Create polished demo videos in minutes
-[Recordly](https://www.recordly.dev) is your **open-source screen recorder** and editor for **walkthroughs, demos, product videos**, and more. 
+### Record, capture, and polish. Without leaving Hyprland.
+
+**Pico** is an open-source screen recorder and screenshot editor built only for **Linux with Hyprland and Wayland**. Record a demo, grab a screenshot, and ship it with auto-zooms, a styled frame, and annotations, all from one tray icon.
+
 **Accepting PRs.**
 
-<img width="1280" height="720" alt="MP4 to GIF export (4)" src="https://github.com/user-attachments/assets/e6d68606-5fc0-4f70-99cd-7521982dc13b" />
-
-
----
-### Backed by the community
-<a href="https://coderabbit.link/recordly"><img width="400" alt="CodeRabbit Typemark" src="https://github.com/user-attachments/assets/3926ecfd-8652-4f2d-8da8-ac7641017cf5" /></a>
+<img width="1280" height="720" alt="Pico editor exporting a demo video" src="https://github.com/user-attachments/assets/e6d68606-5fc0-4f70-99cd-7521982dc13b" />
 
 ---
 
-## What is Recordly?
+## What is Pico?
 
-Recordly is a desktop app for recording and editing screen captures with motion-driven presentation tools built in. Instead of sending raw footage to a motion designer just to add zooms, cursor polish, or a styled background, Recordly handles that workflow in one place for free.
+Pico lives in your tray. One shortcut starts a recording; another captures a screenshot straight into an editor. When you stop, the footage opens in a timeline where you add zooms, smooth the cursor, drop it into a styled background, and export an MP4 or GIF. No motion designer, no second app.
 
-Recordly runs exclusively on **Linux with Hyprland and Wayland**.
+Pico runs exclusively on **Linux with Hyprland and Wayland**. Other desktop environments, X11 sessions, macOS, and Windows are unsupported.
 
-The Tauri runtime uses the XDG ScreenCast portal, PipeWire, and GStreamer. It
-supports monitor, window, and `slurp` region capture, separate
-microphone/system-audio sidecars, pause/resume, and Hyprland cursor telemetry.
-Other desktop environments, X11 sessions, macOS, and Windows are unsupported.
+Under the hood, the Tauri runtime uses the XDG ScreenCast portal, PipeWire, and GStreamer. It supports monitor, window, and `slurp` region capture, separate microphone and system-audio sidecars, pause/resume, and Hyprland cursor telemetry.
 
 ---
 
 # Core Features
 
+## Screenshots that look finished
+
+Capture the full screen or an area with `Ctrl+Print` / `Ctrl+Shift+Print`. The Screenshot Editor opens right away with:
+
+- annotation tools: rectangle, ellipse, arrow, pen, highlighter, blur, text
+- a gradient catalog plus your own saved gradients
+- 3D tilt presets (front, left, right, top, bottom, isometric) with fine X/Y/Z control
+- padding, rounded corners, and drop shadow
+- undo/redo with `Ctrl+Z` / `Ctrl+Shift+Z`
+
+Every edit autosaves. The original PNG stays untouched; the composed result lands next to it as `Screenshot-*-edited.png`, exported at 2x to 4x so small captures stay legible.
+
 ## Auto-zooms, cursor polish, and styled frames
-Recordly can automatically emphasize activity with zoom suggestions, smooth cursor movement, add motion effects, and place the final composition inside a styled frame with wallpapers, colors, gradients, blur, padding, and shadows.
+
+Pico emphasizes activity with zoom suggestions, smooths cursor movement, adds motion effects, and places the final composition inside a styled frame with wallpapers, colors, gradients, blur, padding, and shadows.
 
 <p>
-  <img src="./docs/media/feature1.gif" width="450" alt="Recordly cursor and zoom demo video">
+  <img src="./docs/media/feature1.gif" width="450" alt="Pico cursor and zoom demo">
 </p>
 
 ## Dynamic webcam bubble overlays
-Add webcam footage as an overlay bubble, position it with presets or custom coordinates, mirror it, control shadow and roundness, and optionally make it react to zoom so it stays visually balanced during motion.
+
+Add webcam footage as an overlay bubble, position it with presets or custom coordinates, mirror it, control shadow and roundness, and make it react to zoom so it stays balanced during motion.
 
 <p>
-  <img src="./docs/media/feature2.gif" width="450" alt="Recordly webcam overlay demo video">
+  <img src="./docs/media/feature2.gif" width="450" alt="Pico webcam overlay demo">
 </p>
 
 ## Timeline editing built for demos
-Use drag-and-drop timeline tools for zooms, trims, speed regions, annotations, extra audio regions, and crop-aware edits. Save and reopen work as `.project` project files.
+
+Drag-and-drop timeline tools for zooms, trims, speed regions, annotations, extra audio regions, and crop-aware edits. Save and reopen work as `.project` files.
 
 <p>
-  <img width="450" alt="timeline editor" src="https://github.com/user-attachments/assets/3692bd8f-7b8d-4a93-b696-d17c828487ea" />
+  <img width="450" alt="Pico timeline editor" src="https://github.com/user-attachments/assets/3692bd8f-7b8d-4a93-b696-d17c828487ea" />
 </p>
-
-## Extensions & Marketplace
-
-Recordly has a community-driven extension system. Anyone can build and publish extensions that add new capabilities to Recordly — cursor click sounds, device frames, browser mockups, wallpapers, render hooks, settings panels, and more.
-
-Browse and install community extensions from the [Recordly Marketplace](https://marketplace.recordly.dev/extensions).
 
 ---
 
@@ -73,19 +76,28 @@ Browse and install community extensions from the [Recordly Marketplace](https://
 - Record an entire display or a single app window
 - Jump directly from recording into the editor
 - Capture microphone audio and system audio
-- Use native capture backends where supported
-- Resume editing from saved `.project` project files
-- Open existing recordings or existing project files from the app
+- Pause and resume a recording
+- Resume editing from saved `.project` files
+- Open existing recordings or project files from the app
+
+### Screenshots
+
+- Full-screen and area capture from the tray, global shortcuts, or the `pico screenshot` CLI
+- Prefers `grim` on Hyprland, with the XDG Screenshot portal as fallback
+- Copies each capture to the Wayland clipboard
+- Screenshot Editor with annotations, gradients, 3D tilt, padding, and shadow
+- Autosave to a `.pico.json` sidecar plus a composed `-edited.png`
+- Supersampled export (2x to 4x) for crisp small captures
 
 ### Timeline and Editing
 
 - Drag-and-drop timeline editing
 - Trim unwanted sections
 - Add manual zoom regions
-- Use automatic zoom suggestions based on cursor activity
-- Add speed-up and slow-down regions
-- Add text, image, and figure annotations
-- Add extra audio regions on the timeline
+- Automatic zoom suggestions based on cursor activity
+- Speed-up and slow-down regions
+- Text, image, and figure annotations
+- Extra audio regions on the timeline
 - Crop the recorded frame
 - Save and reopen projects with editor state preserved
 
@@ -105,58 +117,47 @@ Browse and install community extensions from the [Recordly Marketplace](https://
 - Enable or disable webcam overlay footage
 - Upload, replace, or remove webcam footage
 - Mirror webcam footage
-- Size control
+- Size, margin, roundness, and shadow controls
 - Preset positions and custom X/Y placement
-- Margin control
-- Roundness control
-- Shadow control
 - Optional zoom-reactive webcam scaling
 
 ### Frame Styling and Backgrounds
 
-- Built-in wallpapers
-- Runtime wallpaper discovery from the wallpapers directory
+- Built-in wallpapers and runtime wallpaper discovery
 - Custom uploaded backgrounds
-- Solid color backgrounds
-- Gradient backgrounds
-- Frame padding
-- Rounded corners
-- Background blur
-- Drop shadows
+- Solid color and gradient backgrounds
+- Frame padding, rounded corners, background blur, drop shadows
 - Aspect ratio presets for the final frame
 
 ### Export
 
 - MP4 export
-- GIF export
+- GIF export with frame-rate, loop, and size presets
 - Export quality selection
-- GIF frame-rate selection
-- GIF loop toggle
-- GIF size presets
 - Aspect ratio and output dimension controls
 - Reveal exported files in the system file manager
 
 ### Workflow and Usability
 
-- Customizable keyboard shortcuts
-- In-app shortcut reference
-- Feedback and issue links from the editor
+- Resident tray app with global shortcuts and XDG Autostart
+- Customizable keyboard shortcuts with an in-app reference
 - Project persistence for editor preferences
-- Faster preview recovery after export
+- Localised UI (11 languages)
+
 ---
 
 # Screenshots
 
 <p align="center">
-  <img src="https://i.postimg.cc/8CrQtGJf/Screenshot-2026-04-30-at-5-11-52-pm.png" width="700" alt="Recordly recording interface screenshot">
+  <img src="https://i.postimg.cc/8CrQtGJf/Screenshot-2026-04-30-at-5-11-52-pm.png" width="700" alt="Pico recording interface">
 </p>
 
 <p align="center">
-  <img src="https://i.postimg.cc/pLSMfrTM/Screenshot-2026-04-30-at-5-11-45-pm.png" width="700" alt="Recordly editor screenshot">
+  <img src="https://i.postimg.cc/pLSMfrTM/Screenshot-2026-04-30-at-5-11-45-pm.png" width="700" alt="Pico editor">
 </p>
 
 <p align="center">
-  <img src="https://i.postimg.cc/Zn9VY6bg/Screenshot-2026-03-18-at-6-32-59-pm.png" width="700" alt="Recordly timeline screenshot">
+  <img src="https://i.postimg.cc/Zn9VY6bg/Screenshot-2026-03-18-at-6-32-59-pm.png" width="700" alt="Pico timeline">
 </p>
 
 ---
@@ -165,25 +166,15 @@ Browse and install community extensions from the [Recordly Marketplace](https://
 
 ## Download a build
 
-Prebuilt releases are available at:
+Prebuilt AppImages are published at:
 
-https://github.com/webadderallorg/Recordly/releases
+https://github.com/albuquerquesz/pico/releases
 
----
+Make the AppImage executable and place it on your `PATH` (for example `~/.local/bin/pico`) so the `pico` CLI and the desktop entry both work.
 
-## Arch Linux / Manjaro (yay)
+## Arch Linux + Hyprland runtime dependencies
 
-Install from the AUR ([recordly-bin](https://aur.archlinux.org/packages/recordly-bin)):
-
-```bash
-yay -S recordly-bin
-```
-
-PKGBUILD, desktop entry, release sync, and optional **local-from-source** packaging live in **[recordly-aur](https://github.com/firtoz/recordly-aur)** so this repository stays free of Arch release chores. For maintainer contact and how the package is updated, see that repo or the AUR package page.
-
-### Arch Linux + Hyprland runtime dependencies
-
-The Wayland capture path intentionally uses system multimedia components. Install the portal, PipeWire session manager, GStreamer plugins, and region picker before launching the Tauri build:
+The Wayland capture path intentionally uses system multimedia components. Install the portal, PipeWire session manager, GStreamer plugins, and the screenshot tools before launching Pico:
 
 ```bash
 sudo pacman -S xdg-desktop-portal xdg-desktop-portal-hyprland \
@@ -191,7 +182,7 @@ sudo pacman -S xdg-desktop-portal xdg-desktop-portal-hyprland \
   gst-plugins-good gst-plugins-ugly gst-libav grim slurp wl-clipboard
 ```
 
-Ensure PipeWire/WirePlumber are running in the user session. The encoder selection prefers an available VA-API/NVENC H.264 plugin and falls back to `x264enc`.
+Ensure PipeWire/WirePlumber are running in the user session. The encoder prefers an available VA-API/NVENC H.264 plugin and falls back to `x264enc`.
 
 ---
 
@@ -199,34 +190,24 @@ Ensure PipeWire/WirePlumber are running in the user session. The encoder selecti
 
 ### Prerequisites
 
-**Linux (Ubuntu/Debian):**
-
-```bash
-sudo apt install build-essential cmake libx11-dev libxtst-dev libxrandr-dev libxt-dev
-```
-
-For the Hyprland Tauri runtime:
-
-```bash
-npm install
-npm run desktop:dev
-# production packages: npm run desktop:build
-```
+Node.js, npm, and a Rust toolchain, plus the Tauri Linux build dependencies for your distribution.
 
 ### Steps
 
 ```bash
-git clone https://github.com/webadderallorg/Recordly.git pico
+git clone https://github.com/albuquerquesz/pico.git
 cd pico
 npm install
 npm run desktop:dev
 ```
 
-For packaged builds:
+For a packaged AppImage:
 
 ```bash
-npm run build
+NO_STRIP=1 APPIMAGE_EXTRACT_AND_RUN=1 npm run desktop:build
 ```
+
+The bundle is written to `src-tauri/target/release/bundle/appimage/`.
 
 ---
 
@@ -234,7 +215,7 @@ npm run build
 
 | Platform | Minimum version | Notes |
 |---|---|---|
-| **Linux** | Hyprland + Wayland | Tauri + XDG ScreenCast + PipeWire/GStreamer. |
+| **Linux** | Hyprland + Wayland | Tauri + XDG ScreenCast + PipeWire/GStreamer. Global shortcuts need Hyprland 0.56 or newer. |
 
 ---
 
@@ -242,39 +223,26 @@ npm run build
 
 ## Record
 
-1. Launch Pico; it starts in the background with a tray icon.
+1. Launch Pico. It starts in the background with a tray icon.
 2. Right-click the icon and choose **Abrir gravador**.
 3. Select a screen or window and configure audio options.
 4. Start recording.
 5. Stop recording to open the editor.
 
-Right-click Pico's tray icon to open the recorder, start or stop recording,
-capture the full screen or a selected area, or quit Pico. `Ctrl+Shift+R` toggles
-recording globally; the HUD appears while a recording is active. Hiding the HUD
-does not stop recording or quit Pico.
+Right-click the tray icon to open the recorder, start or stop recording, capture the full screen or a selected area, or quit Pico. `Ctrl+Shift+R` toggles recording globally; the HUD appears while a recording is active. Hiding the HUD does not stop recording or quit Pico.
 
 ## Screenshot
 
-The packaged binary also has an independent screenshot workflow. It does not
-start, stop, or otherwise affect an active recording:
+Screenshots run independently of recording and never interrupt an active session:
 
 ```bash
 pico screenshot          # full screen
 pico screenshot --area   # select an area
 ```
 
-Each capture is stored under `~/Pictures/Pico/Screenshots`, copied
-to the Wayland clipboard when `wl-copy` is available, and opened in the
-Screenshot Editor. The original PNG remains untouched; annotations and frame
-settings are saved in a neighboring `.pico.json` file.
+Each capture is stored under `~/Pictures/Pico/Screenshots`, copied to the Wayland clipboard when `wl-copy` is available, and opened in the Screenshot Editor. The original PNG remains untouched; annotations and frame settings autosave to a neighboring `.pico.json` file, and the composed image is written as `Screenshot-*-edited.png`.
 
-On Hyprland 0.56 or newer, Pico registers three global shortcuts when the
-packaged app starts: `Ctrl+Print` captures the full screen,
-`Ctrl+Shift+Print` selects an area, and `Ctrl+Shift+R` toggles recording. Pico
-adds its background app to the user's XDG Autostart on first launch, so the tray
-and shortcuts return at login. No Hyprland bind is required. If the compositor
-rejects a shortcut because it is already in use, Pico reports that and the CLI
-commands above remain available.
+On Hyprland 0.56 or newer, Pico registers three global shortcuts when it starts: `Ctrl+Print` captures the full screen, `Ctrl+Shift+Print` selects an area, and `Ctrl+Shift+R` toggles recording. Pico adds itself to XDG Autostart on first launch, so the tray and shortcuts return at login. No Hyprland bind is required. If the compositor rejects a shortcut because it is already in use, Pico reports that and the CLI commands above remain available.
 
 Older Hyprland versions can still use manual binds:
 
@@ -285,7 +253,7 @@ bind = $mainMod SHIFT, S, exec, pico screenshot --area
 
 ## Edit
 
-Inside the editor you can:
+Inside the video editor you can:
 
 - add trims, zooms, speed regions, and annotations
 - tune cursor behavior and preview volume
@@ -294,16 +262,14 @@ Inside the editor you can:
 - add extra audio regions
 - crop the frame and choose an aspect ratio
 
-Save your work anytime as a `.project` project.
+Save your work anytime as a `.project` file.
 
 ## Export
-
-Export options include:
 
 - **MP4** for standard video output
 - **GIF** for lightweight sharing and loops
 
-You can adjust format-specific settings such as quality, GIF frame rate, GIF looping, and output size before export.
+Adjust quality, GIF frame rate, GIF looping, and output size before export.
 
 ---
 
@@ -311,38 +277,39 @@ You can adjust format-specific settings such as quality, GIF frame rate, GIF loo
 
 ### Cursor capture
 
-Recordly renders a polished cursor overlay on top of the recording. In the
-Hyprland runtime, cursor telemetry is sampled through `hyprctl` and persisted
-beside the recording.
+Pico renders a polished cursor overlay on top of the recording. Cursor telemetry is sampled through `hyprctl` and persisted beside the recording.
 
 ### System audio
 
-**Linux**
-- Usually requires PipeWire
+Requires PipeWire.
 
 ---
 
 # How It Works
 
-Recordly combines a Hyprland capture layer with a renderer-driven editor and export pipeline.
+Pico combines a Hyprland capture layer with a renderer-driven editor and export pipeline.
 
 **Capture**
 - Tauri coordinates the Hyprland desktop application
-- XDG ScreenCast negotiates the capture stream
+- XDG ScreenCast negotiates the recording stream
 - PipeWire/GStreamer encode video and optional audio sidecars
+- `grim` (or the XDG Screenshot portal) captures screenshots
 
 **Editing**
 - Timeline regions define zooms, trims, speed changes, audio overlays, and annotations
 - Cursor and webcam styling are applied in the editor state
+- The Screenshot Editor composes background, tilt, and annotations on a canvas, with a WebGL2 perspective warp
 
 **Rendering**
 - Scene composition is handled by **PixiJS**
 
 **Export**
 - The same scene logic used in preview is rendered into exported MP4 or GIF output
+- Screenshots are upscaled in Rust (Lanczos3 + light sharpening) before composition
 
 **Projects**
 - `.project` files store the source media path plus editor state so work can be reopened later
+- `.pico.json` sidecars store screenshot edits next to the original PNG
 
 ---
 
@@ -352,13 +319,13 @@ Contributions are welcome.
 
 Areas where help is especially useful:
 
-- Linux capture and cursor behavior
+- Hyprland capture and cursor behavior
+- Screenshot Editor tools and polish
 - Export performance and stability
 - UI and UX refinement
 - Localisation work
-- Additional editor tools and workflow polish
 
-Please keep pull requests focused, test recording/edit/export flows, and avoid unrelated refactors.
+Please keep pull requests focused, test recording/screenshot/edit/export flows, and avoid unrelated refactors.
 
 See `CONTRIBUTING.md` for guidelines.
 
@@ -368,48 +335,20 @@ See `CONTRIBUTING.md` for guidelines.
 
 Bug reports and feature requests:
 
-https://github.com/webadderallorg/Recordly/issues
+https://github.com/albuquerquesz/pico/issues
 
 Pull requests are welcome.
 
 ---
 
-# Hall of Supporters
-
-[![Ko-Fi](https://img.shields.io/badge/Ko--fi-F16061?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/webadderall)
-
-- Tom Egan @tomegan on X
-- Robin Ebers @robinebers on X
-- Tadees
-- buildwithfur
-- piccinato
-- Tobias
-- Anonymous Supporter
-- Tandava Appadoo
-- Digitalfastmind
-- Roberto Marcelino
-- Tony
-- Rajan RK
-- Francesco
-- Erwan
-- Anonymous supporter
-
----
-
 # License
 
-Recordly is licensed under the **AGPL 3.0**.
+Pico is licensed under the **AGPL 3.0**.
 
 ---
 
 # Credits
 
-## Acknowledgements
+Pico is a fork of [Recordly](https://github.com/webadderallorg/Recordly) by [@webadderall](https://x.com/webadderall), refocused on Hyprland and extended with a resident tray, global shortcuts, and the Screenshot Editor. Recordly itself started as a fork of [OpenScreen](https://github.com/siddharthvaddem/openscreen).
 
-Recordly originally started as a fork of [OpenScreen](https://github.com/siddharthvaddem/openscreen). Over 80% of code has diverged since.
-Many features of OpenScreen such as its zoom animations are directly ported from early versions of Recordly.
-
-Created by  
-[@webadderall](https://x.com/webadderall)
-
----
+Maintained by [@albuquerquesz](https://github.com/albuquerquesz).
