@@ -5,7 +5,9 @@ import { warpCanvas } from "./screenshotWarp";
 export type ScreenshotPoint = { x: number; y: number };
 
 const EXPORT_MAX_EDGE = 8192;
-const EXPORT_TARGET_SCALE = 2;
+const EXPORT_MIN_SCALE = 2;
+const EXPORT_MAX_SCALE = 4;
+const EXPORT_TARGET_EDGE = 1600;
 
 let cardCanvas: HTMLCanvasElement | null = null;
 let draftCanvas: HTMLCanvasElement | null = null;
@@ -18,12 +20,19 @@ function scratchCanvas(existing: HTMLCanvasElement | null, width: number, height
 	return canvas;
 }
 
-/** Integer export scale: prefer 2x, drop to 1x if 2x would exceed canvas / WebGL limits. */
+/**
+ * Integer export scale: small frames go up to 4x so the long edge reaches ~1600px, large ones
+ * stay at 2x, and anything that would exceed canvas / WebGL limits drops down.
+ */
 export function exportScale(logicalWidth: number, logicalHeight: number): number {
 	const maxEdge = Math.max(logicalWidth, logicalHeight);
 	if (!Number.isFinite(maxEdge) || maxEdge <= 0) return 1;
-	if (maxEdge * EXPORT_TARGET_SCALE <= EXPORT_MAX_EDGE) return EXPORT_TARGET_SCALE;
-	return 1;
+	let scale = Math.min(
+		EXPORT_MAX_SCALE,
+		Math.max(EXPORT_MIN_SCALE, Math.ceil(EXPORT_TARGET_EDGE / maxEdge)),
+	);
+	while (scale > 1 && maxEdge * scale > EXPORT_MAX_EDGE) scale--;
+	return scale;
 }
 
 const SHAPE_COLOR = "#ff3b30";
@@ -152,11 +161,16 @@ export function gradientLine(width: number, height: number, angle: number) {
 	};
 }
 
+/**
+ * `source` is an optional pre-upscaled copy of `image` (exactly `scale` times its size), drawn 1:1
+ * onto the scaled canvas instead of letting the browser stretch the original.
+ */
 export function drawScreenshotDocument(
 	canvas: HTMLCanvasElement,
 	image: HTMLImageElement,
 	document: ScreenshotDocument,
 	scale = 1,
+	source?: CanvasImageSource,
 ) {
 	const drawScale = Number.isFinite(scale) && scale >= 1 ? Math.floor(scale) : 1;
 	const { padding, background, radius, shadow } = document.frame;
@@ -174,6 +188,11 @@ export function drawScreenshotDocument(
 	ctx.clearRect(0, 0, pixelWidth, pixelHeight);
 	ctx.setTransform(drawScale, 0, 0, drawScale, 0, 0);
 	ctx.imageSmoothingEnabled = true;
+	ctx.imageSmoothingQuality = "high";
+	const drawCardImage = (target: CanvasRenderingContext2D, x: number, y: number) => {
+		if (source) target.drawImage(source, x, y, cardWidth, cardHeight);
+		else target.drawImage(image, x, y);
+	};
 
 	if (background.kind === "gradient") {
 		const line = gradientLine(width, height, background.angle);
@@ -205,9 +224,7 @@ export function drawScreenshotDocument(
 		ctx.beginPath();
 		ctx.roundRect(padding, padding, cardWidth, cardHeight, radius);
 		ctx.clip();
-		ctx.imageSmoothingEnabled = false;
-		ctx.drawImage(image, padding, padding);
-		ctx.imageSmoothingEnabled = true;
+		drawCardImage(ctx, padding, padding);
 		ctx.restore();
 		for (const annotation of document.annotations) {
 			drawScreenshotAnnotation(ctx, annotation, image, padding);
@@ -227,9 +244,9 @@ export function drawScreenshotDocument(
 	cardCtx.beginPath();
 	cardCtx.roundRect(0, 0, cardWidth, cardHeight, radius);
 	cardCtx.clip();
-	cardCtx.imageSmoothingEnabled = false;
-	cardCtx.drawImage(image, 0, 0);
 	cardCtx.imageSmoothingEnabled = true;
+	cardCtx.imageSmoothingQuality = "high";
+	drawCardImage(cardCtx, 0, 0);
 	cardCtx.restore();
 	for (const annotation of document.annotations) {
 		drawScreenshotAnnotation(cardCtx, annotation, image, 0);
