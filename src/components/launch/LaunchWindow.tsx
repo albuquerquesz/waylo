@@ -11,6 +11,7 @@ import {
 	VideoCameraSlashIcon,
 	XIcon,
 } from "@phosphor-icons/react";
+import { listen } from "@tauri-apps/api/event";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef } from "react";
 import { RxDragHandleDots2 } from "react-icons/rx";
@@ -20,7 +21,7 @@ import { useMicrophoneDevices } from "../../hooks/useMicrophoneDevices";
 import { useScreenRecorder } from "../../hooks/useScreenRecorder";
 import { useVideoDevices } from "../../hooks/useVideoDevices";
 import { supportsHudCaptureProtection } from "../../lib/hudCaptureProtection";
-import { isTauriRuntime } from "../../lib/tauriApi";
+import { isTauriRuntime, tauriApi } from "../../lib/tauriApi";
 import { Button } from "../ui/button";
 import { HudInteractionContext } from "./contexts/HudInteractionContext";
 import { canToggleFloatingWebcamPreview } from "./floatingWebcamPreview";
@@ -61,6 +62,7 @@ function LaunchWindowContent() {
 	const {
 		recording,
 		paused,
+		starting,
 		finalizing,
 		countdownActive,
 		toggleRecording,
@@ -81,6 +83,65 @@ function LaunchWindowContent() {
 		setCountdownDelay,
 		preparePermissions,
 	} = useScreenRecorder();
+	const toggleRecordingRef = useRef(toggleRecording);
+
+	useEffect(() => {
+		toggleRecordingRef.current = toggleRecording;
+	}, [toggleRecording]);
+
+	useEffect(() => {
+		if (!isTauriRuntime()) return;
+
+		let mounted = true;
+		let draining = false;
+		let drainRequested = false;
+		let unlisten: (() => void) | undefined;
+
+		const drainPendingToggles = async () => {
+			drainRequested = true;
+			if (draining) return;
+			draining = true;
+			try {
+				while (drainRequested && mounted) {
+					drainRequested = false;
+					const count = await tauriApi.takePendingRecordingToggles();
+					for (let index = 0; index < count && mounted; index += 1) {
+						toggleRecordingRef.current();
+					}
+				}
+			} catch (error) {
+				console.warn("Could not process Pico's global recording shortcut:", error);
+			} finally {
+				draining = false;
+				if (drainRequested && mounted) void drainPendingToggles();
+			}
+		};
+
+		void listen("pico://recording-toggle-pending", () => void drainPendingToggles())
+			.then((removeListener) => {
+				if (!mounted) {
+					removeListener();
+					return;
+				}
+				unlisten = removeListener;
+				void drainPendingToggles();
+			})
+			.catch((error) => {
+				console.warn("Could not subscribe to Pico's global recording shortcut:", error);
+			});
+
+		return () => {
+			mounted = false;
+			unlisten?.();
+		};
+	}, []);
+
+	useEffect(() => {
+		if (!isTauriRuntime()) return;
+		void tauriApi
+			.setTrayRecordingStatus(recording, starting || countdownActive, finalizing)
+			.catch((error) => console.warn("Could not update Pico's tray menu:", error));
+	}, [recording, starting, countdownActive, finalizing]);
 
 	const { elapsed, formatTime } = useRecordingTimer(recording, paused);
 	const hudContentRef = useRef<HTMLDivElement>(null);

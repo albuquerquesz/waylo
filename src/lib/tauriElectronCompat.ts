@@ -93,23 +93,23 @@ async function configureTauriHudWindow() {
 
 	try {
 		const windowHandle = getCurrentWindow();
+		const [visible, monitor] = await Promise.all([windowHandle.isVisible(), currentMonitor()]);
 		await Promise.all([
 			windowHandle.setDecorations(false),
 			windowHandle.setResizable(false),
 			windowHandle.setAlwaysOnTop(true),
 			windowHandle.setSkipTaskbar(true),
 			windowHandle.setVisibleOnAllWorkspaces(true),
-			windowHandle.setFocus(),
 			windowHandle.setSize(new LogicalSize(HUD_WINDOW_SIZE.width, HUD_WINDOW_SIZE.height)),
 		]);
 
-		const monitor = await currentMonitor();
 		if (monitor) {
 			const x =
 				monitor.position.x + Math.round((monitor.size.width - HUD_WINDOW_SIZE.width) / 2);
 			const y = monitor.position.y + monitor.size.height - HUD_WINDOW_SIZE.height;
 			await windowHandle.setPosition(new LogicalPosition(x, y));
 		}
+		if (visible) await windowHandle.setFocus();
 	} catch (error) {
 		console.warn("Failed to configure the Tauri HUD window:", error);
 	}
@@ -209,9 +209,14 @@ export function createTauriElectronCompat() {
 		setHudOverlayCaptureProtection: async (enabled: boolean) => ({ success: true, enabled }),
 		hudOverlayRendererReady: () => {
 			void configureTauriHudWindow();
-			void tauriApi.focusHyprlandWindow().catch((error) => {
-				console.warn("Failed to focus the Tauri HUD window:", error);
-			});
+			void getCurrentWindow()
+				.isVisible()
+				.then((visible) => {
+					if (visible) return tauriApi.focusHyprlandWindow();
+				})
+				.catch((error) => {
+					console.warn("Failed to focus the Tauri HUD window:", error);
+				});
 		},
 		hudOverlaySetIgnoreMouse: () => undefined,
 		hudOverlaySetSourceSelectionActive: () => undefined,
@@ -221,7 +226,7 @@ export function createTauriElectronCompat() {
 		},
 		hudOverlayClose: () => {
 			if (new URLSearchParams(window.location.search).get("windowType") === "hud-overlay") {
-				void getCurrentWindow().close();
+				void getCurrentWindow().hide();
 			}
 		},
 		hideOsCursor: async () => ({ success: true }),

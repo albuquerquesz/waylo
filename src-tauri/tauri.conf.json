@@ -26,7 +26,8 @@
 				"alwaysOnTop": true,
 				"visibleOnAllWorkspaces": true,
 				"skipTaskbar": true,
-				"focus": true,
+				"visible": false,
+				"focus": false,
 				"shadow": false
 			}
 		],

@@ -115,6 +115,12 @@ export type TauriApi = {
 	getCaptureCapabilities: () => Promise<TauriCaptureCapabilities>;
 	listAudioDevices: () => Promise<TauriAudioDevice[]>;
 	getRecordingStatus: () => Promise<TauriRecordingStatus | null>;
+	takePendingRecordingToggles: () => Promise<number>;
+	setTrayRecordingStatus: (
+		recording: boolean,
+		busy: boolean,
+		finalizing: boolean,
+	) => Promise<void>;
 	startRecording: (config: TauriRecordingConfig) => Promise<TauriRecordingStatus>;
 	pauseRecording: () => Promise<TauriRecordingStatus>;
 	resumeRecording: () => Promise<TauriRecordingStatus>;
@@ -204,6 +210,9 @@ export const tauriApi: TauriApi = {
 	getCaptureCapabilities: () => invoke("get_capture_capabilities"),
 	listAudioDevices: () => invoke("list_audio_devices"),
 	getRecordingStatus: () => invoke("get_recording_status"),
+	takePendingRecordingToggles: () => invoke("take_pending_recording_toggles"),
+	setTrayRecordingStatus: (recording, busy, finalizing) =>
+		invoke("set_tray_recording_status", { recording, busy, finalizing }),
 	startRecording: (config) => invoke("start_recording", { config }),
 	pauseRecording: () => invoke("pause_recording"),
 	resumeRecording: () => invoke("resume_recording"),
@@ -239,7 +248,9 @@ export const tauriApi: TauriApi = {
 		}
 	},
 	loadScreenshotDocument: (path) => invoke("load_screenshot_document", { path }),
-	saveScreenshotDocument: (path, document) => invoke("save_screenshot_document", { path, document }),
+	saveScreenshotDocument: (path, document) =>
+		invoke("save_screenshot_document", { path, document }),
 	copyScreenshotPng: (bytes) => invoke("copy_screenshot_png", { bytes: Array.from(bytes) }),
-	exportScreenshotPng: (bytes, path) => invoke("export_screenshot_png", { bytes: Array.from(bytes), path }),
+	exportScreenshotPng: (bytes, path) =>
+		invoke("export_screenshot_png", { bytes: Array.from(bytes), path }),
 };

@@ -1,16 +1,17 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import { LINUX_PORTAL_SOURCE } from "./screenRecorder/shared";
 import type { UseScreenRecorderReturn } from "./screenRecorder/shared";
+import { LINUX_PORTAL_SOURCE } from "./screenRecorder/shared";
 import { useMicrophoneFallback } from "./screenRecorder/useMicrophoneFallback";
 import { useNativeCaptureState } from "./screenRecorder/useNativeCaptureState";
+import { useRecordingActions } from "./screenRecorder/useRecordingActions";
 import { useRecordingClock } from "./screenRecorder/useRecordingClock";
 import { useRecordingDiagnostics } from "./screenRecorder/useRecordingDiagnostics";
-import { useRecordingPreferences } from "./screenRecorder/useRecordingPreferences";
-import { useRecordingActions } from "./screenRecorder/useRecordingActions";
 import { useRecordingLifecycle } from "./screenRecorder/useRecordingLifecycle";
+import { useRecordingPreferences } from "./screenRecorder/useRecordingPreferences";
 import { useRecordingSessionFinalizer } from "./screenRecorder/useRecordingSessionFinalizer";
 import { useWebcamRecorder } from "./screenRecorder/useWebcamRecorder";
 
+export type { BrowserMicrophoneProfile, DiscardNativeCaptureResult } from "./screenRecorder/shared";
 export {
 	createBrowserRecordingOptions,
 	createProcessedMicrophoneConstraints,
@@ -19,7 +20,6 @@ export {
 	shouldUseNativeWindowsCaptureForSource,
 	stopAndDiscardNativeCapture,
 } from "./screenRecorder/shared";
-export type { BrowserMicrophoneProfile, DiscardNativeCaptureResult } from "./screenRecorder/shared";
 export function useScreenRecorder(): UseScreenRecorderReturn {
 	const [recording, setRecording] = useState(false);
 	const [paused, setPaused] = useState(false);
@@ -238,6 +238,7 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 	return {
 		recording,
 		paused,
+		starting,
 		finalizing,
 		countdownActive,
 		toggleRecording,

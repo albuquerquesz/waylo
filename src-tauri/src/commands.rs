@@ -153,6 +153,31 @@ pub fn get_recording_status(state: tauri::State<'_, AppState>) -> Option<Recordi
 }
 
 #[tauri::command]
+pub fn take_pending_recording_toggles(state: tauri::State<'_, AppState>) -> u32 {
+    state
+        .pending_recording_toggles
+        .swap(0, std::sync::atomic::Ordering::AcqRel)
+}
+
+#[tauri::command]
+pub fn set_tray_recording_status(
+    app: tauri::AppHandle,
+    recording: bool,
+    busy: bool,
+    finalizing: bool,
+) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    {
+        crate::tray::set_recording_status(&app, recording, busy, finalizing)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (app, recording, busy, finalizing);
+        Ok(())
+    }
+}
+
+#[tauri::command]
 pub async fn start_recording(
     state: tauri::State<'_, AppState>,
     config: RecordingConfig,

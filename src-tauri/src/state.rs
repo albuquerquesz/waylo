@@ -4,6 +4,7 @@ use crate::capture::{
 };
 use crate::runtime::{RecordingArtifact, RecordingSession, SessionState};
 use serde::{Deserialize, Serialize};
+use std::sync::atomic::AtomicU32;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -31,6 +32,7 @@ pub struct AppState {
     pub last_artifact: Arc<Mutex<Option<RecordingArtifact>>>,
     pub current_session: Arc<Mutex<Option<RecordingSessionData>>>,
     pub current_project_path: Arc<Mutex<Option<String>>>,
+    pub pending_recording_toggles: Arc<AtomicU32>,
 }
 
 impl AppState {

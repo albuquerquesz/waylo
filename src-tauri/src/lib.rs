@@ -7,7 +7,11 @@ mod media;
 mod media_server;
 pub mod runtime;
 mod screenshot;
+#[cfg(target_os = "linux")]
+mod screenshot_shortcuts;
 mod state;
+#[cfg(target_os = "linux")]
+mod tray;
 
 use state::AppState;
 use tauri::Manager;
@@ -51,7 +55,16 @@ pub fn run() {
         }
     }
 
-    let result = tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    #[cfg(target_os = "linux")]
+    if cli_mode.is_none() {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|_app, _args, _cwd| {
+            // Launching Pico again keeps the resident app in the tray. The HUD
+            // opens only through an explicit recorder action.
+        }));
+    }
+
+    let result = builder
         .manage(AppState::default())
         .setup(move |app| {
             if let Some(mode) = cli_mode {
@@ -74,9 +87,28 @@ pub fn run() {
                 });
                 return Ok(());
             }
+
+            #[cfg(target_os = "linux")]
+            {
+                if let Some(window) = app.get_webview_window("main") {
+                    window.set_focusable(true)?;
+                    window.set_always_on_top(true)?;
+                }
+                if let Err(error) = tray::initialize(app.handle()) {
+                    eprintln!("Pico could not initialize its system tray: {error}");
+                    tray::notify(
+                        "Pico tray unavailable",
+                        &format!("Could not initialize the panel icon: {error}"),
+                    );
+                }
+                screenshot_shortcuts::start_background_service(app.handle().clone());
+            }
+
+            #[cfg(not(target_os = "linux"))]
             if let Some(window) = app.get_webview_window("main") {
                 window.set_focusable(true)?;
                 window.set_always_on_top(true)?;
+                window.show()?;
                 window.set_focus()?;
             }
             Ok(())
@@ -90,6 +122,8 @@ pub fn run() {
             commands::get_local_media_url,
             commands::list_audio_devices,
             commands::get_recording_status,
+            commands::take_pending_recording_toggles,
+            commands::set_tray_recording_status,
             commands::start_recording,
             commands::start_runtime_recording,
             commands::pause_recording,

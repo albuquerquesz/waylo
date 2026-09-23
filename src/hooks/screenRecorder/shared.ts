@@ -118,6 +118,7 @@ export type DesktopCaptureMediaDevices = {
 export type UseScreenRecorderReturn = {
 	recording: boolean;
 	paused: boolean;
+	starting: boolean;
 	finalizing: boolean;
 	countdownActive: boolean;
 	toggleRecording: () => void;
