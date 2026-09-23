@@ -64,7 +64,26 @@ pub fn capture(mode: ScreenshotMode) -> Result<ScreenshotCaptureResult, AppError
     })
 }
 
+fn prefer_grim_capture() -> bool {
+    std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some()
+        || std::env::var("XDG_CURRENT_DESKTOP")
+            .map(|value| value.to_ascii_lowercase().contains("hyprland"))
+            .unwrap_or(false)
+}
+
 fn capture_png(mode: ScreenshotMode) -> Result<Vec<u8>, AppError> {
+    if prefer_grim_capture() {
+        return capture_from_grim(mode).or_else(|grim_error| {
+            tracing::warn!(%grim_error, "grim screenshot failed, falling back to portal");
+            capture_from_portal(mode).and_then(|png| {
+                png_dimensions(&png).ok_or_else(|| {
+                    AppError::Portal("screenshot portal returned an invalid PNG".into())
+                })?;
+                Ok(png)
+            })
+        });
+    }
+
     capture_from_portal(mode)
         .and_then(|png| {
             png_dimensions(&png).ok_or_else(|| {
@@ -124,6 +143,7 @@ fn capture_from_grim(mode: ScreenshotMode) -> Result<Vec<u8>, AppError> {
         }
     };
     let mut command = Command::new("grim");
+    command.args(["-t", "png"]);
     if let Some(geometry) = geometry {
         let parts: Vec<&str> = geometry.split(',').collect();
         if parts.len() != 4 || parts.iter().any(|part| part.parse::<i32>().is_err()) {
@@ -252,7 +272,7 @@ pub fn parse_cli(args: &[String]) -> Result<Option<ScreenshotMode>, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_cli, ScreenshotMode};
+    use super::{parse_cli, prefer_grim_capture, ScreenshotMode};
     #[test]
     fn defaults_to_screen() {
         assert!(matches!(
@@ -276,5 +296,16 @@ mod tests {
             "--area".into()
         ])
         .is_err());
+    }
+    #[test]
+    fn prefers_grim_when_hyprland_signature_is_set() {
+        // SAFETY: this test process exclusively owns the env var for the assertion window.
+        unsafe {
+            std::env::set_var("HYPRLAND_INSTANCE_SIGNATURE", "test-signature");
+        }
+        assert!(prefer_grim_capture());
+        unsafe {
+            std::env::remove_var("HYPRLAND_INSTANCE_SIGNATURE");
+        }
     }
 }
