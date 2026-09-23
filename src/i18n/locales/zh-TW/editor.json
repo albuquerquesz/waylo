@@ -1,4 +1,32 @@
 {
+	"screenshot": {
+		"title": "螢幕截圖編輯器",
+		"toolsLabel": "標註工具",
+		"tools": {
+			"select": "瀏覽",
+			"rectangle": "矩形",
+			"ellipse": "橢圓",
+			"arrow": "箭頭",
+			"pen": "畫筆",
+			"highlighter": "螢光筆",
+			"blur": "模糊",
+			"text": "文字"
+		},
+		"annotationColor": "新標註顏色",
+		"customColor": "自訂顏色",
+		"canvasLabel": "截圖畫布",
+		"background": "背景",
+		"backgroundColor": "背景顏色",
+		"gradient": "漸層",
+		"padding": "邊距",
+		"tool": "工具",
+		"textPrompt": "標註文字",
+		"copy": "複製",
+		"copied": "已複製",
+		"saved": "已儲存",
+		"exported": "已匯出",
+		"loadError": "無法載入截圖"
+	},
 	"playback": {
 		"play": "播放",
 		"pause": "暫停",

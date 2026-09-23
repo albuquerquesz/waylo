@@ -1,4 +1,32 @@
 {
+	"screenshot": {
+		"title": "Screenshot-Editor",
+		"toolsLabel": "Anmerkungswerkzeuge",
+		"tools": {
+			"select": "Navigieren",
+			"rectangle": "Rechteck",
+			"ellipse": "Ellipse",
+			"arrow": "Pfeil",
+			"pen": "Stift",
+			"highlighter": "Textmarker",
+			"blur": "Weichzeichnen",
+			"text": "Text"
+		},
+		"annotationColor": "Farbe für neue Anmerkungen",
+		"customColor": "Benutzerdefinierte Farbe",
+		"canvasLabel": "Screenshot-Zeichenfläche",
+		"background": "Hintergrund",
+		"backgroundColor": "Hintergrundfarbe",
+		"gradient": "Farbverlauf",
+		"padding": "Rand",
+		"tool": "Werkzeug",
+		"textPrompt": "Anmerkungstext",
+		"copy": "Kopieren",
+		"copied": "Kopiert",
+		"saved": "Gespeichert",
+		"exported": "Exportiert",
+		"loadError": "Screenshot konnte nicht geladen werden"
+	},
 	"playback": {
 		"play": "Wiedergabe",
 		"pause": "Pause",

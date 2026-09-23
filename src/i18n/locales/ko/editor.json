@@ -1,4 +1,32 @@
 {
+	"screenshot": {
+		"title": "스크린샷 편집기",
+		"toolsLabel": "주석 도구",
+		"tools": {
+			"select": "탐색",
+			"rectangle": "사각형",
+			"ellipse": "타원",
+			"arrow": "화살표",
+			"pen": "펜",
+			"highlighter": "형광펜",
+			"blur": "흐림",
+			"text": "텍스트"
+		},
+		"annotationColor": "새 주석 색상",
+		"customColor": "사용자 지정 색상",
+		"canvasLabel": "스크린샷 캔버스",
+		"background": "배경",
+		"backgroundColor": "배경색",
+		"gradient": "그라데이션",
+		"padding": "여백",
+		"tool": "도구",
+		"textPrompt": "주석 텍스트",
+		"copy": "복사",
+		"copied": "복사됨",
+		"saved": "저장됨",
+		"exported": "내보냄",
+		"loadError": "스크린샷을 불러올 수 없습니다"
+	},
 	"playback": {
 		"play": "재생",
 		"pause": "일시 정지",

@@ -1,4 +1,32 @@
 {
+	"screenshot": {
+		"title": "Screenshot-editor",
+		"toolsLabel": "Annotatiegereedschappen",
+		"tools": {
+			"select": "Navigeren",
+			"rectangle": "Rechthoek",
+			"ellipse": "Ellips",
+			"arrow": "Pijl",
+			"pen": "Pen",
+			"highlighter": "Markeerstift",
+			"blur": "Vervagen",
+			"text": "Tekst"
+		},
+		"annotationColor": "Kleur voor nieuwe annotaties",
+		"customColor": "Aangepaste kleur",
+		"canvasLabel": "Screenshotcanvas",
+		"background": "Achtergrond",
+		"backgroundColor": "Achtergrondkleur",
+		"gradient": "Kleurverloop",
+		"padding": "Marge",
+		"tool": "Gereedschap",
+		"textPrompt": "Annotatietekst",
+		"copy": "Kopiëren",
+		"copied": "Gekopieerd",
+		"saved": "Opgeslagen",
+		"exported": "Geëxporteerd",
+		"loadError": "Kon screenshot niet laden"
+	},
 	"playback": {
 		"play": "Afspelen",
 		"pause": "Pauzeren",

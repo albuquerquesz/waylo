@@ -1,4 +1,32 @@
 {
+	"screenshot": {
+		"title": "Редактор снимков экрана",
+		"toolsLabel": "Инструменты аннотации",
+		"tools": {
+			"select": "Перемещение",
+			"rectangle": "Прямоугольник",
+			"ellipse": "Эллипс",
+			"arrow": "Стрелка",
+			"pen": "Перо",
+			"highlighter": "Маркер",
+			"blur": "Размытие",
+			"text": "Текст"
+		},
+		"annotationColor": "Цвет новых аннотаций",
+		"customColor": "Свой цвет",
+		"canvasLabel": "Холст снимка экрана",
+		"background": "Фон",
+		"backgroundColor": "Цвет фона",
+		"gradient": "Градиент",
+		"padding": "Отступ",
+		"tool": "Инструмент",
+		"textPrompt": "Текст аннотации",
+		"copy": "Копировать",
+		"copied": "Скопировано",
+		"saved": "Сохранено",
+		"exported": "Экспортировано",
+		"loadError": "Не удалось загрузить снимок экрана"
+	},
 	"playback": {
 		"play": "Воспроизвести",
 		"pause": "Пауза",

@@ -1,4 +1,32 @@
 {
+	"screenshot": {
+		"title": "Screenshot Editor",
+		"toolsLabel": "Annotation tools",
+		"tools": {
+			"select": "Navigate",
+			"rectangle": "Rectangle",
+			"ellipse": "Ellipse",
+			"arrow": "Arrow",
+			"pen": "Pen",
+			"highlighter": "Highlighter",
+			"blur": "Blur",
+			"text": "Text"
+		},
+		"annotationColor": "Color for new annotations",
+		"customColor": "Custom color",
+		"canvasLabel": "Screenshot canvas",
+		"background": "Background",
+		"backgroundColor": "Background color",
+		"gradient": "Gradient",
+		"padding": "Padding",
+		"tool": "Tool",
+		"textPrompt": "Annotation text",
+		"copy": "Copy",
+		"copied": "Copied",
+		"saved": "Saved",
+		"exported": "Exported",
+		"loadError": "Could not load screenshot"
+	},
 	"playback": {
 		"play": "Play",
 		"pause": "Pause",

@@ -1,4 +1,32 @@
 {
+	"screenshot": {
+		"title": "Editor screenshot",
+		"toolsLabel": "Strumenti di annotazione",
+		"tools": {
+			"select": "Naviga",
+			"rectangle": "Rettangolo",
+			"ellipse": "Ellisse",
+			"arrow": "Freccia",
+			"pen": "Penna",
+			"highlighter": "Evidenziatore",
+			"blur": "Sfocatura",
+			"text": "Testo"
+		},
+		"annotationColor": "Colore per nuove annotazioni",
+		"customColor": "Colore personalizzato",
+		"canvasLabel": "Area screenshot",
+		"background": "Sfondo",
+		"backgroundColor": "Colore sfondo",
+		"gradient": "Sfumatura",
+		"padding": "Margine",
+		"tool": "Strumento",
+		"textPrompt": "Testo annotazione",
+		"copy": "Copia",
+		"copied": "Copiato",
+		"saved": "Salvato",
+		"exported": "Esportato",
+		"loadError": "Impossibile caricare lo screenshot"
+	},
 	"playback": {
 		"play": "Riproduci",
 		"pause": "Pausa",

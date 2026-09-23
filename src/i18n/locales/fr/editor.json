@@ -1,4 +1,32 @@
 {
+	"screenshot": {
+		"title": "Éditeur de captures",
+		"toolsLabel": "Outils d’annotation",
+		"tools": {
+			"select": "Naviguer",
+			"rectangle": "Rectangle",
+			"ellipse": "Ellipse",
+			"arrow": "Flèche",
+			"pen": "Crayon",
+			"highlighter": "Surligneur",
+			"blur": "Flou",
+			"text": "Texte"
+		},
+		"annotationColor": "Couleur des nouvelles annotations",
+		"customColor": "Couleur personnalisée",
+		"canvasLabel": "Zone de capture",
+		"background": "Arrière-plan",
+		"backgroundColor": "Couleur de fond",
+		"gradient": "Dégradé",
+		"padding": "Marge",
+		"tool": "Outil",
+		"textPrompt": "Texte de l’annotation",
+		"copy": "Copier",
+		"copied": "Copié",
+		"saved": "Enregistré",
+		"exported": "Exporté",
+		"loadError": "Impossible de charger la capture"
+	},
 	"playback": {
 		"play": "Lecture",
 		"pause": "Pause",
