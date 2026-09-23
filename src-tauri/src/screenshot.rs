@@ -43,9 +43,9 @@ pub fn capture(mode: ScreenshotMode) -> Result<ScreenshotCaptureResult, AppError
     let original = base.with_extension("png");
     let sidecar = PathBuf::from(format!("{}.pico.json", base.display()));
     let png = capture_png(mode)?;
-    atomic_write(&original, &png)?;
     let (width, height) = png_dimensions(&png)
         .ok_or_else(|| AppError::Capture("captured image is not a valid PNG".into()))?;
+    atomic_write(&original, &png)?;
     let document = serde_json::json!({
         "version": 1,
         "source": { "path": original.file_name().unwrap_or_default(), "width": width, "height": height },
@@ -65,10 +65,17 @@ pub fn capture(mode: ScreenshotMode) -> Result<ScreenshotCaptureResult, AppError
 }
 
 fn capture_png(mode: ScreenshotMode) -> Result<Vec<u8>, AppError> {
-    capture_from_portal(mode).or_else(|portal_error| {
-        tracing::warn!(%portal_error, "screenshot portal unavailable, falling back to grim");
-        capture_from_grim(mode)
-    })
+    capture_from_portal(mode)
+        .and_then(|png| {
+            png_dimensions(&png).ok_or_else(|| {
+                AppError::Portal("screenshot portal returned an invalid PNG".into())
+            })?;
+            Ok(png)
+        })
+        .or_else(|portal_error| {
+            tracing::warn!(%portal_error, "screenshot portal unavailable, falling back to grim");
+            capture_from_grim(mode)
+        })
 }
 
 fn capture_from_portal(mode: ScreenshotMode) -> Result<Vec<u8>, AppError> {
@@ -127,6 +134,7 @@ fn capture_from_grim(mode: ScreenshotMode) -> Result<Vec<u8>, AppError> {
             &format!("{},{} {}x{}", parts[0], parts[1], parts[2], parts[3]),
         ]);
     }
+    command.arg("-");
     let output = command
         .output()
         .map_err(|error| AppError::Capture(format!("grim is unavailable: {error}")))?;
