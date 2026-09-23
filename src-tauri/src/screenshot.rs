@@ -199,6 +199,50 @@ pub fn write_export(path: &Path, bytes: &[u8]) -> Result<(), AppError> {
     atomic_write(path, bytes)
 }
 
+pub const MAX_UPSCALE: u32 = 4;
+
+/// Lanczos3 upscale plus a light unsharp mask, so small captures stay legible when enlarged.
+pub fn upscale_png(path: &Path, scale: u32) -> Result<Vec<u8>, AppError> {
+    use image::ImageFormat;
+    let directory = fs::canonicalize(screenshot_directory()?)
+        .map_err(|error| AppError::Storage(error.to_string()))?;
+    let source_path =
+        fs::canonicalize(path).map_err(|error| AppError::Storage(error.to_string()))?;
+    let is_png = source_path
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("png"));
+    if !source_path.starts_with(&directory) || !is_png {
+        return Err(AppError::Storage(
+            "upscale is limited to Pico screenshots".into(),
+        ));
+    }
+    let source = image::open(&source_path)
+        .map_err(|error| AppError::Storage(error.to_string()))?
+        .to_rgba8();
+    let upscaled = upscale_rgba(&source, scale);
+    let mut bytes = Vec::new();
+    upscaled
+        .write_to(&mut std::io::Cursor::new(&mut bytes), ImageFormat::Png)
+        .map_err(|error| AppError::Storage(error.to_string()))?;
+    Ok(bytes)
+}
+
+fn upscale_rgba(source: &image::RgbaImage, scale: u32) -> image::RgbaImage {
+    use image::imageops;
+    let scale = scale.clamp(1, MAX_UPSCALE);
+    if scale == 1 {
+        return source.clone();
+    }
+    let (width, height) = source.dimensions();
+    let resized = imageops::resize(
+        source,
+        width * scale,
+        height * scale,
+        imageops::FilterType::Lanczos3,
+    );
+    imageops::unsharpen(&resized, 0.4 + 0.2 * scale as f32, 2)
+}
+
 pub fn open_editor(app: &tauri::AppHandle, image_path: &str) -> Result<(), AppError> {
     let url = format!(
         "index.html?windowType=screenshot-editor&imagePath={}",
@@ -272,7 +316,7 @@ pub fn parse_cli(args: &[String]) -> Result<Option<ScreenshotMode>, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_cli, prefer_grim_capture, ScreenshotMode};
+    use super::{parse_cli, prefer_grim_capture, upscale_rgba, ScreenshotMode};
     #[test]
     fn defaults_to_screen() {
         assert!(matches!(
@@ -296,6 +340,13 @@ mod tests {
             "--area".into()
         ])
         .is_err());
+    }
+    #[test]
+    fn upscales_with_integer_scale_and_clamps() {
+        let source = image::RgbaImage::from_pixel(10, 4, image::Rgba([40, 80, 120, 255]));
+        assert_eq!(upscale_rgba(&source, 3).dimensions(), (30, 12));
+        assert_eq!(upscale_rgba(&source, 9).dimensions(), (40, 16));
+        assert_eq!(upscale_rgba(&source, 0).dimensions(), (10, 4));
     }
     #[test]
     fn prefers_grim_when_hyprland_signature_is_set() {

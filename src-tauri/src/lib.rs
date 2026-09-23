@@ -161,6 +161,7 @@ pub fn run() {
             commands::save_screenshot_document,
             commands::copy_screenshot_png,
             commands::export_screenshot_png,
+            commands::upscale_screenshot,
         ])
         .run(tauri::generate_context!());
     if let Err(error) = result {
