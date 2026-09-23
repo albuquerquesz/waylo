@@ -21,6 +21,7 @@ import { GradientPicker } from "./GradientPicker";
 import {
 	drawScreenshotDocument,
 	drawScreenshotDraft,
+	exportScale,
 	type ScreenshotPoint,
 } from "./screenshotCanvas";
 import { createScreenshotHistory, screenshotHistoryReducer } from "./screenshotHistory";
@@ -112,6 +113,7 @@ export default function ScreenshotEditor() {
 	const [message, setMessage] = useState("");
 	const viewportRef = useRef<HTMLElement>(null);
 	const canvasRef = useRef<HTMLCanvasElement>(null);
+	const exportCanvasRef = useRef<HTMLCanvasElement | null>(null);
 	const previewRef = useRef<HTMLCanvasElement>(null);
 	const imageRef = useRef<HTMLImageElement>(null);
 	const gestureRef = useRef<DrawingGesture | null>(null);
@@ -348,13 +350,20 @@ export default function ScreenshotEditor() {
 
 	const renderBytes = () =>
 		new Promise<Uint8Array>((resolve, reject) => {
-			const canvas = canvasRef.current;
 			const image = imageRef.current;
-			if (!canvas || !image || !imageReady) {
+			if (!image || !imageReady || image.naturalWidth === 0) {
 				reject(new Error("Screenshot is not ready"));
 				return;
 			}
-			drawScreenshotDocument(canvas, image, document);
+			const logicalW = image.naturalWidth + document.frame.padding * 2;
+			const logicalH = image.naturalHeight + document.frame.padding * 2;
+			const scale = exportScale(logicalW, logicalH);
+			let canvas = exportCanvasRef.current;
+			if (!canvas) {
+				canvas = globalThis.document.createElement("canvas");
+				exportCanvasRef.current = canvas;
+			}
+			drawScreenshotDocument(canvas, image, document, scale);
 			canvas.toBlob(async (blob) => {
 				if (!blob) {
 					reject(new Error("PNG export failed"));

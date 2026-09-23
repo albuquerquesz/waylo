@@ -4,6 +4,9 @@ import { warpCanvas } from "./screenshotWarp";
 
 export type ScreenshotPoint = { x: number; y: number };
 
+const EXPORT_MAX_EDGE = 8192;
+const EXPORT_TARGET_SCALE = 2;
+
 let cardCanvas: HTMLCanvasElement | null = null;
 let draftCanvas: HTMLCanvasElement | null = null;
 
@@ -13,6 +16,14 @@ function scratchCanvas(existing: HTMLCanvasElement | null, width: number, height
 	if (canvas.width !== width) canvas.width = width;
 	if (canvas.height !== height) canvas.height = height;
 	return canvas;
+}
+
+/** Integer export scale: prefer 2x, drop to 1x if 2x would exceed canvas / WebGL limits. */
+export function exportScale(logicalWidth: number, logicalHeight: number): number {
+	const maxEdge = Math.max(logicalWidth, logicalHeight);
+	if (!Number.isFinite(maxEdge) || maxEdge <= 0) return 1;
+	if (maxEdge * EXPORT_TARGET_SCALE <= EXPORT_MAX_EDGE) return EXPORT_TARGET_SCALE;
+	return 1;
 }
 
 const SHAPE_COLOR = "#ff3b30";
@@ -145,15 +156,25 @@ export function drawScreenshotDocument(
 	canvas: HTMLCanvasElement,
 	image: HTMLImageElement,
 	document: ScreenshotDocument,
+	scale = 1,
 ) {
+	const drawScale = Number.isFinite(scale) && scale >= 1 ? Math.floor(scale) : 1;
 	const { padding, background, radius, shadow } = document.frame;
-	const width = image.naturalWidth + padding * 2;
-	const height = image.naturalHeight + padding * 2;
-	if (canvas.width !== width) canvas.width = width;
-	if (canvas.height !== height) canvas.height = height;
+	const cardWidth = image.naturalWidth;
+	const cardHeight = image.naturalHeight;
+	const width = cardWidth + padding * 2;
+	const height = cardHeight + padding * 2;
+	const pixelWidth = width * drawScale;
+	const pixelHeight = height * drawScale;
+	if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+	if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
 	const ctx = canvas.getContext("2d");
 	if (!ctx) return;
-	ctx.clearRect(0, 0, width, height);
+	ctx.setTransform(1, 0, 0, 1, 0, 0);
+	ctx.clearRect(0, 0, pixelWidth, pixelHeight);
+	ctx.setTransform(drawScale, 0, 0, drawScale, 0, 0);
+	ctx.imageSmoothingEnabled = true;
+
 	if (background.kind === "gradient") {
 		const line = gradientLine(width, height, background.angle);
 		const gradient = ctx.createLinearGradient(line.x0, line.y0, line.x1, line.y1);
@@ -165,8 +186,6 @@ export function drawScreenshotDocument(
 	}
 	ctx.fillRect(0, 0, width, height);
 
-	const cardWidth = image.naturalWidth;
-	const cardHeight = image.naturalHeight;
 	const tilt = normalizeTilt(document.frame.tilt);
 	const applyShadow = () => {
 		ctx.shadowColor = "rgba(0,0,0,.38)";
@@ -186,7 +205,9 @@ export function drawScreenshotDocument(
 		ctx.beginPath();
 		ctx.roundRect(padding, padding, cardWidth, cardHeight, radius);
 		ctx.clip();
+		ctx.imageSmoothingEnabled = false;
 		ctx.drawImage(image, padding, padding);
+		ctx.imageSmoothingEnabled = true;
 		ctx.restore();
 		for (const annotation of document.annotations) {
 			drawScreenshotAnnotation(ctx, annotation, image, padding);
@@ -194,29 +215,40 @@ export function drawScreenshotDocument(
 		return;
 	}
 
-	cardCanvas = scratchCanvas(cardCanvas, cardWidth, cardHeight);
+	const physicalCardW = cardWidth * drawScale;
+	const physicalCardH = cardHeight * drawScale;
+	cardCanvas = scratchCanvas(cardCanvas, physicalCardW, physicalCardH);
 	const cardCtx = cardCanvas?.getContext("2d");
 	if (!cardCanvas || !cardCtx) return;
-	cardCtx.clearRect(0, 0, cardWidth, cardHeight);
+	cardCtx.setTransform(1, 0, 0, 1, 0, 0);
+	cardCtx.clearRect(0, 0, physicalCardW, physicalCardH);
+	cardCtx.setTransform(drawScale, 0, 0, drawScale, 0, 0);
 	cardCtx.save();
 	cardCtx.beginPath();
 	cardCtx.roundRect(0, 0, cardWidth, cardHeight, radius);
 	cardCtx.clip();
+	cardCtx.imageSmoothingEnabled = false;
 	cardCtx.drawImage(image, 0, 0);
+	cardCtx.imageSmoothingEnabled = true;
 	cardCtx.restore();
 	for (const annotation of document.annotations) {
 		drawScreenshotAnnotation(cardCtx, annotation, image, 0);
 	}
+	cardCtx.setTransform(1, 0, 0, 1, 0, 0);
 	const warped = warpCanvas(
 		cardCanvas,
-		tiltQuad(cardWidth, cardHeight, tilt),
-		cardWidth,
-		cardHeight,
+		tiltQuad(physicalCardW, physicalCardH, tilt),
+		physicalCardW,
+		physicalCardH,
 	);
 	if (!warped) return;
+	ctx.setTransform(1, 0, 0, 1, 0, 0);
 	ctx.save();
-	applyShadow();
-	ctx.drawImage(warped, padding, padding);
+	ctx.shadowColor = "rgba(0,0,0,.38)";
+	ctx.shadowBlur = shadow * drawScale;
+	ctx.shadowOffsetY = 8 * drawScale;
+	ctx.imageSmoothingEnabled = false;
+	ctx.drawImage(warped, padding * drawScale, padding * drawScale);
 	ctx.restore();
 }
 
@@ -229,6 +261,7 @@ export function drawScreenshotDraft(
 ) {
 	const ctx = canvas.getContext("2d");
 	if (!ctx) return;
+	ctx.setTransform(1, 0, 0, 1, 0, 0);
 	ctx.clearRect(0, 0, canvas.width, canvas.height);
 	if (!annotation) return;
 	if (!tilt || isFlatTilt(tilt)) {

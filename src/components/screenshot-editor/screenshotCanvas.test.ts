@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
-import { drawScreenshotDocument, drawScreenshotDraft, gradientLine } from "./screenshotCanvas";
+import {
+	drawScreenshotDocument,
+	drawScreenshotDraft,
+	exportScale,
+	gradientLine,
+} from "./screenshotCanvas";
 import { warpCanvas } from "./screenshotWarp";
 
 const warpedCanvas = { width: 200, height: 100 };
@@ -25,6 +30,7 @@ function createMockContext() {
 		save: vi.fn(),
 		restore: vi.fn(),
 		translate: vi.fn(),
+		setTransform: vi.fn(),
 		clearRect: vi.fn(),
 		strokeStyle: "",
 		fillStyle: "",
@@ -37,6 +43,7 @@ function createMockContext() {
 		shadowColor: "",
 		shadowBlur: 0,
 		shadowOffsetY: 0,
+		imageSmoothingEnabled: true,
 	};
 }
 
@@ -63,6 +70,18 @@ function expectLine(
 	expect(line.x1).toBeCloseTo(expected.x1);
 	expect(line.y1).toBeCloseTo(expected.y1);
 }
+
+describe("exportScale", () => {
+	it("uses 2x when the frame fits under the canvas limit", () => {
+		expect(exportScale(1000, 800)).toBe(2);
+		expect(exportScale(296, 196)).toBe(2);
+	});
+
+	it("falls back to 1x when 2x would exceed 8192", () => {
+		expect(exportScale(4100, 4100)).toBe(1);
+		expect(exportScale(5000, 100)).toBe(1);
+	});
+});
 
 describe("gradientLine", () => {
 	it("follows CSS angle semantics", () => {
@@ -152,6 +171,7 @@ describe("screenshotCanvas", () => {
 		drawScreenshotDocument(canvas as unknown as HTMLCanvasElement, image, document);
 		expect(canvas.width).toBe(296);
 		expect(canvas.height).toBe(196);
+		expect(canvas.context.setTransform).toHaveBeenCalledWith(1, 0, 0, 1, 0, 0);
 		expect(canvas.context.fillRect).toHaveBeenCalledWith(0, 0, 296, 196);
 		expect(canvas.context.drawImage).toHaveBeenCalledWith(image, 48, 48);
 		expect(canvas.context.strokeRect).toHaveBeenCalledWith(8, 9, 30, 18);
@@ -161,6 +181,28 @@ describe("screenshotCanvas", () => {
 		expect(canvas.context.clearRect).toHaveBeenCalledWith(0, 0, 296, 196);
 		expect(canvas.context.strokeRect).toHaveBeenCalledTimes(1);
 		expect(warpCanvas).not.toHaveBeenCalled();
+	});
+
+	it("renders a 2x supersampled buffer for export", () => {
+		const canvas = createMockCanvas();
+		const image = createImage();
+		const document: ScreenshotDocument = {
+			version: 1,
+			source: { path: "image.png", width: 200, height: 100 },
+			frame: {
+				padding: 48,
+				radius: 18,
+				shadow: 24,
+				background: { kind: "solid", color: "#202124" },
+			},
+			annotations: [],
+		};
+
+		drawScreenshotDocument(canvas as unknown as HTMLCanvasElement, image, document, 2);
+		expect(canvas.width).toBe(592);
+		expect(canvas.height).toBe(392);
+		expect(canvas.context.setTransform).toHaveBeenCalledWith(2, 0, 0, 2, 0, 0);
+		expect(canvas.context.drawImage).toHaveBeenCalledWith(image, 48, 48);
 	});
 
 	describe("tilted card", () => {
