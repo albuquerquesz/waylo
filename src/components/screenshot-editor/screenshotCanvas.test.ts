@@ -1,6 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
-import { drawScreenshotDocument, drawScreenshotDraft } from "./screenshotCanvas";
+import { drawScreenshotDocument, drawScreenshotDraft, gradientLine } from "./screenshotCanvas";
+import { warpCanvas } from "./screenshotWarp";
+
+const warpedCanvas = { width: 200, height: 100 };
+vi.mock("./screenshotWarp", () => ({ warpCanvas: vi.fn(() => warpedCanvas) }));
 
 function createMockContext() {
 	return {
@@ -49,6 +53,28 @@ function createMockCanvas(width = 0, height = 0) {
 function createImage(width = 200, height = 100) {
 	return { naturalWidth: width, naturalHeight: height } as HTMLImageElement;
 }
+
+function expectLine(
+	line: ReturnType<typeof gradientLine>,
+	expected: { x0: number; y0: number; x1: number; y1: number },
+) {
+	expect(line.x0).toBeCloseTo(expected.x0);
+	expect(line.y0).toBeCloseTo(expected.y0);
+	expect(line.x1).toBeCloseTo(expected.x1);
+	expect(line.y1).toBeCloseTo(expected.y1);
+}
+
+describe("gradientLine", () => {
+	it("follows CSS angle semantics", () => {
+		expectLine(gradientLine(200, 100, 0), { x0: 100, y0: 100, x1: 100, y1: 0 });
+		expectLine(gradientLine(200, 100, 90), { x0: 0, y0: 50, x1: 200, y1: 50 });
+		expectLine(gradientLine(200, 100, 180), { x0: 100, y0: 0, x1: 100, y1: 100 });
+	});
+
+	it("reaches the corners on a square at 45deg", () => {
+		expectLine(gradientLine(100, 100, 45), { x0: 0, y0: 100, x1: 100, y1: 0 });
+	});
+});
 
 describe("screenshotCanvas", () => {
 	it("strokes a live rectangle draft in the selected color without redrawing the screenshot", () => {
@@ -134,5 +160,52 @@ describe("screenshotCanvas", () => {
 		drawScreenshotDraft(canvas as unknown as HTMLCanvasElement, null, image, 48);
 		expect(canvas.context.clearRect).toHaveBeenCalledWith(0, 0, 296, 196);
 		expect(canvas.context.strokeRect).toHaveBeenCalledTimes(1);
+		expect(warpCanvas).not.toHaveBeenCalled();
+	});
+
+	describe("tilted card", () => {
+		afterEach(() => {
+			vi.unstubAllGlobals();
+			vi.mocked(warpCanvas).mockClear();
+		});
+
+		it("renders annotations on an offscreen card and draws the warped result", () => {
+			const card = createMockCanvas();
+			vi.stubGlobal("document", { createElement: vi.fn(() => card) });
+			const canvas = createMockCanvas();
+			const image = createImage();
+			const document: ScreenshotDocument = {
+				version: 1,
+				source: { path: "image.png", width: 200, height: 100 },
+				frame: {
+					padding: 48,
+					radius: 18,
+					shadow: 24,
+					background: { kind: "solid", color: "#202124" },
+					tilt: { x: 5, y: 25, z: 0 },
+				},
+				annotations: [
+					{
+						id: "r",
+						type: "rectangle",
+						x: 8,
+						y: 9,
+						width: 30,
+						height: 18,
+						color: "#ff3b30",
+					},
+				],
+			};
+
+			drawScreenshotDocument(canvas as unknown as HTMLCanvasElement, image, document);
+
+			expect(card.width).toBe(200);
+			expect(card.height).toBe(100);
+			expect(card.context.drawImage).toHaveBeenCalledWith(image, 0, 0);
+			expect(card.context.strokeRect).toHaveBeenCalledWith(8, 9, 30, 18);
+			expect(warpCanvas).toHaveBeenCalledWith(card, expect.any(Array), 200, 100);
+			expect(canvas.context.drawImage).toHaveBeenCalledWith(warpedCanvas, 48, 48);
+			expect(canvas.context.strokeRect).not.toHaveBeenCalled();
+		});
 	});
 });

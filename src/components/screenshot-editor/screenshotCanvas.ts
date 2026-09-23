@@ -1,6 +1,19 @@
 import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
+import { isFlatTilt, normalizeTilt, type ScreenshotTilt, tiltQuad } from "./screenshotPerspective";
+import { warpCanvas } from "./screenshotWarp";
 
 export type ScreenshotPoint = { x: number; y: number };
+
+let cardCanvas: HTMLCanvasElement | null = null;
+let draftCanvas: HTMLCanvasElement | null = null;
+
+function scratchCanvas(existing: HTMLCanvasElement | null, width: number, height: number) {
+	const canvas = existing ?? globalThis.document?.createElement("canvas") ?? null;
+	if (!canvas) return null;
+	if (canvas.width !== width) canvas.width = width;
+	if (canvas.height !== height) canvas.height = height;
+	return canvas;
+}
 
 const SHAPE_COLOR = "#ff3b30";
 const PEN_COLOR = "#ffcc00";
@@ -112,6 +125,22 @@ export function drawScreenshotAnnotation(
 	ctx.restore();
 }
 
+/** Gradient line matching CSS `linear-gradient(<angle>deg, ...)`: 0deg points up, clockwise. */
+export function gradientLine(width: number, height: number, angle: number) {
+	const radians = (angle * Math.PI) / 180;
+	const dx = Math.sin(radians);
+	const dy = -Math.cos(radians);
+	const half = (Math.abs(width * dx) + Math.abs(height * dy)) / 2;
+	const cx = width / 2;
+	const cy = height / 2;
+	return {
+		x0: cx - dx * half,
+		y0: cy - dy * half,
+		x1: cx + dx * half,
+		y1: cy + dy * half,
+	};
+}
+
 export function drawScreenshotDocument(
 	canvas: HTMLCanvasElement,
 	image: HTMLImageElement,
@@ -126,7 +155,8 @@ export function drawScreenshotDocument(
 	if (!ctx) return;
 	ctx.clearRect(0, 0, width, height);
 	if (background.kind === "gradient") {
-		const gradient = ctx.createLinearGradient(0, 0, width, height);
+		const line = gradientLine(width, height, background.angle);
+		const gradient = ctx.createLinearGradient(line.x0, line.y0, line.x1, line.y1);
 		gradient.addColorStop(0, background.from);
 		gradient.addColorStop(1, background.to);
 		ctx.fillStyle = gradient;
@@ -134,18 +164,60 @@ export function drawScreenshotDocument(
 		ctx.fillStyle = background.color;
 	}
 	ctx.fillRect(0, 0, width, height);
-	ctx.save();
-	ctx.shadowColor = "rgba(0,0,0,.38)";
-	ctx.shadowBlur = shadow;
-	ctx.shadowOffsetY = 8;
-	ctx.beginPath();
-	ctx.roundRect(padding, padding, image.naturalWidth, image.naturalHeight, radius);
-	ctx.clip();
-	ctx.drawImage(image, padding, padding);
-	ctx.restore();
-	for (const annotation of document.annotations) {
-		drawScreenshotAnnotation(ctx, annotation, image, padding);
+
+	const cardWidth = image.naturalWidth;
+	const cardHeight = image.naturalHeight;
+	const tilt = normalizeTilt(document.frame.tilt);
+	const applyShadow = () => {
+		ctx.shadowColor = "rgba(0,0,0,.38)";
+		ctx.shadowBlur = shadow;
+		ctx.shadowOffsetY = 8;
+	};
+
+	if (isFlatTilt(tilt)) {
+		ctx.save();
+		applyShadow();
+		ctx.beginPath();
+		ctx.roundRect(padding, padding, cardWidth, cardHeight, radius);
+		ctx.fillStyle = "#000";
+		ctx.fill();
+		ctx.restore();
+		ctx.save();
+		ctx.beginPath();
+		ctx.roundRect(padding, padding, cardWidth, cardHeight, radius);
+		ctx.clip();
+		ctx.drawImage(image, padding, padding);
+		ctx.restore();
+		for (const annotation of document.annotations) {
+			drawScreenshotAnnotation(ctx, annotation, image, padding);
+		}
+		return;
 	}
+
+	cardCanvas = scratchCanvas(cardCanvas, cardWidth, cardHeight);
+	const cardCtx = cardCanvas?.getContext("2d");
+	if (!cardCanvas || !cardCtx) return;
+	cardCtx.clearRect(0, 0, cardWidth, cardHeight);
+	cardCtx.save();
+	cardCtx.beginPath();
+	cardCtx.roundRect(0, 0, cardWidth, cardHeight, radius);
+	cardCtx.clip();
+	cardCtx.drawImage(image, 0, 0);
+	cardCtx.restore();
+	for (const annotation of document.annotations) {
+		drawScreenshotAnnotation(cardCtx, annotation, image, 0);
+	}
+	const warped = warpCanvas(
+		cardCanvas,
+		tiltQuad(cardWidth, cardHeight, tilt),
+		cardWidth,
+		cardHeight,
+	);
+	if (!warped) return;
+	ctx.save();
+	applyShadow();
+	ctx.drawImage(warped, padding, padding);
+	ctx.restore();
 }
 
 export function drawScreenshotDraft(
@@ -153,9 +225,28 @@ export function drawScreenshotDraft(
 	annotation: ScreenshotAnnotation | null,
 	image: HTMLImageElement,
 	padding: number,
+	tilt?: ScreenshotTilt,
 ) {
 	const ctx = canvas.getContext("2d");
 	if (!ctx) return;
 	ctx.clearRect(0, 0, canvas.width, canvas.height);
-	if (annotation) drawScreenshotAnnotation(ctx, annotation, image, padding);
+	if (!annotation) return;
+	if (!tilt || isFlatTilt(tilt)) {
+		drawScreenshotAnnotation(ctx, annotation, image, padding);
+		return;
+	}
+	const width = image.naturalWidth;
+	const height = image.naturalHeight;
+	draftCanvas = scratchCanvas(draftCanvas, width, height);
+	const draftCtx = draftCanvas?.getContext("2d");
+	if (!draftCanvas || !draftCtx) return;
+	draftCtx.clearRect(0, 0, width, height);
+	draftCtx.save();
+	draftCtx.beginPath();
+	draftCtx.rect(0, 0, width, height);
+	draftCtx.clip();
+	drawScreenshotAnnotation(draftCtx, annotation, image, 0);
+	draftCtx.restore();
+	const warped = warpCanvas(draftCanvas, tiltQuad(width, height, tilt), width, height);
+	if (warped) ctx.drawImage(warped, padding, padding);
 }

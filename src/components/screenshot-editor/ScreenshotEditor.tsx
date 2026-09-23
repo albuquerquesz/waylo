@@ -12,17 +12,28 @@ import {
 	TextTIcon,
 } from "@phosphor-icons/react";
 import type { PointerEvent as ReactPointerEvent } from "react";
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useI18n, useScopedT } from "../../contexts/I18nContext";
 import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
 import { tauriApi } from "../../lib/tauriApi";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
+import { GradientPicker } from "./GradientPicker";
 import {
 	drawScreenshotDocument,
 	drawScreenshotDraft,
 	type ScreenshotPoint,
 } from "./screenshotCanvas";
 import { createScreenshotHistory, screenshotHistoryReducer } from "./screenshotHistory";
+import {
+	applyHomography,
+	type Homography,
+	homographyFromRect,
+	invertHomography,
+	isFlatTilt,
+	normalizeTilt,
+	tiltQuad,
+} from "./screenshotPerspective";
+import { TiltPicker } from "./TiltPicker";
 
 type Tool = "select" | "rectangle" | "ellipse" | "arrow" | "pen" | "highlighter" | "blur" | "text";
 type DrawingTool = Exclude<Tool, "select" | "text">;
@@ -45,6 +56,8 @@ const TOOLS = [
 	{ id: "blur", icon: DropHalfIcon },
 	{ id: "text", icon: TextTIcon },
 ] as const;
+
+const AUTOSAVE_DELAY_MS = 600;
 
 const COLORS = ["#ff3b30", "#ff9500", "#ffcc00", "#34c759", "#0a84ff", "#af52de", "#ffffff"];
 
@@ -83,6 +96,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
 export default function ScreenshotEditor() {
 	const imagePath = new URLSearchParams(window.location.search).get("imagePath") || "";
 	const sidecarPath = imagePath.replace(/\.png$/i, ".pico.json");
+	const editedPath = imagePath.replace(/\.png$/i, "-edited.png");
 	const t = useScopedT("editor");
 	const { t: translate } = useI18n();
 	const [history, dispatch] = useReducer(screenshotHistoryReducer, imagePath, (path) =>
@@ -104,6 +118,11 @@ export default function ScreenshotEditor() {
 	const previewFrameRef = useRef<number | null>(null);
 	const paddingRef = useRef(document.frame.padding);
 	paddingRef.current = document.frame.padding;
+	const tilt = normalizeTilt(document.frame.tilt);
+	const tiltRef = useRef(tilt);
+	tiltRef.current = tilt;
+	const inverseTiltRef = useRef<Homography | null>(null);
+	const lastSavedRef = useRef<ScreenshotDocument | null>(null);
 
 	const clearPreview = useCallback(() => {
 		if (previewFrameRef.current !== null) {
@@ -112,7 +131,8 @@ export default function ScreenshotEditor() {
 		}
 		const canvas = previewRef.current;
 		const image = imageRef.current;
-		if (canvas && image) drawScreenshotDraft(canvas, null, image, paddingRef.current);
+		if (canvas && image)
+			drawScreenshotDraft(canvas, null, image, paddingRef.current, tiltRef.current);
 	}, []);
 
 	const cancelDrawing = useCallback(() => {
@@ -138,6 +158,7 @@ export default function ScreenshotEditor() {
 				gesture ? gestureAnnotation(gesture, "preview") : null,
 				image,
 				paddingRef.current,
+				tiltRef.current,
 			);
 		});
 	}, []);
@@ -152,6 +173,7 @@ export default function ScreenshotEditor() {
 				if (!active) return;
 				cancelDrawing();
 				setImageReady(false);
+				lastSavedRef.current = loaded;
 				dispatch({ type: "load", document: loaded });
 				setImageUrl(media.url);
 				setMessage("");
@@ -175,6 +197,22 @@ export default function ScreenshotEditor() {
 		if (preview.height !== base.height) preview.height = base.height;
 		if (gestureRef.current) schedulePreview();
 	}, [document, imageReady, schedulePreview]);
+
+	const editing = history.transactionStart !== null;
+	useEffect(() => {
+		if (!imageReady || editing || document === lastSavedRef.current) return;
+		const timer = window.setTimeout(async () => {
+			try {
+				await tauriApi.saveScreenshotDocument(sidecarPath, document);
+				await tauriApi.exportScreenshotPng(await renderBytesRef.current(), editedPath);
+				lastSavedRef.current = document;
+				setMessage(t("screenshot.saved"));
+			} catch (error) {
+				setMessage(String(error));
+			}
+		}, AUTOSAVE_DELAY_MS);
+		return () => window.clearTimeout(timer);
+	}, [document, imageReady, editing, sidecarPath, editedPath, t]);
 
 	useEffect(() => {
 		const viewport = viewportRef.current;
@@ -217,10 +255,12 @@ export default function ScreenshotEditor() {
 	const pointFromEvent = (event: ReactPointerEvent<HTMLCanvasElement>): ScreenshotPoint => {
 		const canvas = event.currentTarget;
 		const rect = canvas.getBoundingClientRect();
-		return {
+		const point = {
 			x: ((event.clientX - rect.left) * canvas.width) / rect.width - paddingRef.current,
 			y: ((event.clientY - rect.top) * canvas.height) / rect.height - paddingRef.current,
 		};
+		const inverse = inverseTiltRef.current;
+		return inverse ? applyHomography(inverse, point) : point;
 	};
 
 	const pointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -323,15 +363,9 @@ export default function ScreenshotEditor() {
 				resolve(new Uint8Array(await blob.arrayBuffer()));
 			}, "image/png");
 		});
+	const renderBytesRef = useRef(renderBytes);
+	renderBytesRef.current = renderBytes;
 
-	const save = async () => {
-		try {
-			await tauriApi.saveScreenshotDocument(sidecarPath, document);
-			setMessage(t("screenshot.saved"));
-		} catch (error) {
-			setMessage(String(error));
-		}
-	};
 	const copy = async () => {
 		try {
 			await tauriApi.copyScreenshotPng(await renderBytes());
@@ -342,8 +376,7 @@ export default function ScreenshotEditor() {
 	};
 	const exportImage = async () => {
 		try {
-			const path = imagePath.replace(/\.png$/i, "-edited.png");
-			await tauriApi.exportScreenshotPng(await renderBytes(), path);
+			await tauriApi.exportScreenshotPng(await renderBytes(), editedPath);
 			setMessage(t("screenshot.exported"));
 		} catch (error) {
 			setMessage(String(error));
@@ -355,6 +388,13 @@ export default function ScreenshotEditor() {
 		"flex size-9 shrink-0 items-center justify-center rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400";
 	const imageWidth = imageReady ? (imageRef.current?.naturalWidth ?? 0) : 0;
 	const imageHeight = imageReady ? (imageRef.current?.naturalHeight ?? 0) : 0;
+	const { x: tiltX, y: tiltY, z: tiltZ } = tilt;
+	inverseTiltRef.current = useMemo(() => {
+		const angles = { x: tiltX, y: tiltY, z: tiltZ };
+		if (!imageWidth || !imageHeight || isFlatTilt(angles)) return null;
+		const quad = tiltQuad(imageWidth, imageHeight, angles);
+		return invertHomography(homographyFromRect(imageWidth, imageHeight, quad));
+	}, [imageWidth, imageHeight, tiltX, tiltY, tiltZ]);
 	const canvasWidth = imageWidth + document.frame.padding * 2;
 	const canvasHeight = imageHeight + document.frame.padding * 2;
 	const displayScale =
@@ -475,13 +515,6 @@ export default function ScreenshotEditor() {
 				<div className="ml-auto flex shrink-0 items-center gap-2">
 					<button
 						type="button"
-						onClick={() => void save()}
-						className="rounded-md bg-white/10 px-3 py-1.5 text-xs text-white/85 hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-blue-400"
-					>
-						{translate("common.actions.save")}
-					</button>
-					<button
-						type="button"
 						onClick={() => void copy()}
 						className="rounded-md bg-blue-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-400 focus-visible:outline-2 focus-visible:outline-blue-400"
 					>
@@ -549,29 +582,7 @@ export default function ScreenshotEditor() {
 						className="h-7 w-9 cursor-pointer rounded border border-white/20 bg-transparent"
 					/>
 				</label>
-				<button
-					type="button"
-					onClick={() =>
-						dispatch({
-							type: "commit",
-							update: (current) => ({
-								...current,
-								frame: {
-									...current.frame,
-									background: {
-										kind: "gradient",
-										from: "#2563eb",
-										to: "#9333ea",
-										angle: 45,
-									},
-								},
-							}),
-						})
-					}
-					className="rounded bg-white/10 px-2 py-1 text-white/80 hover:bg-white/15"
-				>
-					{t("screenshot.gradient")}
-				</button>
+				<GradientPicker background={document.frame.background} dispatch={dispatch} />
 				<label className="ml-2 flex items-center gap-2">
 					{t("screenshot.padding")}
 					<input
@@ -598,6 +609,7 @@ export default function ScreenshotEditor() {
 						className="w-24 accent-blue-500"
 					/>
 				</label>
+				<TiltPicker tilt={tilt} dispatch={dispatch} />
 			</div>
 			<footer className="h-8 shrink-0 border-t border-white/10 px-4 py-2 text-xs text-white/50">
 				{message || `${t("screenshot.tool")}: ${activeToolLabel}`}
@@ -605,6 +617,7 @@ export default function ScreenshotEditor() {
 			{imageUrl && (
 				<img
 					ref={imageRef}
+					crossOrigin="anonymous"
 					src={imageUrl}
 					onLoad={() => setImageReady(true)}
 					onError={() => setMessage(t("screenshot.loadError"))}

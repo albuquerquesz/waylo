@@ -105,6 +105,7 @@ export type ScreenshotDocument = {
 		background:
 			| { kind: "solid"; color: string }
 			| { kind: "gradient"; from: string; to: string; angle: number };
+		tilt?: { x: number; y: number; z: number };
 	};
 	annotations: ScreenshotAnnotation[];
 };
