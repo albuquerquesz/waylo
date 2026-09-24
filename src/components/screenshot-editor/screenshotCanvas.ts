@@ -4,13 +4,16 @@ import { warpCanvas } from "./screenshotWarp";
 
 export type ScreenshotPoint = { x: number; y: number };
 
+export type ScreenshotRenderQuality = "preview" | "export";
+
+const EXPORT_SUPERSAMPLE = 4;
 const EXPORT_MAX_EDGE = 8192;
-const EXPORT_MIN_SCALE = 2;
-const EXPORT_MAX_SCALE = 4;
-const EXPORT_TARGET_EDGE = 1600;
+const EXPORT_MAX_PIXELS = 64_000_000;
 
 let cardCanvas: HTMLCanvasElement | null = null;
 let draftCanvas: HTMLCanvasElement | null = null;
+let effectCanvas: HTMLCanvasElement | null = null;
+let annotationCanvas: HTMLCanvasElement | null = null;
 
 function scratchCanvas(existing: HTMLCanvasElement | null, width: number, height: number) {
 	const canvas = existing ?? globalThis.document?.createElement("canvas") ?? null;
@@ -20,18 +23,15 @@ function scratchCanvas(existing: HTMLCanvasElement | null, width: number, height
 	return canvas;
 }
 
-/**
- * Integer export scale: small frames go up to 4x so the long edge reaches ~1600px, large ones
- * stay at 2x, and anything that would exceed canvas / WebGL limits drops down.
- */
-export function exportScale(logicalWidth: number, logicalHeight: number): number {
-	const maxEdge = Math.max(logicalWidth, logicalHeight);
-	if (!Number.isFinite(maxEdge) || maxEdge <= 0) return 1;
-	let scale = Math.min(
-		EXPORT_MAX_SCALE,
-		Math.max(EXPORT_MIN_SCALE, Math.ceil(EXPORT_TARGET_EDGE / maxEdge)),
-	);
-	while (scale > 1 && maxEdge * scale > EXPORT_MAX_EDGE) scale--;
+function exportSupersample(width: number, height: number): number {
+	let scale = EXPORT_SUPERSAMPLE;
+	while (
+		scale > 1 &&
+		(Math.max(width, height) * scale > EXPORT_MAX_EDGE ||
+			width * height * scale * scale > EXPORT_MAX_PIXELS)
+	) {
+		scale--;
+	}
 	return scale;
 }
 
@@ -161,39 +161,12 @@ export function gradientLine(width: number, height: number, angle: number) {
 	};
 }
 
-/**
- * `source` is an optional pre-upscaled copy of `image` (exactly `scale` times its size), drawn 1:1
- * onto the scaled canvas instead of letting the browser stretch the original.
- */
-export function drawScreenshotDocument(
-	canvas: HTMLCanvasElement,
-	image: HTMLImageElement,
-	document: ScreenshotDocument,
-	scale = 1,
-	source?: CanvasImageSource,
+function paintBackground(
+	ctx: CanvasRenderingContext2D,
+	width: number,
+	height: number,
+	background: ScreenshotDocument["frame"]["background"],
 ) {
-	const drawScale = Number.isFinite(scale) && scale >= 1 ? Math.floor(scale) : 1;
-	const { padding, background, radius, shadow } = document.frame;
-	const cardWidth = image.naturalWidth;
-	const cardHeight = image.naturalHeight;
-	const width = cardWidth + padding * 2;
-	const height = cardHeight + padding * 2;
-	const pixelWidth = width * drawScale;
-	const pixelHeight = height * drawScale;
-	if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
-	if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
-	const ctx = canvas.getContext("2d");
-	if (!ctx) return;
-	ctx.setTransform(1, 0, 0, 1, 0, 0);
-	ctx.clearRect(0, 0, pixelWidth, pixelHeight);
-	ctx.setTransform(drawScale, 0, 0, drawScale, 0, 0);
-	ctx.imageSmoothingEnabled = true;
-	ctx.imageSmoothingQuality = "high";
-	const drawCardImage = (target: CanvasRenderingContext2D, x: number, y: number) => {
-		if (source) target.drawImage(source, x, y, cardWidth, cardHeight);
-		else target.drawImage(image, x, y);
-	};
-
 	if (background.kind === "gradient") {
 		const line = gradientLine(width, height, background.angle);
 		const gradient = ctx.createLinearGradient(line.x0, line.y0, line.x1, line.y1);
@@ -204,49 +177,137 @@ export function drawScreenshotDocument(
 		ctx.fillStyle = background.color;
 	}
 	ctx.fillRect(0, 0, width, height);
+}
+
+function paintCardShadow(
+	ctx: CanvasRenderingContext2D,
+	padding: number,
+	cardWidth: number,
+	cardHeight: number,
+	radius: number,
+	shadow: number,
+) {
+	ctx.save();
+	ctx.shadowColor = "rgba(0,0,0,.38)";
+	ctx.shadowBlur = shadow;
+	ctx.shadowOffsetY = 8;
+	ctx.beginPath();
+	ctx.roundRect(padding, padding, cardWidth, cardHeight, radius);
+	ctx.fillStyle = "#000";
+	ctx.fill();
+	ctx.restore();
+}
+
+function compositeDownsampled(
+	ctx: CanvasRenderingContext2D,
+	source: HTMLCanvasElement,
+	width: number,
+	height: number,
+) {
+	ctx.save();
+	ctx.setTransform(1, 0, 0, 1, 0, 0);
+	ctx.imageSmoothingEnabled = true;
+	ctx.imageSmoothingQuality = "high";
+	ctx.drawImage(source, 0, 0, width, height);
+	ctx.restore();
+}
+
+export function drawScreenshotDocument(
+	canvas: HTMLCanvasElement,
+	image: HTMLImageElement,
+	document: ScreenshotDocument,
+	quality: ScreenshotRenderQuality = "preview",
+) {
+	const { padding, background, radius, shadow } = document.frame;
+	const cardWidth = image.naturalWidth;
+	const cardHeight = image.naturalHeight;
+	const width = cardWidth + padding * 2;
+	const height = cardHeight + padding * 2;
+	if (canvas.width !== width) canvas.width = width;
+	if (canvas.height !== height) canvas.height = height;
+	const ctx = canvas.getContext("2d");
+	if (!ctx) return;
+	ctx.setTransform(1, 0, 0, 1, 0, 0);
+	ctx.clearRect(0, 0, width, height);
 
 	const tilt = normalizeTilt(document.frame.tilt);
-	const applyShadow = () => {
-		ctx.shadowColor = "rgba(0,0,0,.38)";
-		ctx.shadowBlur = shadow;
-		ctx.shadowOffsetY = 8;
-	};
+	const renderScale = quality === "export" ? exportSupersample(width, height) : 1;
 
 	if (isFlatTilt(tilt)) {
-		ctx.save();
-		applyShadow();
-		ctx.beginPath();
-		ctx.roundRect(padding, padding, cardWidth, cardHeight, radius);
-		ctx.fillStyle = "#000";
-		ctx.fill();
-		ctx.restore();
+		if (renderScale > 1) {
+			effectCanvas = scratchCanvas(effectCanvas, width * renderScale, height * renderScale);
+			const effectCtx = effectCanvas?.getContext("2d");
+			if (!effectCanvas || !effectCtx) return;
+			effectCtx.setTransform(1, 0, 0, 1, 0, 0);
+			effectCtx.clearRect(0, 0, effectCanvas.width, effectCanvas.height);
+			effectCtx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
+			paintBackground(effectCtx, width, height, background);
+			paintCardShadow(effectCtx, padding, cardWidth, cardHeight, radius, shadow);
+			compositeDownsampled(ctx, effectCanvas, width, height);
+		} else {
+			paintBackground(ctx, width, height, background);
+			paintCardShadow(ctx, padding, cardWidth, cardHeight, radius, shadow);
+		}
+
 		ctx.save();
 		ctx.beginPath();
 		ctx.roundRect(padding, padding, cardWidth, cardHeight, radius);
 		ctx.clip();
-		drawCardImage(ctx, padding, padding);
+		ctx.imageSmoothingEnabled = false;
+		ctx.drawImage(image, padding, padding);
 		ctx.restore();
-		for (const annotation of document.annotations) {
-			drawScreenshotAnnotation(ctx, annotation, image, padding);
+
+		if (renderScale > 1 && document.annotations.length > 0) {
+			annotationCanvas = scratchCanvas(
+				annotationCanvas,
+				width * renderScale,
+				height * renderScale,
+			);
+			const annotationCtx = annotationCanvas?.getContext("2d");
+			if (!annotationCanvas || !annotationCtx) return;
+			annotationCtx.setTransform(1, 0, 0, 1, 0, 0);
+			annotationCtx.clearRect(0, 0, annotationCanvas.width, annotationCanvas.height);
+			annotationCtx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
+			annotationCtx.imageSmoothingEnabled = true;
+			annotationCtx.imageSmoothingQuality = "high";
+			for (const annotation of document.annotations) {
+				drawScreenshotAnnotation(annotationCtx, annotation, image, padding);
+			}
+			compositeDownsampled(ctx, annotationCanvas, width, height);
+		} else {
+			for (const annotation of document.annotations) {
+				drawScreenshotAnnotation(ctx, annotation, image, padding);
+			}
 		}
 		return;
 	}
 
-	const physicalCardW = cardWidth * drawScale;
-	const physicalCardH = cardHeight * drawScale;
+	if (renderScale > 1) {
+		effectCanvas = scratchCanvas(effectCanvas, width * renderScale, height * renderScale);
+		const effectCtx = effectCanvas?.getContext("2d");
+		if (!effectCanvas || !effectCtx) return;
+		effectCtx.setTransform(1, 0, 0, 1, 0, 0);
+		effectCtx.clearRect(0, 0, effectCanvas.width, effectCanvas.height);
+		effectCtx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
+		paintBackground(effectCtx, width, height, background);
+		compositeDownsampled(ctx, effectCanvas, width, height);
+	} else {
+		paintBackground(ctx, width, height, background);
+	}
+	const physicalCardW = cardWidth * renderScale;
+	const physicalCardH = cardHeight * renderScale;
 	cardCanvas = scratchCanvas(cardCanvas, physicalCardW, physicalCardH);
 	const cardCtx = cardCanvas?.getContext("2d");
 	if (!cardCanvas || !cardCtx) return;
 	cardCtx.setTransform(1, 0, 0, 1, 0, 0);
 	cardCtx.clearRect(0, 0, physicalCardW, physicalCardH);
-	cardCtx.setTransform(drawScale, 0, 0, drawScale, 0, 0);
+	cardCtx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
 	cardCtx.save();
 	cardCtx.beginPath();
 	cardCtx.roundRect(0, 0, cardWidth, cardHeight, radius);
 	cardCtx.clip();
-	cardCtx.imageSmoothingEnabled = true;
-	cardCtx.imageSmoothingQuality = "high";
-	drawCardImage(cardCtx, 0, 0);
+	cardCtx.imageSmoothingEnabled = false;
+	cardCtx.drawImage(image, 0, 0);
 	cardCtx.restore();
 	for (const annotation of document.annotations) {
 		drawScreenshotAnnotation(cardCtx, annotation, image, 0);
@@ -259,14 +320,29 @@ export function drawScreenshotDocument(
 		physicalCardH,
 	);
 	if (!warped) return;
-	ctx.setTransform(1, 0, 0, 1, 0, 0);
-	ctx.save();
-	ctx.shadowColor = "rgba(0,0,0,.38)";
-	ctx.shadowBlur = shadow * drawScale;
-	ctx.shadowOffsetY = 8 * drawScale;
-	ctx.imageSmoothingEnabled = false;
-	ctx.drawImage(warped, padding * drawScale, padding * drawScale);
-	ctx.restore();
+	if (renderScale > 1) {
+		effectCanvas = scratchCanvas(effectCanvas, width * renderScale, height * renderScale);
+		const effectCtx = effectCanvas?.getContext("2d");
+		if (!effectCanvas || !effectCtx) return;
+		effectCtx.setTransform(1, 0, 0, 1, 0, 0);
+		effectCtx.clearRect(0, 0, effectCanvas.width, effectCanvas.height);
+		effectCtx.save();
+		effectCtx.shadowColor = "rgba(0,0,0,.38)";
+		effectCtx.shadowBlur = shadow * renderScale;
+		effectCtx.shadowOffsetY = 8 * renderScale;
+		effectCtx.imageSmoothingEnabled = false;
+		effectCtx.drawImage(warped, padding * renderScale, padding * renderScale);
+		effectCtx.restore();
+		compositeDownsampled(ctx, effectCanvas, width, height);
+	} else {
+		ctx.save();
+		ctx.shadowColor = "rgba(0,0,0,.38)";
+		ctx.shadowBlur = shadow;
+		ctx.shadowOffsetY = 8;
+		ctx.imageSmoothingEnabled = false;
+		ctx.drawImage(warped, padding, padding);
+		ctx.restore();
+	}
 }
 
 export function drawScreenshotDraft(

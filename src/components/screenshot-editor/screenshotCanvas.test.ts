@@ -1,11 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
-import {
-	drawScreenshotDocument,
-	drawScreenshotDraft,
-	exportScale,
-	gradientLine,
-} from "./screenshotCanvas";
+import { drawScreenshotDocument, drawScreenshotDraft, gradientLine } from "./screenshotCanvas";
 import { warpCanvas } from "./screenshotWarp";
 
 const warpedCanvas = { width: 200, height: 100 };
@@ -44,6 +39,7 @@ function createMockContext() {
 		shadowBlur: 0,
 		shadowOffsetY: 0,
 		imageSmoothingEnabled: true,
+		imageSmoothingQuality: "low",
 	};
 }
 
@@ -70,24 +66,6 @@ function expectLine(
 	expect(line.x1).toBeCloseTo(expected.x1);
 	expect(line.y1).toBeCloseTo(expected.y1);
 }
-
-describe("exportScale", () => {
-	it("keeps large frames at 2x", () => {
-		expect(exportScale(1000, 800)).toBe(2);
-		expect(exportScale(1920, 1080)).toBe(2);
-	});
-
-	it("pushes small frames up to 4x toward a 1600px long edge", () => {
-		expect(exportScale(600, 200)).toBe(3);
-		expect(exportScale(296, 196)).toBe(4);
-	});
-
-	it("drops the scale when it would exceed 8192", () => {
-		expect(exportScale(3000, 3000)).toBe(2);
-		expect(exportScale(4100, 4100)).toBe(1);
-		expect(exportScale(5000, 100)).toBe(1);
-	});
-});
 
 describe("gradientLine", () => {
 	it("follows CSS angle semantics", () => {
@@ -189,7 +167,7 @@ describe("screenshotCanvas", () => {
 		expect(warpCanvas).not.toHaveBeenCalled();
 	});
 
-	it("renders a 2x supersampled buffer for export", () => {
+	it("keeps export dimensions native and copies source pixels without scaling", () => {
 		const canvas = createMockCanvas();
 		const image = createImage();
 		const document: ScreenshotDocument = {
@@ -204,21 +182,40 @@ describe("screenshotCanvas", () => {
 			annotations: [],
 		};
 
-		drawScreenshotDocument(canvas as unknown as HTMLCanvasElement, image, document, 2);
-		expect(canvas.width).toBe(592);
-		expect(canvas.height).toBe(392);
-		expect(canvas.context.setTransform).toHaveBeenCalledWith(2, 0, 0, 2, 0, 0);
+		drawScreenshotDocument(canvas as unknown as HTMLCanvasElement, image, document);
+		expect(canvas.width).toBe(296);
+		expect(canvas.height).toBe(196);
+		expect(canvas.context.imageSmoothingEnabled).toBe(false);
 		expect(canvas.context.drawImage).toHaveBeenCalledWith(image, 48, 48);
+	});
 
-		const upscaled = { width: 400, height: 200 } as unknown as ImageBitmap;
-		drawScreenshotDocument(
-			canvas as unknown as HTMLCanvasElement,
-			image,
-			document,
-			2,
-			upscaled,
-		);
-		expect(canvas.context.drawImage).toHaveBeenCalledWith(upscaled, 48, 48, 200, 100);
+	it("supersamples frame effects without enlarging the exported canvas", () => {
+		const effect = createMockCanvas();
+		vi.stubGlobal("document", { createElement: vi.fn(() => effect) });
+		const canvas = createMockCanvas();
+		const image = createImage();
+		const document: ScreenshotDocument = {
+			version: 1,
+			source: { path: "image.png", width: 200, height: 100 },
+			frame: {
+				padding: 48,
+				radius: 18,
+				shadow: 24,
+				background: { kind: "solid", color: "#202124" },
+			},
+			annotations: [],
+		};
+
+		drawScreenshotDocument(canvas as unknown as HTMLCanvasElement, image, document, "export");
+
+		expect(canvas.width).toBe(296);
+		expect(canvas.height).toBe(196);
+		expect(effect.width).toBe(1184);
+		expect(effect.height).toBe(784);
+		expect(effect.context.setTransform).toHaveBeenCalledWith(4, 0, 0, 4, 0, 0);
+		expect(canvas.context.drawImage).toHaveBeenCalledWith(effect, 0, 0, 296, 196);
+		expect(canvas.context.drawImage).toHaveBeenCalledWith(image, 48, 48);
+		vi.unstubAllGlobals();
 	});
 
 	describe("tilted card", () => {

@@ -21,7 +21,6 @@ import { GradientPicker } from "./GradientPicker";
 import {
 	drawScreenshotDocument,
 	drawScreenshotDraft,
-	exportScale,
 	type ScreenshotPoint,
 } from "./screenshotCanvas";
 import { createScreenshotHistory, screenshotHistoryReducer } from "./screenshotHistory";
@@ -114,7 +113,6 @@ export default function ScreenshotEditor() {
 	const viewportRef = useRef<HTMLElement>(null);
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const exportCanvasRef = useRef<HTMLCanvasElement | null>(null);
-	const upscaledRef = useRef<{ path: string; scale: number; bitmap: ImageBitmap } | null>(null);
 	const previewRef = useRef<HTMLCanvasElement>(null);
 	const imageRef = useRef<HTMLImageElement>(null);
 	const gestureRef = useRef<DrawingGesture | null>(null);
@@ -349,35 +347,17 @@ export default function ScreenshotEditor() {
 		});
 	};
 
-	const upscaledSource = async (scale: number) => {
-		const cached = upscaledRef.current;
-		if (cached?.path === imagePath && cached.scale === scale) return cached.bitmap;
-		try {
-			const bytes = await tauriApi.upscaleScreenshot(imagePath, scale);
-			const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
-			upscaledRef.current?.bitmap.close();
-			upscaledRef.current = { path: imagePath, scale, bitmap };
-			return bitmap;
-		} catch {
-			return undefined;
-		}
-	};
-
 	const renderBytes = async () => {
 		const image = imageRef.current;
 		if (!image || !imageReady || image.naturalWidth === 0) {
 			throw new Error("Screenshot is not ready");
 		}
-		const logicalW = image.naturalWidth + document.frame.padding * 2;
-		const logicalH = image.naturalHeight + document.frame.padding * 2;
-		const scale = exportScale(logicalW, logicalH);
-		const source = scale > 1 ? await upscaledSource(scale) : undefined;
 		let canvas = exportCanvasRef.current;
 		if (!canvas) {
 			canvas = globalThis.document.createElement("canvas");
 			exportCanvasRef.current = canvas;
 		}
-		drawScreenshotDocument(canvas, image, document, scale, source);
+		drawScreenshotDocument(canvas, image, document, "export");
 		const blob = await new Promise<Blob | null>((resolve) =>
 			canvas.toBlob(resolve, "image/png"),
 		);
