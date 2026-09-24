@@ -820,19 +820,6 @@ pub fn copy_screenshot_png(bytes: Vec<u8>) -> Result<(), AppError> {
 }
 
 #[tauri::command]
-pub async fn upscale_screenshot(
-    path: String,
-    scale: u32,
-) -> Result<tauri::ipc::Response, AppError> {
-    let bytes = tauri::async_runtime::spawn_blocking(move || {
-        screenshot::upscale_png(Path::new(&path), scale)
-    })
-    .await
-    .map_err(|error| AppError::Storage(error.to_string()))??;
-    Ok(tauri::ipc::Response::new(bytes))
-}
-
-#[tauri::command]
 pub fn export_screenshot_png(bytes: Vec<u8>, path: String) -> Result<String, AppError> {
     let path = PathBuf::from(path);
     screenshot::write_export(&path, &bytes)?;

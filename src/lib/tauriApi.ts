@@ -191,7 +191,6 @@ export type TauriApi = {
 	saveScreenshotDocument: (path: string, document: ScreenshotDocument) => Promise<void>;
 	copyScreenshotPng: (bytes: Uint8Array) => Promise<void>;
 	exportScreenshotPng: (bytes: Uint8Array, path: string) => Promise<string>;
-	upscaleScreenshot: (path: string, scale: number) => Promise<ArrayBuffer>;
 };
 
 export const isTauriRuntime = (): boolean => {
@@ -255,5 +254,4 @@ export const tauriApi: TauriApi = {
 	copyScreenshotPng: (bytes) => invoke("copy_screenshot_png", { bytes: Array.from(bytes) }),
 	exportScreenshotPng: (bytes, path) =>
 		invoke("export_screenshot_png", { bytes: Array.from(bytes), path }),
-	upscaleScreenshot: (path, scale) => invoke<ArrayBuffer>("upscale_screenshot", { path, scale }),
 };
