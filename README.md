@@ -41,7 +41,7 @@ Capture the full screen or an area with `Ctrl+Print` / `Ctrl+Shift+Print`. The S
 - padding, rounded corners, and drop shadow
 - undo/redo with `Ctrl+Z` / `Ctrl+Shift+Z`
 
-Every edit autosaves. The original PNG stays untouched; the composed result lands next to it as `Screenshot-*-edited.png`, exported at 2x to 4x so small captures stay legible.
+Every edit autosaves. The original PNG stays untouched; the composed result lands next to it as `Screenshot-*-edited.png`, with source pixels preserved at their native resolution so text and UI stay crisp.
 
 ## Auto-zooms, cursor polish, and styled frames
 
@@ -87,7 +87,7 @@ Drag-and-drop timeline tools for zooms, trims, speed regions, annotations, extra
 - Copies each capture to the Wayland clipboard
 - Screenshot Editor with annotations, gradients, 3D tilt, padding, and shadow
 - Autosave to a `.pico.json` sidecar plus a composed `-edited.png`
-- Supersampled export (2x to 4x) for crisp small captures
+- Pixel-perfect source composition with supersampled effects
 
 ### Timeline and Editing
 
@@ -305,7 +305,7 @@ Pico combines a Hyprland capture layer with a renderer-driven editor and export 
 
 **Export**
 - The same scene logic used in preview is rendered into exported MP4 or GIF output
-- Screenshots are upscaled in Rust (Lanczos3 + light sharpening) before composition
+- Screenshot source pixels stay at native resolution; effects and perspective use internal supersampling
 
 **Projects**
 - `.project` files store the source media path plus editor state so work can be reopened later
