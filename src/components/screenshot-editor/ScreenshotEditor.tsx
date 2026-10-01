@@ -14,15 +14,28 @@ import {
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useI18n, useScopedT } from "../../contexts/I18nContext";
-import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
+import type {
+	ScreenshotAnnotation,
+	ScreenshotDevice,
+	ScreenshotDeviceModel,
+	ScreenshotDocument,
+} from "../../lib/tauriApi";
 import { tauriApi } from "../../lib/tauriApi";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { GradientPicker } from "./GradientPicker";
 import {
+	canvasSizeForDocument,
 	drawScreenshotDocument,
 	drawScreenshotDraft,
 	type ScreenshotPoint,
 } from "./screenshotCanvas";
+import {
+	canvasPointToImagePoint,
+	computeDeviceLayout,
+	type DeviceLayout,
+	loadDeviceChrome,
+	normalizeScreenshotDevice,
+} from "./screenshotDevices";
 import { createScreenshotHistory, screenshotHistoryReducer } from "./screenshotHistory";
 import {
 	applyHomography,
@@ -61,12 +74,25 @@ const AUTOSAVE_DELAY_MS = 600;
 
 const COLORS = ["#ff3b30", "#ff9500", "#ffcc00", "#34c759", "#0a84ff", "#af52de", "#ffffff"];
 
+const DEVICE_OPTIONS: Array<{ id: "none" | ScreenshotDeviceModel; labelKey: string }> = [
+	{ id: "none", labelKey: "screenshot.deviceNone" },
+	{ id: "macbook", labelKey: "screenshot.deviceMacbook" },
+	{ id: "iphone", labelKey: "screenshot.deviceIphone" },
+];
+
 const defaultDocument = (imagePath: string): ScreenshotDocument => ({
 	version: 1,
 	source: { path: imagePath, width: 1, height: 1 },
 	frame: { padding: 48, radius: 18, shadow: 24, background: { kind: "solid", color: "#202124" } },
 	annotations: [],
 });
+
+function withDevice(device: ScreenshotDevice | null) {
+	return (current: ScreenshotDocument): ScreenshotDocument => ({
+		...current,
+		frame: { ...current.frame, device },
+	});
+}
 
 function gestureAnnotation(gesture: DrawingGesture, id: string): ScreenshotAnnotation {
 	return {
@@ -119,11 +145,14 @@ export default function ScreenshotEditor() {
 	const previewFrameRef = useRef<number | null>(null);
 	const paddingRef = useRef(document.frame.padding);
 	paddingRef.current = document.frame.padding;
+	const device = normalizeScreenshotDevice(document.frame.device);
+	const layoutRef = useRef<DeviceLayout | null>(null);
 	const tilt = normalizeTilt(document.frame.tilt);
 	const tiltRef = useRef(tilt);
 	tiltRef.current = tilt;
 	const inverseTiltRef = useRef<Homography | null>(null);
 	const lastSavedRef = useRef<ScreenshotDocument | null>(null);
+	const [chromeEpoch, setChromeEpoch] = useState(0);
 
 	const clearPreview = useCallback(() => {
 		if (previewFrameRef.current !== null) {
@@ -133,15 +162,23 @@ export default function ScreenshotEditor() {
 		const canvas = previewRef.current;
 		const image = imageRef.current;
 		if (canvas && image)
-			drawScreenshotDraft(canvas, null, image, paddingRef.current, tiltRef.current);
+			drawScreenshotDraft(
+				canvas,
+				null,
+				image,
+				paddingRef.current,
+				tiltRef.current,
+				layoutRef.current,
+			);
 	}, []);
 
 	const cancelDrawing = useCallback(() => {
 		const gesture = gestureRef.current;
 		gestureRef.current = null;
 		const canvas = previewRef.current;
-		if (gesture && canvas?.hasPointerCapture(gesture.pointerId)) {
-			canvas.releasePointerCapture(gesture.pointerId);
+		const pointerId = gesture?.pointerId;
+		if (pointerId !== undefined && canvas?.hasPointerCapture(pointerId)) {
+			canvas.releasePointerCapture(pointerId);
 		}
 		clearPreview();
 	}, [clearPreview]);
@@ -160,9 +197,25 @@ export default function ScreenshotEditor() {
 				image,
 				paddingRef.current,
 				tiltRef.current,
+				layoutRef.current,
 			);
 		});
 	}, []);
+
+	useEffect(() => {
+		if (!device) return;
+		let cancelled = false;
+		void loadDeviceChrome(device.model)
+			.then(() => {
+				if (!cancelled) setChromeEpoch((value) => value + 1);
+			})
+			.catch(() => {
+				/* chrome optional for first paint */
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [device?.model]);
 
 	useEffect(() => {
 		let active = true;
@@ -193,11 +246,20 @@ export default function ScreenshotEditor() {
 		const preview = previewRef.current;
 		const image = imageRef.current;
 		if (!imageReady || !base || !preview || !image || image.naturalWidth === 0) return;
+		const activeDevice = normalizeScreenshotDevice(document.frame.device);
+		layoutRef.current = activeDevice
+			? computeDeviceLayout(
+					image.naturalWidth,
+					image.naturalHeight,
+					document.frame.padding,
+					activeDevice,
+				)
+			: null;
 		drawScreenshotDocument(base, image, document);
 		if (preview.width !== base.width) preview.width = base.width;
 		if (preview.height !== base.height) preview.height = base.height;
 		if (gestureRef.current) schedulePreview();
-	}, [document, imageReady, schedulePreview]);
+	}, [document, imageReady, schedulePreview, chromeEpoch]);
 
 	const editing = history.transactionStart !== null;
 	useEffect(() => {
@@ -253,19 +315,42 @@ export default function ScreenshotEditor() {
 		return () => window.removeEventListener("keydown", handleKeyDown);
 	}, [cancelDrawing]);
 
-	const pointFromEvent = (event: ReactPointerEvent<HTMLCanvasElement>): ScreenshotPoint => {
+	const canvasPointFromEvent = (event: ReactPointerEvent<HTMLCanvasElement>) => {
 		const canvas = event.currentTarget;
 		const rect = canvas.getBoundingClientRect();
-		const point = {
-			x: ((event.clientX - rect.left) * canvas.width) / rect.width - paddingRef.current,
-			y: ((event.clientY - rect.top) * canvas.height) / rect.height - paddingRef.current,
+		return {
+			x: ((event.clientX - rect.left) * canvas.width) / rect.width,
+			y: ((event.clientY - rect.top) * canvas.height) / rect.height,
 		};
+	};
+
+	const pointFromEvent = (event: ReactPointerEvent<HTMLCanvasElement>): ScreenshotPoint => {
+		const canvasPoint = canvasPointFromEvent(event);
+		const layout = layoutRef.current;
 		const inverse = inverseTiltRef.current;
+		if (layout) {
+			let localX = canvasPoint.x;
+			let localY = canvasPoint.y;
+			if (inverse) {
+				const unwarped = applyHomography(inverse, {
+					x: canvasPoint.x - layout.deviceX,
+					y: canvasPoint.y - layout.deviceY,
+				});
+				localX = unwarped.x + layout.deviceX;
+				localY = unwarped.y + layout.deviceY;
+			}
+			return canvasPointToImagePoint(localX, localY, layout);
+		}
+		const point = {
+			x: canvasPoint.x - paddingRef.current,
+			y: canvasPoint.y - paddingRef.current,
+		};
 		return inverse ? applyHomography(inverse, point) : point;
 	};
 
 	const pointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-		if (!imageReady || event.button !== 0 || tool === "select") return;
+		if (!imageReady || event.button !== 0) return;
+		if (tool === "select") return;
 		const point = pointFromEvent(event);
 		if (tool === "text") {
 			const text = window.prompt(t("screenshot.textPrompt"))?.trim();
@@ -390,14 +475,24 @@ export default function ScreenshotEditor() {
 	const imageWidth = imageReady ? (imageRef.current?.naturalWidth ?? 0) : 0;
 	const imageHeight = imageReady ? (imageRef.current?.naturalHeight ?? 0) : 0;
 	const { x: tiltX, y: tiltY, z: tiltZ } = tilt;
+	const warpSize = useMemo(() => {
+		if (!imageWidth || !imageHeight) return null;
+		if (!device) return { width: imageWidth, height: imageHeight };
+		const layout = computeDeviceLayout(imageWidth, imageHeight, document.frame.padding, device);
+		return { width: layout.deviceWidth, height: layout.deviceHeight };
+	}, [imageWidth, imageHeight, device, document.frame.padding]);
 	inverseTiltRef.current = useMemo(() => {
 		const angles = { x: tiltX, y: tiltY, z: tiltZ };
-		if (!imageWidth || !imageHeight || isFlatTilt(angles)) return null;
-		const quad = tiltQuad(imageWidth, imageHeight, angles);
-		return invertHomography(homographyFromRect(imageWidth, imageHeight, quad));
-	}, [imageWidth, imageHeight, tiltX, tiltY, tiltZ]);
-	const canvasWidth = imageWidth + document.frame.padding * 2;
-	const canvasHeight = imageHeight + document.frame.padding * 2;
+		if (!warpSize || isFlatTilt(angles)) return null;
+		const quad = tiltQuad(warpSize.width, warpSize.height, angles);
+		return invertHomography(homographyFromRect(warpSize.width, warpSize.height, quad));
+	}, [warpSize, tiltX, tiltY, tiltZ]);
+	const size =
+		imageReady && imageRef.current
+			? canvasSizeForDocument(imageRef.current, document)
+			: { width: 0, height: 0 };
+	const canvasWidth = size.width;
+	const canvasHeight = size.height;
 	const displayScale =
 		canvasWidth && canvasHeight
 			? Math.min(1, viewportSize.width / canvasWidth, viewportSize.height / canvasHeight)
@@ -584,6 +679,37 @@ export default function ScreenshotEditor() {
 					/>
 				</label>
 				<GradientPicker background={document.frame.background} dispatch={dispatch} />
+				<label className="ml-2 flex items-center gap-2">
+					{t("screenshot.device")}
+					<select
+						aria-label={t("screenshot.device")}
+						className="rounded border border-white/20 bg-black/30 px-2 py-1 text-white"
+						value={device?.model ?? "none"}
+						onChange={(event) => {
+							const value = event.target.value as "none" | ScreenshotDeviceModel;
+							cancelDrawing();
+							if (value === "none") {
+								dispatch({ type: "commit", update: withDevice(null) });
+								return;
+							}
+							dispatch({
+								type: "commit",
+								update: withDevice({
+									model: value,
+									contentMode: "fit",
+									panX: 0,
+									panY: 0,
+								}),
+							});
+						}}
+					>
+						{DEVICE_OPTIONS.map((option) => (
+							<option key={option.id} value={option.id}>
+								{t(option.labelKey)}
+							</option>
+						))}
+					</select>
+				</label>
 				<label className="ml-2 flex items-center gap-2">
 					{t("screenshot.padding")}
 					<input

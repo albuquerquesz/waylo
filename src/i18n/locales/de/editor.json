@@ -45,7 +45,11 @@
 		"copied": "Kopiert",
 		"saved": "Gespeichert",
 		"exported": "Exportiert",
-		"loadError": "Screenshot konnte nicht geladen werden"
+		"loadError": "Screenshot konnte nicht geladen werden",
+		"device": "Gerät",
+		"deviceNone": "Keins",
+		"deviceMacbook": "MacBook",
+		"deviceIphone": "iPhone"
 	},
 	"playback": {
 		"play": "Wiedergabe",
@@ -170,7 +174,10 @@
 		"experimentalBuilds": "Tipp: Aktiviere den Zugriff auf experimentelle Builds in den Einstellungen",
 		"cursorAppearance": "Tipp: Du kannst das Aussehen deines Cursors anpassen"
 	},
-	"account": { "title": "Konto", "comingSoon": "Konto demnächst verfügbar" },
+	"account": {
+		"title": "Konto",
+		"comingSoon": "Konto demnächst verfügbar"
+	},
 	"nativeCaptureUnavailable": {
 		"title": "Es ist nichts kaputt, aber wir können kein animiertes Cursor-Overlay rendern.",
 		"description": "Ihr Gerät unterstützt keine native Erfassung. Dies kann verschiedene Gründe haben, die wir noch nicht ermittelt haben. Recordly funktioniert weiterhin, aber eine Cursor-Glättung ist nicht möglich.",
