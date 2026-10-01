@@ -1,0 +1,20 @@
+{
+	"macbook-air-m5": {
+		"sourceDmg": "Bezel-MacBook-Air-M5.dmg",
+		"sourceFile": "MacBook Air M5 13-inch Midnight.png",
+		"fetchedAt": "2026-10-01",
+		"frameWidth": 3400,
+		"frameHeight": 2240,
+		"screen": { "x": 420, "y": 288, "width": 2560, "height": 1664, "radius": 40 },
+		"outerRadius": 80
+	},
+	"iphone-17-pro": {
+		"sourceDmg": "Bezel-iPhone-17.dmg",
+		"sourceFile": "iPhone 17 Pro - Deep Blue - Portrait.png",
+		"fetchedAt": "2026-10-01",
+		"frameWidth": 1350,
+		"frameHeight": 2760,
+		"screen": { "x": 72, "y": 69, "width": 1206, "height": 2622, "radius": 196 },
+		"outerRadius": 215
+	}
+}

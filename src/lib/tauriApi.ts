@@ -95,6 +95,17 @@ export type ScreenshotAnnotation = {
 	color?: string;
 };
 
+export type ScreenshotDeviceModel = "macbook" | "iphone";
+export type ScreenshotDeviceContentMode = "fit" | "fill";
+
+export type ScreenshotDevice = {
+	model: ScreenshotDeviceModel;
+	/** MVP uses fit only; fill/pan reserved for a later release */
+	contentMode: ScreenshotDeviceContentMode;
+	panX: number;
+	panY: number;
+};
+
 export type ScreenshotDocument = {
 	version: 1;
 	source: { path: string; width: number; height: number };
@@ -106,6 +117,7 @@ export type ScreenshotDocument = {
 			| { kind: "solid"; color: string }
 			| { kind: "gradient"; from: string; to: string; angle: number };
 		tilt?: { x: number; y: number; z: number };
+		device?: ScreenshotDevice | null;
 	};
 	annotations: ScreenshotAnnotation[];
 };
