@@ -1,4 +1,5 @@
 import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
+import { paintMacbookChrome } from "./deviceChromeMacbook";
 import {
 	computeDeviceLayout,
 	type DeviceLayout,
@@ -198,7 +199,8 @@ function paintDeviceContent(
 	document: ScreenshotDocument,
 	layout: DeviceLayout,
 ) {
-	const chrome = getCachedDeviceChrome(layout.template.model);
+	const model = layout.template.model;
+	const chrome = getCachedDeviceChrome(model);
 
 	ctx.save();
 	ctx.beginPath();
@@ -210,8 +212,10 @@ function paintDeviceContent(
 		layout.screenRadius,
 	);
 	ctx.clip();
-	ctx.fillStyle = "#000";
-	ctx.fillRect(layout.screenX, layout.screenY, layout.screenWidth, layout.screenHeight);
+	if (model !== "macbook") {
+		ctx.fillStyle = "#000";
+		ctx.fillRect(layout.screenX, layout.screenY, layout.screenWidth, layout.screenHeight);
+	}
 	ctx.imageSmoothingEnabled = layout.placement.scale < 0.999;
 	ctx.imageSmoothingQuality = "high";
 	ctx.drawImage(
@@ -226,7 +230,9 @@ function paintDeviceContent(
 	}
 	ctx.restore();
 
-	if (chrome) {
+	if (model === "macbook") {
+		paintMacbookChrome(ctx, layout);
+	} else if (chrome) {
 		ctx.drawImage(
 			chrome,
 			layout.deviceX,

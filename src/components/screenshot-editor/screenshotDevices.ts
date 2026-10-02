@@ -1,5 +1,8 @@
-import macbookChrome from "../../assets/device-frames/macbook-air-m5.png";
 import iphoneChrome from "../../assets/device-frames/iphone-17-pro.png";
+import {
+	MACBOOK_MOCKFRAME_SCREEN,
+	MACBOOK_MOCKFRAME_VIEWBOX,
+} from "./deviceChromeMacbook";
 
 export type ScreenshotDeviceModel = "macbook" | "iphone";
 export type ScreenshotDeviceContentMode = "fit" | "fill";
@@ -12,28 +15,34 @@ export type ScreenshotDevice = {
 	panY: number;
 };
 
+export type DeviceChromeKind = "procedural" | "png";
+
 export type DeviceTemplate = {
 	model: ScreenshotDeviceModel;
-	/** Full device frame PNG size (px) */
+	chromeKind: DeviceChromeKind;
+	/** Full device frame size (px) */
 	viewBox: { width: number; height: number };
 	/** Screen cutout rect in frame coordinates (px) */
 	screen: { x: number; y: number; width: number; height: number; radius: number };
 	/** Approximate outer corner radius for shadow (frame px) */
 	outerRadius: number;
+	/** PNG chrome URL when chromeKind is png */
 	chromeSrc: string;
 };
 
-/** Geometry from Apple Product Bezels; see src/assets/device-frames/geometry.json */
+/** Mac: react-mockframe procedural; iPhone: Apple Product Bezels — see geometry.json */
 export const DEVICE_TEMPLATES: Record<ScreenshotDeviceModel, DeviceTemplate> = {
 	macbook: {
 		model: "macbook",
-		viewBox: { width: 3400, height: 2240 },
-		screen: { x: 420, y: 288, width: 2560, height: 1664, radius: 56 },
-		outerRadius: 80,
-		chromeSrc: macbookChrome,
+		chromeKind: "procedural",
+		viewBox: { ...MACBOOK_MOCKFRAME_VIEWBOX },
+		screen: { ...MACBOOK_MOCKFRAME_SCREEN },
+		outerRadius: 20,
+		chromeSrc: "",
 	},
 	iphone: {
 		model: "iphone",
+		chromeKind: "png",
 		viewBox: { width: 1350, height: 2760 },
 		screen: { x: 72, y: 69, width: 1206, height: 2622, radius: 196 },
 		outerRadius: 215,
@@ -200,7 +209,15 @@ export function imagePointToCanvasPoint(
 const chromeImageCache = new Map<ScreenshotDeviceModel, HTMLImageElement>();
 const chromeLoadCache = new Map<ScreenshotDeviceModel, Promise<HTMLImageElement>>();
 
+export function isProceduralDeviceChrome(model: ScreenshotDeviceModel): boolean {
+	return DEVICE_TEMPLATES[model].chromeKind === "procedural";
+}
+
 export function loadDeviceChrome(model: ScreenshotDeviceModel): Promise<HTMLImageElement> {
+	if (isProceduralDeviceChrome(model)) {
+		return Promise.resolve(document.createElement("img"));
+	}
+
 	const cached = chromeImageCache.get(model);
 	if (cached?.complete && cached.naturalWidth > 0) return Promise.resolve(cached);
 
@@ -225,6 +242,7 @@ export function loadDeviceChrome(model: ScreenshotDeviceModel): Promise<HTMLImag
 }
 
 export function getCachedDeviceChrome(model: ScreenshotDeviceModel): HTMLImageElement | null {
+	if (isProceduralDeviceChrome(model)) return null;
 	const image = chromeImageCache.get(model);
 	if (image?.complete && image.naturalWidth > 0) return image;
 	return null;
