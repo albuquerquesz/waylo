@@ -26,16 +26,20 @@ describe("placeImageInScreen", () => {
 });
 
 describe("computeDeviceLayout", () => {
-	it("uses MacBook 16:10 screen and grows canvas around chrome", () => {
+	it("uses mockframe MacBook 960:600 screen and cover-fills without dual-axis letterbox", () => {
 		const layout = computeDeviceLayout(1600, 1000, 48, { model: "macbook" });
 		const aspect = DEVICE_TEMPLATES.macbook.screen.width / DEVICE_TEMPLATES.macbook.screen.height;
+		expect(aspect).toBeCloseTo(960 / 600);
 		expect(layout.screenWidth / layout.screenHeight).toBeCloseTo(aspect);
 		expect(layout.screenWidth).toBe(1600);
+		expect(DEVICE_TEMPLATES.macbook.chromeKind).toBe("procedural");
 		expect(layout.canvasWidth).toBeGreaterThan(layout.screenWidth);
 		expect(layout.canvasHeight).toBeGreaterThan(layout.screenHeight);
-		expect(layout.placement.width).toBeGreaterThanOrEqual(1600);
-		expect(layout.placement.height).toBeGreaterThanOrEqual(1000);
-		expect(layout.placement.width / layout.placement.height).toBeCloseTo(1600 / 1000);
+		expect(layout.placement.width).toBeGreaterThanOrEqual(layout.screenWidth);
+		expect(layout.placement.height).toBeGreaterThanOrEqual(layout.screenHeight);
+		const gapX = layout.screenWidth - layout.placement.width;
+		const gapY = layout.screenHeight - layout.placement.height;
+		expect(gapX === 0 || gapY === 0).toBe(true);
 	});
 
 	it("uses iPhone 17 Pro portrait aspect with fit sizing", () => {
