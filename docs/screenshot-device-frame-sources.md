@@ -1,60 +1,50 @@
 # Screenshot device frame sources
 
-Pico’s screenshot editor can wrap captures in device chrome (MacBook / iPhone).
+Pico’s screenshot editor wraps captures in official Apple Product Bezel PNGs (MacBook / iPhone).
 
-## 1. MacBook — react-mockframe (current)
+## 1. Apple Product Bezels (current)
 
-**What:** Procedural canvas chrome inspired by [react-mockframe](https://github.com/mbdev3/react-mockframe) MacBook Pro (`macbook-pro` CSS).
+**What:** Official PNG frames from [Apple Design Resources](https://developer.apple.com/design/resources/) (Product Bezels section).
 
-**In repo:** [`deviceChromeMacbook.ts`](../src/components/screenshot-editor/deviceChromeMacbook.ts), [`LICENSE-MOCKFRAME.txt`](../src/assets/device-frames/LICENSE-MOCKFRAME.txt).
+**In repo:** [`src/assets/device-frames/`](../src/assets/device-frames/) — MacBook Air M5 13″ Midnight, iPhone 17 Pro Deep Blue Portrait.
 
-**Pros:** No heavy PNG; no opaque overlay compositing; MIT license; screenshot fills screen with `cover`.
+**Pros:** Hardware-identical chassis, notch, and keyboard. Screenshot composites into the transparent screen hole.
 
-**Cons:** Less “Apple official” than Product Bezels.
+**Cons:** ~1 MB+ per PNG in the app bundle; [Apple Design Resources License](../src/assets/device-frames/LICENSE-APPLE-DESIGN-RESOURCES.txt) limits use to mock-ups of UIs for Apple-platform software (review before broad marketing of arbitrary desktop screenshots).
 
-**Canvas integration:** `chromeKind: "procedural"` on `DEVICE_TEMPLATES.macbook`; [`paintMacbookChrome`](../src/components/screenshot-editor/deviceChromeMacbook.ts) after clipped screenshot in [`paintDeviceContent`](../src/components/screenshot-editor/screenshotCanvas.ts).
+**Canvas integration:** `DeviceTemplate` holds frame size, screen cutout rect, and `chromeSrc`. [`loadDeviceChrome`](../src/components/screenshot-editor/screenshotDevices.ts) loads the PNG. [`paintDeviceContent`](../src/components/screenshot-editor/screenshotCanvas.ts) clips the screenshot to the screen (`cover` on MacBook, `fit` on iPhone), then draws the bezel on top. MacBook does not fill the screen with black first, so letterboxing does not show as thick bars.
 
----
-
-## 2. iPhone — Apple Product Bezels (current)
-
-**What:** Official PNG from [Apple Design Resources](https://developer.apple.com/design/resources/).
-
-**In repo:** [`iphone-17-pro.png`](../src/assets/device-frames/iphone-17-pro.png).
-
-**Pros:** Best fidelity; Dynamic Island art.
-
-**Cons:** ~1 MB+ in bundle; [Apple Design Resources License](../src/assets/device-frames/LICENSE-APPLE-DESIGN-RESOURCES.txt).
-
-**Canvas integration:** `chromeKind: "png"`; [`loadDeviceChrome`](../src/components/screenshot-editor/screenshotDevices.ts) + `drawImage` overlay.
-
-**Refresh:** [`src/assets/device-frames/README.md`](../src/assets/device-frames/README.md), [`scripts/measure-device-bezel.mjs`](../scripts/measure-device-bezel.mjs).
+**Refresh:** See [`src/assets/device-frames/README.md`](../src/assets/device-frames/README.md) and [`scripts/measure-device-bezel.mjs`](../scripts/measure-device-bezel.mjs).
 
 ---
 
-## 3. mockify (CDN-vendored Apple PNGs)
+## 2. mockify (CDN-vendored Apple PNGs)
 
 **Link:** [Mecury-Labs/mockify](https://github.com/Mecury-Labs/mockify)
 
-**When to use:** Avoid committing PNGs; acceptable CDN dependency.
+**What:** React component + Apple bezel PNGs (default unpkg CDN).
+
+**When to use:** Avoid committing large PNGs; acceptable runtime/network dependency.
+
+**Canvas migration:** Vendor the same PNGs locally (or pin CDN URLs), copy cutout geometry into `DEVICE_TEMPLATES`, keep `chromeSrc` loading — no React component required.
 
 ---
 
-## 4. Other MIT libraries
+## 3. MIT SVG / CSS libraries
 
 | Project | Mac | iPhone | License |
 |---------|-----|--------|---------|
+| [shadcn iPhone 15 Pro](https://www.shadcn.io/components/iphone-15-pro) | — | SVG | MIT (component) |
 | [react-mockframe](https://github.com/mbdev3/react-mockframe) | MacBook Pro | Several | MIT |
-| [shadcn iPhone 15 Pro](https://www.shadcn.io/components/iphone-15-pro) | — | SVG | MIT |
 | [react-device-mockup](https://github.com/jung-youngmin/react-device-mockup) | — | CSS/div | MIT |
 
-**Canvas migration:** Procedural port (Mac) or rasterize SVG/PNG once; update `geometry.json` and `DEVICE_TEMPLATES`.
+**When to use:** Apple license is a blocker. These are drawn frames, not product photos — bezels and the keyboard deck will not match a real Mac.
 
 ---
 
 ## Switching approach (checklist)
 
-1. Add or replace implementation under `src/components/screenshot-editor/` and/or `src/assets/device-frames/`.
-2. For PNG bezels: `node scripts/measure-device-bezel.mjs <frame.png>` → update `geometry.json` and `DEVICE_TEMPLATES`.
-3. Update `src/assets/device-frames/README.md` and license files.
+1. Add or replace files under `src/assets/device-frames/`.
+2. Run `node scripts/measure-device-bezel.mjs <frame.png>` → update `geometry.json` and `DEVICE_TEMPLATES`.
+3. Update `src/assets/device-frames/README.md` (source DMG, file name, date).
 4. Run `npx vitest run src/components/screenshot-editor/screenshotDevices.test.ts` and smoke-test export in the editor.
