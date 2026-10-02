@@ -219,10 +219,10 @@ function paintDeviceContent(
 	ctx.imageSmoothingQuality = "high";
 	ctx.drawImage(
 		image,
-		layout.imageX,
-		layout.imageY,
-		layout.placement.width,
-		layout.placement.height,
+		Math.round(layout.imageX),
+		Math.round(layout.imageY),
+		Math.round(layout.placement.width),
+		Math.round(layout.placement.height),
 	);
 	for (const annotation of document.annotations) {
 		drawAnnotationInDeviceLayout(ctx, annotation, image, layout);

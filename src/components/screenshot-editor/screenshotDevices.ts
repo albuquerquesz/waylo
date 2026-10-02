@@ -123,7 +123,11 @@ export type DeviceLayout = {
 	template: DeviceTemplate;
 };
 
-/** Size device so screen fits the image (fit); chrome scales with the screen. */
+/**
+ * Size the device around the screenshot.
+ * Fit grows the screen until the whole image fits at 1:1.
+ * Cover (Mac) keeps 1:1 pixels and crops the overflow so text is not upscaled.
+ */
 export function computeDeviceLayout(
 	imageWidth: number,
 	imageHeight: number,
@@ -132,16 +136,18 @@ export function computeDeviceLayout(
 ): DeviceLayout {
 	const template = DEVICE_TEMPLATES[device.model];
 	const aspect = template.screen.width / template.screen.height;
+	const cover = screenPlacementMode(device.model) === "cover";
+	const imageWider = imageWidth / imageHeight > aspect;
 
 	let screenWidth: number;
 	let screenHeight: number;
 
-	if (imageWidth / imageHeight > aspect) {
-		screenWidth = imageWidth;
-		screenHeight = imageWidth / aspect;
-	} else {
+	if (imageWider === cover) {
 		screenHeight = imageHeight;
 		screenWidth = imageHeight * aspect;
+	} else {
+		screenWidth = imageWidth;
+		screenHeight = imageWidth / aspect;
 	}
 
 	const unit = screenWidth / template.screen.width;
