@@ -1,5 +1,4 @@
 import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
-import { paintMacbookChrome } from "./deviceChromeMacbook";
 import {
 	computeDeviceLayout,
 	type DeviceLayout,
@@ -230,9 +229,7 @@ function paintDeviceContent(
 	}
 	ctx.restore();
 
-	if (model === "macbook") {
-		paintMacbookChrome(ctx, layout);
-	} else if (chrome) {
+	if (chrome) {
 		ctx.drawImage(
 			chrome,
 			layout.deviceX,
