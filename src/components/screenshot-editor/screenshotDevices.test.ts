@@ -31,7 +31,9 @@ describe("computeDeviceLayout", () => {
 		const aspect = DEVICE_TEMPLATES.macbook.screen.width / DEVICE_TEMPLATES.macbook.screen.height;
 		expect(aspect).toBeCloseTo(2560 / 1664);
 		expect(layout.screenWidth / layout.screenHeight).toBeCloseTo(aspect);
-		expect(layout.screenWidth).toBe(1600);
+		expect(layout.screenHeight).toBe(1000);
+		expect(layout.screenWidth).toBeCloseTo(1000 * aspect);
+		expect(layout.placement.scale).toBeCloseTo(1);
 		expect(DEVICE_TEMPLATES.macbook.chromeKind).toBe("png");
 		expect(layout.canvasWidth).toBeGreaterThan(layout.screenWidth);
 		expect(layout.canvasHeight).toBeGreaterThan(layout.screenHeight);
