@@ -28,7 +28,7 @@ export const DEVICE_TEMPLATES: Record<ScreenshotDeviceModel, DeviceTemplate> = {
 	macbook: {
 		model: "macbook",
 		viewBox: { width: 3400, height: 2240 },
-		screen: { x: 420, y: 288, width: 2560, height: 1664, radius: 40 },
+		screen: { x: 420, y: 288, width: 2560, height: 1664, radius: 56 },
 		outerRadius: 80,
 		chromeSrc: macbookChrome,
 	},
@@ -62,18 +62,24 @@ export type ContentPlacement = {
 	height: number;
 };
 
-/** Place image inside screen rect (fit: full image visible, letterboxed). */
+export type ScreenPlacementMode = "fit" | "cover";
+
+/** Place image inside the screen cutout (fit = letterbox, cover = crop like modern Mac display). */
 export function placeImageInScreen(
 	imageWidth: number,
 	imageHeight: number,
 	screenWidth: number,
 	screenHeight: number,
+	mode: ScreenPlacementMode = "fit",
 ): ContentPlacement {
 	if (imageWidth <= 0 || imageHeight <= 0 || screenWidth <= 0 || screenHeight <= 0) {
 		return { scale: 1, x: 0, y: 0, width: screenWidth, height: screenHeight };
 	}
 
-	const scale = Math.min(screenWidth / imageWidth, screenHeight / imageHeight);
+	const scale =
+		mode === "cover"
+			? Math.max(screenWidth / imageWidth, screenHeight / imageHeight)
+			: Math.min(screenWidth / imageWidth, screenHeight / imageHeight);
 	const width = imageWidth * scale;
 	const height = imageHeight * scale;
 	return {
@@ -83,6 +89,11 @@ export function placeImageInScreen(
 		width,
 		height,
 	};
+}
+
+/** MacBook mockups use cover so letterboxing does not mimic pre-notch thick bezels. */
+export function screenPlacementMode(model: ScreenshotDeviceModel): ScreenPlacementMode {
+	return model === "macbook" ? "cover" : "fit";
 }
 
 export type DeviceLayout = {
@@ -134,7 +145,13 @@ export function computeDeviceLayout(
 	const screenY = padding + template.screen.y * unit;
 	const screenRadius = template.screen.radius * unit;
 	const deviceRadius = template.outerRadius * unit;
-	const placement = placeImageInScreen(imageWidth, imageHeight, screenWidth, screenHeight);
+	const placement = placeImageInScreen(
+		imageWidth,
+		imageHeight,
+		screenWidth,
+		screenHeight,
+		screenPlacementMode(device.model),
+	);
 
 	return {
 		padding,
