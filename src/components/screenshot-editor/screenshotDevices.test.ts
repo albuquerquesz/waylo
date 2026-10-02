@@ -26,13 +26,13 @@ describe("placeImageInScreen", () => {
 });
 
 describe("computeDeviceLayout", () => {
-	it("uses mockframe MacBook 960:600 screen and cover-fills without dual-axis letterbox", () => {
+	it("uses Apple MacBook 2560:1664 screen and cover-fills without dual-axis letterbox", () => {
 		const layout = computeDeviceLayout(1600, 1000, 48, { model: "macbook" });
 		const aspect = DEVICE_TEMPLATES.macbook.screen.width / DEVICE_TEMPLATES.macbook.screen.height;
-		expect(aspect).toBeCloseTo(960 / 600);
+		expect(aspect).toBeCloseTo(2560 / 1664);
 		expect(layout.screenWidth / layout.screenHeight).toBeCloseTo(aspect);
 		expect(layout.screenWidth).toBe(1600);
-		expect(DEVICE_TEMPLATES.macbook.chromeKind).toBe("procedural");
+		expect(DEVICE_TEMPLATES.macbook.chromeKind).toBe("png");
 		expect(layout.canvasWidth).toBeGreaterThan(layout.screenWidth);
 		expect(layout.canvasHeight).toBeGreaterThan(layout.screenHeight);
 		expect(layout.placement.width).toBeGreaterThanOrEqual(layout.screenWidth);
