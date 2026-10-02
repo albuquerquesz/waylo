@@ -1,13 +1,12 @@
 {
-	"macbook-mockframe-pro": {
-		"source": "react-mockframe MacBook Pro (procedural canvas)",
-		"sourceUrl": "https://github.com/mbdev3/react-mockframe",
-		"license": "LICENSE-MOCKFRAME.txt",
-		"fetchedAt": "2026-10-02",
-		"frameWidth": 1148,
-		"frameHeight": 664,
-		"screen": { "x": 94, "y": 24, "width": 960, "height": 600, "radius": 10 },
-		"outerRadius": 20
+	"macbook-air-m5": {
+		"sourceDmg": "Bezel-MacBook-Air-M5.dmg",
+		"sourceFile": "MacBook Air M5 13-inch Midnight.png",
+		"fetchedAt": "2026-10-01",
+		"frameWidth": 3400,
+		"frameHeight": 2240,
+		"screen": { "x": 420, "y": 288, "width": 2560, "height": 1664, "radius": 56 },
+		"outerRadius": 80
 	},
 	"iphone-17-pro": {
 		"sourceDmg": "Bezel-iPhone-17.dmg",

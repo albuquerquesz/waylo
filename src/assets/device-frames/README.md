@@ -1,24 +1,30 @@
-# Screenshot device frames
+# Screenshot device frames (Apple Product Bezels)
 
-| Device | Implementation | Source |
-|--------|----------------|--------|
-| MacBook | Procedural canvas | [react-mockframe](https://github.com/mbdev3/react-mockframe) MacBook Pro — see [`LICENSE-MOCKFRAME.txt`](LICENSE-MOCKFRAME.txt) |
-| iPhone | PNG bezel | [Apple Design Resources](https://developer.apple.com/design/resources/) → `iphone-17-pro.png` |
+Official **Product Bezel** PNGs from [Apple Design Resources](https://developer.apple.com/design/resources/).
 
-Geometry: [`geometry.json`](geometry.json). Mac constants live in [`deviceChromeMacbook.ts`](../../components/screenshot-editor/deviceChromeMacbook.ts) and `DEVICE_TEMPLATES` in `screenshotDevices.ts`.
+| File | Source |
+|------|--------|
+| `macbook-air-m5.png` | `Bezel-MacBook-Air-M5.dmg` → MacBook Air M5 13-inch Midnight |
+| `iphone-17-pro.png` | `Bezel-iPhone-17.dmg` → iPhone 17 Pro Deep Blue Portrait |
 
-## iPhone (Apple Product Bezels)
+Fetched: 2026-10-01. Cutout geometry: [`geometry.json`](geometry.json) (measured with [`scripts/measure-device-bezel.mjs`](../../../scripts/measure-device-bezel.mjs)).
 
-Fetched: 2026-10-01. Measure cutout with [`scripts/measure-device-bezel.mjs`](../../../scripts/measure-device-bezel.mjs).
+MacBook screenshots use `cover` so the capture fills the glass. The PNG is drawn on top (notch and chassis stay the Apple artwork).
 
-See [`LICENSE-APPLE-DESIGN-RESOURCES.txt`](LICENSE-APPLE-DESIGN-RESOURCES.txt). Apple’s license targets mock-ups of UIs for Apple-platform software; review compliance before wide public distribution.
+## License
 
-### Refresh iPhone PNG
+See [`LICENSE-APPLE-DESIGN-RESOURCES.txt`](LICENSE-APPLE-DESIGN-RESOURCES.txt) (excerpt from the DMG). Full terms: open any bezel DMG and read `Apple Design Resources License.rtf`.
+
+**Product note:** Apple’s license targets mock-ups of UIs for software on Apple platforms. Pico also frames arbitrary desktop screenshots (including non-Apple OS content). Review compliance before wide public distribution.
+
+## Refreshing assets
 
 ```sh
 curl -L -o /tmp/Bezel-iPhone-17.dmg https://devimages-cdn.apple.com/design/resources/download/Bezel-iPhone-17.dmg
+curl -L -o /tmp/Bezel-MacBook-Air-M5.dmg https://devimages-cdn.apple.com/design/resources/download/Bezel-MacBook-Air-M5.dmg
 7z x /tmp/Bezel-iPhone-17.dmg -o/tmp/bezel-iphone -y
+7z x /tmp/Bezel-MacBook-Air-M5.dmg -o/tmp/bezel-mba -y
 node scripts/measure-device-bezel.mjs path/to/chosen.png
 ```
 
-Update PNG, `geometry.json`, and `DEVICE_TEMPLATES` in `screenshotDevices.ts`.
+Update PNGs, `geometry.json`, and `DEVICE_TEMPLATES` in `screenshotDevices.ts`.
