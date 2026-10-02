@@ -230,6 +230,8 @@ function paintDeviceContent(
 	ctx.restore();
 
 	if (chrome) {
+		ctx.imageSmoothingEnabled = true;
+		ctx.imageSmoothingQuality = "high";
 		ctx.drawImage(
 			chrome,
 			layout.deviceX,
@@ -468,20 +470,8 @@ function drawScreenshotDocumentWithDevice(
 	const renderScale = quality === "export" ? exportSupersample(width, height) : 1;
 
 	if (isFlatTilt(tilt)) {
-		if (renderScale > 1) {
-			effectCanvas = scratchCanvas(effectCanvas, width * renderScale, height * renderScale);
-			const effectCtx = effectCanvas?.getContext("2d");
-			if (!effectCanvas || !effectCtx) return;
-			effectCtx.setTransform(1, 0, 0, 1, 0, 0);
-			effectCtx.clearRect(0, 0, effectCanvas.width, effectCanvas.height);
-			effectCtx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
-			paintBackground(effectCtx, width, height, background);
-			paintDeviceContent(effectCtx, image, document, layout);
-			compositeDownsampled(ctx, effectCanvas, width, height);
-		} else {
-			paintBackground(ctx, width, height, background);
-			paintDeviceContent(ctx, image, document, layout);
-		}
+		paintBackground(ctx, width, height, background);
+		paintDeviceContent(ctx, image, document, layout);
 		return;
 	}
 
