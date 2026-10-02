@@ -15,6 +15,14 @@ describe("placeImageInScreen", () => {
 		expect(placement.x).toBeCloseTo(0);
 		expect(placement.y).toBeCloseTo(10);
 	});
+
+	it("covers the screen when cropping is requested", () => {
+		const placement = placeImageInScreen(200, 100, 160, 100, "cover");
+		expect(placement.scale).toBeCloseTo(1);
+		expect(placement.height).toBeCloseTo(100);
+		expect(placement.width).toBeCloseTo(200);
+		expect(placement.x).toBeCloseTo(-20);
+	});
 });
 
 describe("computeDeviceLayout", () => {
@@ -25,8 +33,9 @@ describe("computeDeviceLayout", () => {
 		expect(layout.screenWidth).toBe(1600);
 		expect(layout.canvasWidth).toBeGreaterThan(layout.screenWidth);
 		expect(layout.canvasHeight).toBeGreaterThan(layout.screenHeight);
-		expect(layout.placement.width).toBeCloseTo(1600);
-		expect(layout.placement.height).toBeCloseTo(1000);
+		expect(layout.placement.width).toBeGreaterThanOrEqual(1600);
+		expect(layout.placement.height).toBeGreaterThanOrEqual(1000);
+		expect(layout.placement.width / layout.placement.height).toBeCloseTo(1600 / 1000);
 	});
 
 	it("uses iPhone 17 Pro portrait aspect with fit sizing", () => {

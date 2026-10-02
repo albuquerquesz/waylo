@@ -5,7 +5,7 @@
 		"fetchedAt": "2026-10-01",
 		"frameWidth": 3400,
 		"frameHeight": 2240,
-		"screen": { "x": 420, "y": 288, "width": 2560, "height": 1664, "radius": 40 },
+		"screen": { "x": 420, "y": 288, "width": 2560, "height": 1664, "radius": 56 },
 		"outerRadius": 80
 	},
 	"iphone-17-pro": {
