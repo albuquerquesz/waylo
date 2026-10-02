@@ -1,0 +1,18 @@
+---
+description: Commit app changes in parts and refresh the local Pico AppImage
+alwaysApply: true
+---
+
+# Commit in parts, then update the AppImage
+
+After changing code or assets that ship in the desktop app (`src/`, `src-tauri/`, `src/assets/`):
+
+1. Split the work into small commits (implementation, asset/docs metadata, tests, docs). English conventional commits via HEREDOC. Do not push unless the user asks.
+2. Build: `NO_STRIP=1 APPIMAGE_EXTRACT_AND_RUN=1 npm run desktop:build`
+3. Backup `~/.local/bin/pico` to `~/.local/bin/pico.before-update-YYYYMMDD-HHMMSS.AppImage`.
+4. Install the new bundle: `install -m 755 src-tauri/target/release/bundle/appimage/Pico_*_amd64.AppImage ~/.local/bin/pico`
+5. Restart Pico. The running process keeps the old inode until it exits. Relaunch with the session Wayland env (`WAYLAND_DISPLAY`, `DISPLAY`, `XDG_RUNTIME_DIR`, `DBUS_SESSION_BUS_ADDRESS`).
+
+Do not rebuild the AppImage for docs-only, test-only, or agent-rule edits. Still commit those in parts.
+
+If the AppImage was already built from the same tree after the last app change, install that artifact instead of building again.
