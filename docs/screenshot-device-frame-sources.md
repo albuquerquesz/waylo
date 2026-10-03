@@ -12,7 +12,9 @@ Pico’s screenshot editor wraps captures in official Apple Product Bezel PNGs (
 
 **Cons:** ~1 MB+ per PNG in the app bundle; [Apple Design Resources License](../src/assets/device-frames/LICENSE-APPLE-DESIGN-RESOURCES.txt) limits use to mock-ups of UIs for Apple-platform software (review before broad marketing of arbitrary desktop screenshots).
 
-**Canvas integration:** `DeviceTemplate` holds frame size, screen cutout rect, and `chromeSrc`. [`loadDeviceChrome`](../src/components/screenshot-editor/screenshotDevices.ts) loads the PNG. [`paintDeviceContent`](../src/components/screenshot-editor/screenshotCanvas.ts) clips the screenshot to the screen (`cover` on MacBook, `fit` on iPhone), then draws the bezel on top. MacBook does not fill the screen with black first, so letterboxing does not show as thick bars.
+**Canvas integration:** `DeviceTemplate` holds frame size, screen cutout rect, and `chromeSrc`. [`loadDeviceChrome`](../src/components/screenshot-editor/screenshotDevices.ts) loads the PNG. [`paintDeviceContent`](../src/components/screenshot-editor/screenshotCanvas.ts) draws native screenshot pixels at integer coordinates, clips them to the full device screen, then draws the bezel on top. Both devices use fill placement with bounded crop positions. The screenshot starts at the top and centered horizontally; Navigate drags the crop, with undo/redo and autosave after release. Legacy letterboxed documents migrate on load.
+
+**Reference behavior:** Inspection of [Shots](https://shots.so/) on 2026-10-03 confirmed a proportional cover fit, a device-screen mask, and initial top alignment. Pico follows that framing while sizing the device around the source pixels instead of enlarging the screenshot to a fixed screen resolution. The screenshot's visible interior remains pixel-identical in flat PNG exports; the bezel masks the notch and curved screen edges. Perspective still requires resampling.
 
 **Refresh:** See [`src/assets/device-frames/README.md`](../src/assets/device-frames/README.md) and [`scripts/measure-device-bezel.mjs`](../scripts/measure-device-bezel.mjs).
 

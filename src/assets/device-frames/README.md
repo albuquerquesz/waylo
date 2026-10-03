@@ -9,7 +9,7 @@ Official **Product Bezel** PNGs from [Apple Design Resources](https://developer.
 
 Fetched: 2026-10-01. Cutout geometry: [`geometry.json`](geometry.json) (measured with [`scripts/measure-device-bezel.mjs`](../../../scripts/measure-device-bezel.mjs)).
 
-MacBook screenshots fit completely below the notch at native 1:1 pixels. The device grows to accommodate the capture inside the fully transparent `contentRect`, with a one-pixel gutter for integer placement. Unused screen space is black. The PNG supplies the actual corners, notch, and chassis; no synthetic rounded clip is applied to the MacBook screen.
+MacBook and iPhone screenshots fill the full screen at native 1:1 pixels. The device scales to the smaller capture-to-screen dimension ratio; the excess image is cropped without resizing its pixels. A one-pixel gutter permits integer placement without gaps. Captures initially align to the top and center horizontally; Navigate drags the visible crop within the source bounds. The PNG supplies the actual corners, notch, and chassis; no synthetic rounded clip is applied to the MacBook screen. Legacy `fit` documents migrate to `fill` on load. The original PNG remains unchanged.
 
 ## License
 
@@ -27,4 +27,4 @@ curl -L -o /tmp/Bezel-MacBook-Air-M5.dmg https://devimages-cdn.apple.com/design/
 node scripts/measure-device-bezel.mjs path/to/chosen.png
 ```
 
-Update PNGs, `geometry.json`, and `DEVICE_TEMPLATES` in `screenshotDevices.ts`. For MacBook frames, also measure a fully transparent rectangular `contentRect` below the notch. Its transparency is checked against the PNG in the device layout tests.
+Update PNGs, `geometry.json`, and `DEVICE_TEMPLATES` in `screenshotDevices.ts`. The MacBook `contentRect` documents a fully transparent interior below the notch for asset validation; fill placement uses the full `screen` rectangle.

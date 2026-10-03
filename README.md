@@ -41,6 +41,7 @@ Capture the full screen or an area with `Ctrl+Print` / `Ctrl+Shift+Print`. The S
 - padding, rounded corners, and drop shadow
 - undo/redo with `Ctrl+Z` / `Ctrl+Shift+Z`
 - fit-to-window preview and a 100% inspection mode that maps one image pixel to one physical display pixel, with scrolling for large captures
+- device mockups that fill the screen with native capture pixels; use Navigate to drag the image and choose the visible crop
 
 Every edit autosaves. The original PNG stays untouched; the composed result lands next to it as `Screenshot-*-edited.png`, with source pixels preserved at their native resolution so text and UI stay crisp.
 
