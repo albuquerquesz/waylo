@@ -10,6 +10,53 @@ const document = (): ScreenshotDocument => ({
 });
 
 describe("screenshotHistory", () => {
+	it("commits a crop drag once and restores its position through undo and redo", () => {
+		const initial = document();
+		initial.frame.device = { model: "macbook", contentMode: "fill", panX: 0, panY: -1 };
+		let history = screenshotHistoryReducer(createScreenshotHistory(initial), { type: "begin" });
+		for (const panX of [0.1, 0.3, 0.7]) {
+			history = screenshotHistoryReducer(history, {
+				type: "preview",
+				update: (current) => ({
+					...current,
+					frame: { ...current.frame, device: { ...current.frame.device!, panX } },
+				}),
+			});
+		}
+		history = screenshotHistoryReducer(history, { type: "finish" });
+		expect(history.past).toHaveLength(1);
+		const undone = screenshotHistoryReducer(history, { type: "undo" });
+		expect(undone.current.frame.device?.panX).toBe(0);
+		expect(screenshotHistoryReducer(undone, { type: "redo" }).current.frame.device?.panX).toBe(
+			0.7,
+		);
+	});
+
+	it("rolls back a cancelled drag without modifying undo or redo", () => {
+		const initial = createScreenshotHistory(document());
+		const edited = screenshotHistoryReducer(initial, {
+			type: "commit",
+			update: (current) => ({
+				...current,
+				frame: { ...current.frame, padding: 70 },
+			}),
+		});
+		const undone = screenshotHistoryReducer(edited, { type: "undo" });
+		const preview = screenshotHistoryReducer(undone, {
+			type: "preview",
+			update: (current) => ({
+				...current,
+				frame: { ...current.frame, padding: 90 },
+			}),
+		});
+		const cancelled = screenshotHistoryReducer(preview, { type: "cancel" });
+		expect(cancelled.current).toBe(undone.current);
+		expect(cancelled.past).toBe(undone.past);
+		expect(cancelled.future).toBe(undone.future);
+		expect(cancelled.transactionStart).toBeNull();
+		expect(screenshotHistoryReducer(cancelled, { type: "cancel" })).toBe(cancelled);
+	});
+
 	it("records a drawing once and supports undo and redo", () => {
 		const initial = document();
 		const annotation: ScreenshotDocument["annotations"][number] = {
