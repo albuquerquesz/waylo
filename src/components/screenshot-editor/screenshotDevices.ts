@@ -21,6 +21,8 @@ export type DeviceTemplate = {
 	viewBox: { width: number; height: number };
 	/** Screen cutout rect in frame coordinates (px) */
 	screen: { x: number; y: number; width: number; height: number; radius: number };
+	/** Fully transparent rectangle for content, excluding camera cutouts (frame px). */
+	contentRect?: { x: number; y: number; width: number; height: number };
 	/** Approximate outer corner radius for shadow (frame px) */
 	outerRadius: number;
 	/** PNG chrome URL when chromeKind is png */
@@ -34,6 +36,7 @@ export const DEVICE_TEMPLATES: Record<ScreenshotDeviceModel, DeviceTemplate> = {
 		chromeKind: "png",
 		viewBox: { width: 3400, height: 2240 },
 		screen: { x: 420, y: 288, width: 2560, height: 1664, radius: 56 },
+		contentRect: { x: 420, y: 345, width: 2560, height: 1607 },
 		outerRadius: 80,
 		chromeSrc: macbookChrome,
 	},
@@ -70,7 +73,7 @@ export type ContentPlacement = {
 
 export type ScreenPlacementMode = "fit" | "cover";
 
-/** Place image inside the screen cutout (fit = letterbox, cover = crop like modern Mac display). */
+/** Place image inside the screen cutout (fit = letterbox, cover = crop). */
 export function placeImageInScreen(
 	imageWidth: number,
 	imageHeight: number,
@@ -97,11 +100,6 @@ export function placeImageInScreen(
 	};
 }
 
-/** MacBook mockups use cover so letterboxing does not mimic pre-notch thick bezels. */
-export function screenPlacementMode(model: ScreenshotDeviceModel): ScreenPlacementMode {
-	return model === "macbook" ? "cover" : "fit";
-}
-
 export type DeviceLayout = {
 	padding: number;
 	canvasWidth: number;
@@ -125,8 +123,8 @@ export type DeviceLayout = {
 
 /**
  * Size the device around the screenshot.
- * Fit grows the screen until the whole image fits at 1:1.
- * Cover (Mac) keeps 1:1 pixels and crops the overflow so text is not upscaled.
+ * Grow the device until the whole image fits at 1:1.
+ * Safe content rectangles reserve a one-pixel gutter for integer placement.
  */
 export function computeDeviceLayout(
 	imageWidth: number,
@@ -135,40 +133,42 @@ export function computeDeviceLayout(
 	device: Pick<ScreenshotDevice, "model">,
 ): DeviceLayout {
 	const template = DEVICE_TEMPLATES[device.model];
-	const aspect = template.screen.width / template.screen.height;
-	const cover = screenPlacementMode(device.model) === "cover";
-	const imageWider = imageWidth / imageHeight > aspect;
-
-	let screenWidth: number;
-	let screenHeight: number;
-
-	if (imageWider === cover) {
-		screenHeight = imageHeight;
-		screenWidth = imageHeight * aspect;
-	} else {
-		screenWidth = imageWidth;
-		screenHeight = imageWidth / aspect;
-	}
-
-	const unit = screenWidth / template.screen.width;
+	const content = template.contentRect ?? template.screen;
+	const gutter = template.contentRect ? 1 : 0;
+	const unit = Math.max(
+		(imageWidth + gutter * 2) / content.width,
+		(imageHeight + gutter * 2) / content.height,
+	);
+	const screenWidth = template.screen.width * unit;
+	const screenHeight = template.screen.height * unit;
 	const deviceWidth = template.viewBox.width * unit;
 	const deviceHeight = template.viewBox.height * unit;
 	const screenX = padding + template.screen.x * unit;
 	const screenY = padding + template.screen.y * unit;
 	const screenRadius = template.screen.radius * unit;
 	const deviceRadius = template.outerRadius * unit;
-	const placement = placeImageInScreen(
-		imageWidth,
-		imageHeight,
-		screenWidth,
-		screenHeight,
-		screenPlacementMode(device.model),
-	);
+	let imageX = padding + content.x * unit + (content.width * unit - imageWidth) / 2;
+	let imageY = padding + content.y * unit + (content.height * unit - imageHeight) / 2;
+	if (template.contentRect) {
+		imageX = Math.round(imageX);
+		imageY = Math.round(imageY);
+	}
+	const placement = {
+		scale: 1,
+		x: imageX - screenX,
+		y: imageY - screenY,
+		width: imageWidth,
+		height: imageHeight,
+	};
 
 	return {
 		padding,
-		canvasWidth: deviceWidth + padding * 2,
-		canvasHeight: deviceHeight + padding * 2,
+		canvasWidth: template.contentRect
+			? Math.ceil(deviceWidth + padding * 2)
+			: deviceWidth + padding * 2,
+		canvasHeight: template.contentRect
+			? Math.ceil(deviceHeight + padding * 2)
+			: deviceHeight + padding * 2,
 		deviceX: padding,
 		deviceY: padding,
 		deviceWidth,
@@ -180,8 +180,8 @@ export function computeDeviceLayout(
 		screenHeight,
 		screenRadius,
 		placement,
-		imageX: screenX + placement.x,
-		imageY: screenY + placement.y,
+		imageX,
+		imageY,
 		template,
 	};
 }

@@ -6,6 +6,7 @@
 		"frameWidth": 3400,
 		"frameHeight": 2240,
 		"screen": { "x": 420, "y": 288, "width": 2560, "height": 1664, "radius": 56 },
+		"contentRect": { "x": 420, "y": 345, "width": 2560, "height": 1607 },
 		"outerRadius": 80
 	},
 	"iphone-17-pro": {

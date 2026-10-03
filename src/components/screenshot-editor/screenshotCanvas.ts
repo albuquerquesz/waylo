@@ -192,6 +192,23 @@ export function canvasSizeForDocument(
 	return { width: layout.canvasWidth, height: layout.canvasHeight };
 }
 
+function clipDeviceScreen(ctx: CanvasRenderingContext2D, layout: DeviceLayout) {
+	ctx.beginPath();
+	if (layout.template.model === "macbook") {
+		// The PNG supplies the actual corners and notch; its bottom cutout is square.
+		ctx.rect(layout.screenX, layout.screenY, layout.screenWidth, layout.screenHeight);
+	} else {
+		ctx.roundRect(
+			layout.screenX,
+			layout.screenY,
+			layout.screenWidth,
+			layout.screenHeight,
+			layout.screenRadius,
+		);
+	}
+	ctx.clip();
+}
+
 function paintDeviceContent(
 	ctx: CanvasRenderingContext2D,
 	image: HTMLImageElement,
@@ -202,19 +219,9 @@ function paintDeviceContent(
 	const chrome = getCachedDeviceChrome(model);
 
 	ctx.save();
-	ctx.beginPath();
-	ctx.roundRect(
-		layout.screenX,
-		layout.screenY,
-		layout.screenWidth,
-		layout.screenHeight,
-		layout.screenRadius,
-	);
-	ctx.clip();
-	if (model !== "macbook") {
-		ctx.fillStyle = "#000";
-		ctx.fillRect(layout.screenX, layout.screenY, layout.screenWidth, layout.screenHeight);
-	}
+	clipDeviceScreen(ctx, layout);
+	ctx.fillStyle = "#000";
+	ctx.fillRect(layout.screenX, layout.screenY, layout.screenWidth, layout.screenHeight);
 	ctx.imageSmoothingEnabled = layout.placement.scale < 0.999;
 	ctx.imageSmoothingQuality = "high";
 	ctx.drawImage(
@@ -560,15 +567,7 @@ export function drawScreenshotDraft(
 	if (layout) {
 		if (!tilt || isFlatTilt(tilt)) {
 			ctx.save();
-			ctx.beginPath();
-			ctx.roundRect(
-				layout.screenX,
-				layout.screenY,
-				layout.screenWidth,
-				layout.screenHeight,
-				layout.screenRadius,
-			);
-			ctx.clip();
+			clipDeviceScreen(ctx, layout);
 			drawAnnotationInDeviceLayout(ctx, annotation, image, layout);
 			ctx.restore();
 			return;
@@ -592,15 +591,7 @@ export function drawScreenshotDraft(
 			imageY: layout.imageY - layout.deviceY,
 		};
 		draftCtx.save();
-		draftCtx.beginPath();
-		draftCtx.roundRect(
-			local.screenX,
-			local.screenY,
-			local.screenWidth,
-			local.screenHeight,
-			local.screenRadius,
-		);
-		draftCtx.clip();
+		clipDeviceScreen(draftCtx, local);
 		drawAnnotationInDeviceLayout(draftCtx, annotation, image, local);
 		draftCtx.restore();
 		const warped = warpCanvas(draftCanvas, tiltQuad(width, height, tilt), width, height);
