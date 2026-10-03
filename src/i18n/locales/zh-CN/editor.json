@@ -15,6 +15,7 @@
 		"annotationColor": "新标注颜色",
 		"customColor": "自定义颜色",
 		"canvasLabel": "截图画布",
+		"repositionHint": "拖动图像以调整其在设备屏幕内的位置",
 		"viewLabel": "截图视图",
 		"viewFit": "适应窗口",
 		"viewNative": "100%",

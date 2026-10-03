@@ -13,6 +13,7 @@ export type ScreenshotHistoryAction =
 	| { type: "begin" }
 	| { type: "preview"; update: (document: ScreenshotDocument) => ScreenshotDocument }
 	| { type: "finish" }
+	| { type: "cancel" }
 	| { type: "undo" }
 	| { type: "redo" };
 
@@ -62,6 +63,10 @@ export function screenshotHistoryReducer(
 		}
 		case "finish":
 			return finishTransaction(state);
+		case "cancel":
+			return state.transactionStart
+				? { ...state, current: state.transactionStart, transactionStart: null }
+				: state;
 		case "commit": {
 			const settled = finishTransaction(state);
 			const next = action.update(settled.current);

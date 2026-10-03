@@ -1,5 +1,6 @@
-import macbookChrome from "../../assets/device-frames/macbook-air-m5.png";
 import iphoneChrome from "../../assets/device-frames/iphone-17-pro.png";
+import macbookChrome from "../../assets/device-frames/macbook-air-m5.png";
+import type { ScreenshotDocument } from "../../lib/tauriApi";
 
 export type ScreenshotDeviceModel = "macbook" | "iphone";
 export type ScreenshotDeviceContentMode = "fit" | "fill";
@@ -7,7 +8,7 @@ export type ScreenshotDeviceContentMode = "fit" | "fill";
 export type ScreenshotDevice = {
 	model: ScreenshotDeviceModel;
 	contentMode: ScreenshotDeviceContentMode;
-	/** -1..1 pan inside overflow; ignored for fit */
+	/** -1..1 visible crop position, from left/top to right/bottom. */
 	panX: number;
 	panY: number;
 };
@@ -55,12 +56,32 @@ export function normalizeScreenshotDevice(
 ): ScreenshotDevice | null {
 	if (!device) return null;
 	if (device.model !== "macbook" && device.model !== "iphone") return null;
+	const clampPan = (value: number, fallback: number) =>
+		Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : fallback;
 	return {
 		model: device.model,
-		contentMode: "fit",
-		panX: 0,
-		panY: 0,
+		contentMode: "fill",
+		panX: device.contentMode === "fill" ? clampPan(device.panX, 0) : 0,
+		panY: device.contentMode === "fill" ? clampPan(device.panY, -1) : -1,
 	};
+}
+
+/** Upgrade legacy letterboxed documents without modifying the original capture. */
+export function normalizeScreenshotDocumentDevice(
+	document: ScreenshotDocument,
+): ScreenshotDocument {
+	const previous = document.frame.device;
+	const device = normalizeScreenshotDevice(previous);
+	if (
+		(!previous && !device) ||
+		(previous &&
+			device &&
+			previous.contentMode === device.contentMode &&
+			previous.panX === device.panX &&
+			previous.panY === device.panY)
+	)
+		return document;
+	return { ...document, frame: { ...document.frame, device } };
 }
 
 export type ContentPlacement = {
@@ -123,21 +144,19 @@ export type DeviceLayout = {
 
 /**
  * Size the device around the screenshot.
- * Grow the device until the whole image fits at 1:1.
- * Safe content rectangles reserve a one-pixel gutter for integer placement.
+ * Fill the complete screen with native capture pixels and crop the overflow.
+ * One source pixel of slack permits integer placement without exposing gaps.
  */
 export function computeDeviceLayout(
 	imageWidth: number,
 	imageHeight: number,
 	padding: number,
-	device: Pick<ScreenshotDevice, "model">,
+	device: Pick<ScreenshotDevice, "model"> & Partial<Pick<ScreenshotDevice, "panX" | "panY">>,
 ): DeviceLayout {
 	const template = DEVICE_TEMPLATES[device.model];
-	const content = template.contentRect ?? template.screen;
-	const gutter = template.contentRect ? 1 : 0;
-	const unit = Math.max(
-		(imageWidth + gutter * 2) / content.width,
-		(imageHeight + gutter * 2) / content.height,
+	const unit = Math.min(
+		Math.max(0.5, imageWidth - 1) / template.screen.width,
+		Math.max(0.5, imageHeight - 1) / template.screen.height,
 	);
 	const screenWidth = template.screen.width * unit;
 	const screenHeight = template.screen.height * unit;
@@ -147,12 +166,10 @@ export function computeDeviceLayout(
 	const screenY = padding + template.screen.y * unit;
 	const screenRadius = template.screen.radius * unit;
 	const deviceRadius = template.outerRadius * unit;
-	let imageX = padding + content.x * unit + (content.width * unit - imageWidth) / 2;
-	let imageY = padding + content.y * unit + (content.height * unit - imageHeight) / 2;
-	if (template.contentRect) {
-		imageX = Math.round(imageX);
-		imageY = Math.round(imageY);
-	}
+	const horizontal = cropOriginBounds(screenX, screenWidth, imageWidth);
+	const vertical = cropOriginBounds(screenY, screenHeight, imageHeight);
+	const imageX = cropOrigin(horizontal, device.panX ?? 0);
+	const imageY = cropOrigin(vertical, device.panY ?? -1);
 	const placement = {
 		scale: 1,
 		x: imageX - screenX,
@@ -163,12 +180,8 @@ export function computeDeviceLayout(
 
 	return {
 		padding,
-		canvasWidth: template.contentRect
-			? Math.ceil(deviceWidth + padding * 2)
-			: deviceWidth + padding * 2,
-		canvasHeight: template.contentRect
-			? Math.ceil(deviceHeight + padding * 2)
-			: deviceHeight + padding * 2,
+		canvasWidth: Math.ceil(deviceWidth + padding * 2),
+		canvasHeight: Math.ceil(deviceHeight + padding * 2),
 		deviceX: padding,
 		deviceY: padding,
 		deviceWidth,
@@ -183,6 +196,45 @@ export function computeDeviceLayout(
 		imageX,
 		imageY,
 		template,
+	};
+}
+
+function cropOriginBounds(screenOrigin: number, screenSize: number, imageSize: number) {
+	return { min: Math.ceil(screenOrigin + screenSize - imageSize), max: Math.floor(screenOrigin) };
+}
+
+function cropOrigin(bounds: { min: number; max: number }, pan: number) {
+	return Math.round(
+		bounds.max - ((bounds.max - bounds.min) * (Math.max(-1, Math.min(1, pan)) + 1)) / 2,
+	);
+}
+
+/** Convert a drag in unwarped canvas pixels into a bounded crop position. */
+export function panScreenshotContent(layout: DeviceLayout, deltaX: number, deltaY: number) {
+	const pan = (
+		origin: number,
+		delta: number,
+		bounds: { min: number; max: number },
+		fallback: number,
+	) => {
+		const overflow = bounds.max - bounds.min;
+		if (overflow <= 0) return fallback;
+		const next = Math.max(bounds.min, Math.min(bounds.max, origin + delta));
+		return (2 * (bounds.max - next)) / overflow - 1;
+	};
+	return {
+		panX: pan(
+			layout.imageX,
+			deltaX,
+			cropOriginBounds(layout.screenX, layout.screenWidth, layout.placement.width),
+			0,
+		),
+		panY: pan(
+			layout.imageY,
+			deltaY,
+			cropOriginBounds(layout.screenY, layout.screenHeight, layout.placement.height),
+			-1,
+		),
 	};
 }
 

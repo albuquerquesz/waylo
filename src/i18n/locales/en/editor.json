@@ -15,6 +15,7 @@
 		"annotationColor": "Color for new annotations",
 		"customColor": "Custom color",
 		"canvasLabel": "Screenshot canvas",
+		"repositionHint": "Drag the image to reposition it inside the device screen",
 		"viewLabel": "Screenshot view",
 		"viewFit": "Fit to window",
 		"viewNative": "100%",

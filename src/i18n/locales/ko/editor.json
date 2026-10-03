@@ -15,6 +15,7 @@
 		"annotationColor": "새 주석 색상",
 		"customColor": "사용자 지정 색상",
 		"canvasLabel": "스크린샷 캔버스",
+		"repositionHint": "이미지를 드래그하여 기기 화면 안에서 위치를 조정하세요",
 		"viewLabel": "스크린샷 보기",
 		"viewFit": "창에 맞추기",
 		"viewNative": "100%",

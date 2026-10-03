@@ -100,7 +100,7 @@ export type ScreenshotDeviceContentMode = "fit" | "fill";
 
 export type ScreenshotDevice = {
 	model: ScreenshotDeviceModel;
-	/** MVP uses fit only; fill/pan reserved for a later release */
+	/** Legacy fit is normalized to fill on load. Pan ranges from -1 to 1. */
 	contentMode: ScreenshotDeviceContentMode;
 	panX: number;
 	panY: number;

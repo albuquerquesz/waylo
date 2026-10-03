@@ -15,6 +15,7 @@
 		"annotationColor": "Color para nuevas anotaciones",
 		"customColor": "Color personalizado",
 		"canvasLabel": "Lienzo de captura",
+		"repositionHint": "Arrastra la imagen para reposicionarla dentro de la pantalla del dispositivo",
 		"viewLabel": "Vista de la captura",
 		"viewFit": "Ajustar a la ventana",
 		"viewNative": "100%",

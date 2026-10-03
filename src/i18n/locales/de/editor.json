@@ -15,6 +15,7 @@
 		"annotationColor": "Farbe für neue Anmerkungen",
 		"customColor": "Benutzerdefinierte Farbe",
 		"canvasLabel": "Screenshot-Zeichenfläche",
+		"repositionHint": "Bild ziehen, um es im Gerätebildschirm neu zu positionieren",
 		"viewLabel": "Screenshot-Ansicht",
 		"viewFit": "An Fenster anpassen",
 		"viewNative": "100%",

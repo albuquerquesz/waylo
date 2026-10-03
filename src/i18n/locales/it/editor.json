@@ -15,6 +15,7 @@
 		"annotationColor": "Colore per nuove annotazioni",
 		"customColor": "Colore personalizzato",
 		"canvasLabel": "Area screenshot",
+		"repositionHint": "Trascina l’immagine per riposizionarla nello schermo del dispositivo",
 		"viewLabel": "Vista della cattura",
 		"viewFit": "Adatta alla finestra",
 		"viewNative": "100%",

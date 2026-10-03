@@ -15,6 +15,7 @@
 		"annotationColor": "Kleur voor nieuwe annotaties",
 		"customColor": "Aangepaste kleur",
 		"canvasLabel": "Screenshotcanvas",
+		"repositionHint": "Sleep de afbeelding om deze binnen het apparaatscherm te verplaatsen",
 		"viewLabel": "Schermafbeeldingsweergave",
 		"viewFit": "Aan venster aanpassen",
 		"viewNative": "100%",
