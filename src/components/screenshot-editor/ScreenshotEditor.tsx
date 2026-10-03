@@ -47,6 +47,7 @@ import {
 	tiltQuad,
 } from "./screenshotPerspective";
 import { TiltPicker } from "./TiltPicker";
+import { useScreenshotViewport } from "./useScreenshotViewport";
 
 type Tool = "select" | "rectangle" | "ellipse" | "arrow" | "pen" | "highlighter" | "blur" | "text";
 type DrawingTool = Exclude<Tool, "select" | "text">;
@@ -134,9 +135,7 @@ export default function ScreenshotEditor() {
 	const [colorOpen, setColorOpen] = useState(false);
 	const [imageUrl, setImageUrl] = useState("");
 	const [imageReady, setImageReady] = useState(false);
-	const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
 	const [message, setMessage] = useState("");
-	const viewportRef = useRef<HTMLElement>(null);
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const exportCanvasRef = useRef<HTMLCanvasElement | null>(null);
 	const previewRef = useRef<HTMLCanvasElement>(null);
@@ -276,19 +275,6 @@ export default function ScreenshotEditor() {
 		}, AUTOSAVE_DELAY_MS);
 		return () => window.clearTimeout(timer);
 	}, [document, imageReady, editing, sidecarPath, editedPath, t]);
-
-	useEffect(() => {
-		const viewport = viewportRef.current;
-		if (!viewport) return;
-		const observer = new ResizeObserver(() => {
-			setViewportSize({
-				width: Math.max(1, viewport.clientWidth - 64),
-				height: Math.max(1, viewport.clientHeight - 64),
-			});
-		});
-		observer.observe(viewport);
-		return () => observer.disconnect();
-	}, []);
 
 	useEffect(() => {
 		const handleKeyDown = (event: KeyboardEvent) => {
@@ -491,12 +477,18 @@ export default function ScreenshotEditor() {
 		imageReady && imageRef.current
 			? canvasSizeForDocument(imageRef.current, document)
 			: { width: 0, height: 0 };
-	const canvasWidth = size.width;
-	const canvasHeight = size.height;
-	const displayScale =
-		canvasWidth && canvasHeight
-			? Math.min(1, viewportSize.width / canvasWidth, viewportSize.height / canvasHeight)
-			: 0;
+	// Match the integer backing dimensions, even when device geometry is fractional.
+	const canvasWidth = Math.trunc(size.width);
+	const canvasHeight = Math.trunc(size.height);
+	const {
+		viewportRef,
+		canvasContainerRef,
+		viewMode,
+		changeViewMode,
+		displayScale,
+		contentWidth,
+		contentHeight,
+	} = useScreenshotViewport(canvasWidth, canvasHeight, cancelDrawing);
 
 	return (
 		<main className="flex h-full flex-col bg-[hsl(var(--editor-bg))] text-foreground">
@@ -625,28 +617,34 @@ export default function ScreenshotEditor() {
 					</button>
 				</div>
 			</header>
-			<section
-				ref={viewportRef}
-				className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-8"
-			>
+			<section ref={viewportRef} className="min-h-0 flex-1 overflow-auto">
 				<div
-					className="relative shrink-0"
-					style={{
-						width: canvasWidth * displayScale,
-						height: canvasHeight * displayScale,
-					}}
+					className="flex items-center justify-center"
+					style={{ width: contentWidth, height: contentHeight }}
 				>
-					<canvas ref={canvasRef} className="absolute inset-0 h-full w-full rounded-xl" />
-					<canvas
-						ref={previewRef}
-						className="absolute inset-0 h-full w-full touch-none"
-						onPointerDown={pointerDown}
-						onPointerMove={pointerMove}
-						onPointerUp={pointerUp}
-						onPointerCancel={cancelDrawing}
-						onLostPointerCapture={cancelDrawing}
-						aria-label={t("screenshot.canvasLabel")}
-					/>
+					<div
+						ref={canvasContainerRef}
+						className="relative shrink-0"
+						style={{
+							width: canvasWidth * displayScale,
+							height: canvasHeight * displayScale,
+						}}
+					>
+						<canvas
+							ref={canvasRef}
+							className="absolute inset-0 h-full w-full rounded-xl"
+						/>
+						<canvas
+							ref={previewRef}
+							className="absolute inset-0 h-full w-full touch-none"
+							onPointerDown={pointerDown}
+							onPointerMove={pointerMove}
+							onPointerUp={pointerUp}
+							onPointerCancel={cancelDrawing}
+							onLostPointerCapture={cancelDrawing}
+							aria-label={t("screenshot.canvasLabel")}
+						/>
+					</div>
 				</div>
 			</section>
 			<div className="flex shrink-0 items-center gap-3 border-t border-white/10 bg-[hsl(var(--editor-panel))] px-4 py-2 text-xs text-white/65">
@@ -738,8 +736,33 @@ export default function ScreenshotEditor() {
 				</label>
 				<TiltPicker tilt={tilt} dispatch={dispatch} />
 			</div>
-			<footer className="h-8 shrink-0 border-t border-white/10 px-4 py-2 text-xs text-white/50">
-				{message || `${t("screenshot.tool")}: ${activeToolLabel}`}
+			<footer className="flex min-h-10 shrink-0 items-center gap-3 border-t border-white/10 px-4 py-1 text-xs text-white/50">
+				<span className="min-w-0 flex-1 truncate">
+					{message || `${t("screenshot.tool")}: ${activeToolLabel}`}
+				</span>
+				<div
+					role="group"
+					aria-label={t("screenshot.viewLabel")}
+					className="flex shrink-0 gap-1"
+				>
+					{(["fit", "native"] as const).map((mode) => (
+						<button
+							key={mode}
+							type="button"
+							aria-pressed={viewMode === mode}
+							disabled={!imageReady}
+							onClick={() => changeViewMode(mode)}
+							title={t(
+								mode === "fit"
+									? "screenshot.viewFit"
+									: "screenshot.viewNativeDescription",
+							)}
+							className={`rounded-md px-2.5 py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 disabled:opacity-40 ${viewMode === mode ? "bg-blue-500/20 text-blue-300 ring-1 ring-blue-400/60" : "bg-white/5 text-white/70 hover:bg-white/10 hover:text-white"}`}
+						>
+							{t(mode === "fit" ? "screenshot.viewFit" : "screenshot.viewNative")}
+						</button>
+					))}
+				</div>
 			</footer>
 			{imageUrl && (
 				<img
