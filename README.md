@@ -40,6 +40,7 @@ Capture the full screen or an area with `Ctrl+Print` / `Ctrl+Shift+Print`. The S
 - 3D tilt presets (front, left, right, top, bottom, isometric) with fine X/Y/Z control
 - padding, rounded corners, and drop shadow
 - undo/redo with `Ctrl+Z` / `Ctrl+Shift+Z`
+- fit-to-window preview and a 100% inspection mode that maps one image pixel to one physical display pixel, with scrolling for large captures
 
 Every edit autosaves. The original PNG stays untouched; the composed result lands next to it as `Screenshot-*-edited.png`, with source pixels preserved at their native resolution so text and UI stay crisp.
 
