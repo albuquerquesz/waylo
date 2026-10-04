@@ -44,6 +44,8 @@ electron/native/bin/*/whisper-*
 electron/native/bin/*/whisper-runtime.json
 
 # Local debug helpers
+src-tauri/resources/chromium/
+src-tauri/resources/chromium.staged/
 tmp-*.ps1
 .tmp-*.ps1
 gpu-export-probe.mp4

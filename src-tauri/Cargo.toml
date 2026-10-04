@@ -32,6 +32,11 @@ urlencoding = "2"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+chromiumoxide = { version = "0.9.1", default-features = false }
+futures = "0.3"
+tempfile = "3"
+url = "2"
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 bitflags = "2"
@@ -45,3 +50,11 @@ tauri-plugin-single-instance = "2"
 codegen-units = 1
 lto = "thin"
 strip = true
+
+# Generated protocol types are not a hot path; keep packaging memory bounded.
+[profile.release.package.chromiumoxide_cdp]
+opt-level = 1
+codegen-units = 16
+
+[profile.dev.package.chromiumoxide_cdp]
+debug = false

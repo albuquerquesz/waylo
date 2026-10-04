@@ -41,6 +41,7 @@
 	},
 	"bundle": {
 		"active": true,
+		"resources": ["resources/chromium/", "resources/browser-manifest.json"],
 		"targets": ["appimage", "deb"],
 		"icon": [
 			"../icons/icons/png/32x32.png",

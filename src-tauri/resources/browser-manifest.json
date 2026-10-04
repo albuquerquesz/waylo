@@ -1,0 +1,8 @@
+{
+	"name": "Chrome for Testing",
+	"platform": "linux64",
+	"revision": "154.0.8037.92",
+	"url": "https://storage.googleapis.com/chrome-for-testing-public/154.0.8037.92/linux64/chrome-linux64.zip",
+	"sha256": "ff43322f335e436b2f4dcdfeeec5db032299e335a7e8c1c618b326e100ce8732",
+	"executable": "chrome-linux64/chrome"
+}
