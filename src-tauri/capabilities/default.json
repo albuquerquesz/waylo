@@ -2,6 +2,6 @@
 	"$schema": "../gen/schemas/desktop-schema.json",
 	"identifier": "default",
 	"description": "Window and runtime permissions for the Wayland desktop app.",
-	"windows": ["main", "editor", "screenshot-editor"],
-	"permissions": ["core:default", "core:window:allow-hide"]
+	"windows": ["main", "editor", "screenshot-editor", "screenshot-editor-*", "web-capture"],
+	"permissions": ["core:default", "core:window:allow-hide", "core:window:allow-close"]
 }

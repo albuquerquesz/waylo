@@ -7,11 +7,13 @@ mod media;
 mod media_server;
 pub mod runtime;
 mod screenshot;
+mod screenshot_publication;
 #[cfg(target_os = "linux")]
 mod screenshot_shortcuts;
 mod state;
 #[cfg(target_os = "linux")]
 mod tray;
+mod web_capture;
 
 use state::AppState;
 use tauri::Manager;
@@ -66,6 +68,18 @@ pub fn run() {
 
     let result = builder
         .manage(AppState::default())
+        .manage(web_capture::WebCaptureState::default())
+        .on_window_event(|window, event| {
+            if window.label() == "web-capture" && matches!(event, tauri::WindowEvent::Destroyed) {
+                let state = window
+                    .state::<web_capture::WebCaptureState>()
+                    .inner()
+                    .clone();
+                tauri::async_runtime::spawn(async move {
+                    state.cancel().await;
+                });
+            }
+        })
         .setup(move |app| {
             if let Some(mode) = cli_mode {
                 if let Some(window) = app.get_webview_window("main") {
@@ -161,9 +175,20 @@ pub fn run() {
             commands::save_screenshot_document,
             commands::copy_screenshot_png,
             commands::export_screenshot_png,
+            commands::prepare_screenshot_png,
+            commands::start_web_capture,
+            commands::capture_web_page,
+            commands::cancel_web_capture,
         ])
-        .run(tauri::generate_context!());
-    if let Err(error) = result {
-        eprintln!("Pico failed to start: {error}");
+        .build(tauri::generate_context!());
+    match result {
+        Ok(app) => app.run(|handle, event| {
+            if matches!(event, tauri::RunEvent::ExitRequested { .. }) {
+                tauri::async_runtime::block_on(
+                    handle.state::<web_capture::WebCaptureState>().cancel(),
+                );
+            }
+        }),
+        Err(error) => eprintln!("Pico failed to start: {error}"),
     }
 }

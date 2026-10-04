@@ -825,3 +825,39 @@ pub fn export_screenshot_png(bytes: Vec<u8>, path: String) -> Result<String, App
     screenshot::write_export(&path, &bytes)?;
     Ok(path.to_string_lossy().into_owned())
 }
+
+#[tauri::command]
+pub async fn prepare_screenshot_png(bytes: Vec<u8>, width: Option<u32>) -> Result<Vec<u8>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::screenshot_publication::prepare_png(bytes, width)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn start_web_capture(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, crate::web_capture::WebCaptureState>,
+    url: String,
+) -> Result<crate::web_capture::WebCapturePreview, String> {
+    state.start(&app, &url).await
+}
+
+#[tauri::command]
+pub async fn capture_web_page(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, crate::web_capture::WebCaptureState>,
+) -> Result<crate::screenshot::ScreenshotCaptureResult, String> {
+    let result = state.capture().await?;
+    crate::web_capture::open_editor(&app, &result)?;
+    Ok(result)
+}
+
+#[tauri::command]
+pub async fn cancel_web_capture(
+    state: tauri::State<'_, crate::web_capture::WebCaptureState>,
+) -> Result<(), String> {
+    state.cancel().await;
+    Ok(())
+}

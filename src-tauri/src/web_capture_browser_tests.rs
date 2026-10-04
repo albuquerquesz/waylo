@@ -1,0 +1,199 @@
+use super::*;
+use std::io::{Read, Write};
+use std::net::TcpListener;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+struct FixtureServer {
+    url: String,
+    stop: Arc<AtomicBool>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl FixtureServer {
+    fn start() -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        listener.set_nonblocking(true).unwrap();
+        let stop = Arc::new(AtomicBool::new(false));
+        let stopped = stop.clone();
+        let thread = std::thread::spawn(move || {
+            while !stopped.load(Ordering::Relaxed) {
+                if let Ok((mut stream, _)) = listener.accept() {
+                    let mut request = [0; 4096];
+                    let _ = stream.set_read_timeout(Some(Duration::from_secs(1)));
+                    let length = stream.read(&mut request).unwrap_or(0);
+                    let request = String::from_utf8_lossy(&request[..length]);
+                    if request.contains("GET /font.ttf ") {
+                        std::thread::sleep(Duration::from_millis(200));
+                        let font = std::env::var("PICO_TEST_FONT").unwrap_or_else(|_| {
+                            "/usr/share/fonts/liberation/LiberationSans-Regular.ttf".into()
+                        });
+                        let body =
+                            std::fs::read(font).expect("Set PICO_TEST_FONT to a local TTF file");
+                        let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: font/ttf\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+                        let _ = stream.write_all(&body);
+                    } else if request.contains("GET /never ") {
+                        let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 1000000\r\n\r\n<html>");
+                        while !stopped.load(Ordering::Relaxed) {
+                            std::thread::sleep(Duration::from_millis(20));
+                        }
+                    } else {
+                        let body = r#"<!doctype html><style>@font-face{font-family:Fixture;src:url('/font.ttf')}body{margin:0;font-family:Fixture,sans-serif}section{height:1000px;background:#ffffff}section+section{background:#206040}h1{margin:0;font-size:28px}p{font-size:14px}</style><section><h1>Typography at 2×</h1><p>Small text, real font rendering, no bitmap enlargement.</p></section><section><h1>Scrolled viewport</h1></section>"#;
+                        let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body);
+                    }
+                } else {
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+            }
+        });
+        Self {
+            url,
+            stop,
+            thread: Some(thread),
+        }
+    }
+}
+
+impl Drop for FixtureServer {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(thread) = self.thread.take() {
+            thread.join().unwrap();
+        }
+    }
+}
+
+fn executable() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/chromium/chrome-linux64/chrome")
+}
+
+#[tokio::test]
+async fn cancellation_interrupts_pending_and_already_cancelled_tasks() {
+    let (sender, mut receiver) = watch::channel(0);
+    sender.send_modify(|epoch| *epoch += 1);
+    let result = cancellable::<()>(&mut receiver, std::future::pending()).await;
+    assert_eq!(result.unwrap_err(), "Web capture cancelled");
+}
+
+#[tokio::test]
+#[ignore = "Requires bundled Chromium and a TTF font; run prepare:web-browser first"]
+async fn real_browser_captures_loaded_fonts_scrolled_viewport_and_cleans_up() {
+    let fixture = FixtureServer::start();
+    let state = WebCaptureState::default();
+    let directory = tempfile::tempdir().unwrap();
+    let headless = std::env::var_os("PICO_TEST_HEADED").is_none();
+    let preview = state
+        .start_browser(executable(), &fixture.url, headless)
+        .await
+        .unwrap();
+    assert_eq!(
+        (preview.width, preview.height, preview.density),
+        (1280, 832, 2.0)
+    );
+    let profile;
+    {
+        let slot = state.0.session.lock().await;
+        let session = slot.as_ref().unwrap();
+        profile = session._profile.path().to_owned();
+        let fonts: String = session
+            .page
+            .evaluate("document.fonts.status")
+            .await
+            .unwrap()
+            .into_value()
+            .unwrap();
+        assert_eq!(fonts, "loaded");
+        if let Some(path) = std::env::var_os("PICO_TEST_ARTIFACTS") {
+            let path = PathBuf::from(path);
+            std::fs::create_dir_all(&path).unwrap();
+            let png = session
+                .page
+                .screenshot(
+                    ScreenshotParams::builder()
+                        .format(CaptureScreenshotFormat::Png)
+                        .build(),
+                )
+                .await
+                .unwrap();
+            let sample = save_capture(&path, &png, &fixture.url).unwrap();
+            std::fs::write(path.join("source.png"), &png).unwrap();
+            std::fs::copy(sample.sidecar_path, path.join("source.pico.json")).unwrap();
+            use chromiumoxide::cdp::browser_protocol::emulation::SetDeviceMetricsOverrideParams;
+            session
+                .page
+                .execute(SetDeviceMetricsOverrideParams::new(
+                    WIDTH as i64,
+                    HEIGHT as i64,
+                    1.0,
+                    false,
+                ))
+                .await
+                .unwrap();
+            let one_x = session
+                .page
+                .screenshot(
+                    ScreenshotParams::builder()
+                        .format(CaptureScreenshotFormat::Png)
+                        .build(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(screenshot::png_dimensions(&one_x), Some((WIDTH, HEIGHT)));
+            std::fs::write(path.join("source-1x.png"), one_x).unwrap();
+            session
+                .page
+                .execute(SetDeviceMetricsOverrideParams::new(
+                    WIDTH as i64,
+                    HEIGHT as i64,
+                    DENSITY,
+                    false,
+                ))
+                .await
+                .unwrap();
+        }
+        session
+            .page
+            .evaluate("window.scrollTo(0, 1000)")
+            .await
+            .unwrap();
+    }
+    assert!(state
+        .start_browser(executable(), &fixture.url, headless)
+        .await
+        .is_err());
+    let result = state.capture_into(directory.path()).await.unwrap();
+    let image = image::open(&result.original_path).unwrap().into_rgba8();
+    assert_eq!(image.dimensions(), (2560, 1664));
+    assert_eq!(image.get_pixel(2000, 1200).0, [32, 96, 64, 255]);
+    assert!(!profile.exists());
+    assert!(state.0.session.lock().await.is_none());
+    assert!(state.capture_into(directory.path()).await.is_err());
+    state
+        .start_browser(executable(), &fixture.url, headless)
+        .await
+        .unwrap();
+    state
+        .0
+        .session
+        .lock()
+        .await
+        .as_mut()
+        .unwrap()
+        .browser
+        .kill()
+        .await;
+    assert!(state.capture_into(directory.path()).await.is_err());
+    assert!(state.0.session.lock().await.is_none());
+    let opening = state.clone();
+    let url = format!("{}/never", fixture.url);
+    let task =
+        tokio::spawn(async move { opening.start_browser(executable(), &url, headless).await });
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    state.cancel().await;
+    assert!(tokio::time::timeout(Duration::from_secs(3), task)
+        .await
+        .unwrap()
+        .unwrap()
+        .is_err());
+    assert!(state.0.session.lock().await.is_none());
+}

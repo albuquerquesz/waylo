@@ -11,6 +11,7 @@ const OPEN_ID: &str = "open-recorder";
 const RECORD_ID: &str = "toggle-recording";
 const FULL_SCREEN_ID: &str = "screenshot-full-screen";
 const AREA_ID: &str = "screenshot-area";
+const WEB_ID: &str = "screenshot-web";
 const QUIT_ID: &str = "quit";
 
 #[derive(Clone)]
@@ -32,6 +33,7 @@ pub fn initialize(app: &AppHandle) -> tauri::Result<()> {
         None::<&str>,
     )?;
     let area_item = MenuItem::with_id(app, AREA_ID, "Screenshot de área", true, None::<&str>)?;
+    let web_item = MenuItem::with_id(app, WEB_ID, "Capturar site", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let quit_item = MenuItem::with_id(app, QUIT_ID, "Sair do Pico", true, None::<&str>)?;
     let menu = Menu::with_items(
@@ -41,6 +43,7 @@ pub fn initialize(app: &AppHandle) -> tauri::Result<()> {
             &recording_item,
             &full_screen_item,
             &area_item,
+            &web_item,
             &separator,
             &quit_item,
         ],
@@ -72,6 +75,11 @@ pub fn initialize(app: &AppHandle) -> tauri::Result<()> {
                 screenshot_shortcuts::launch_screenshot(&executable, ShortcutAction::FullScreen)
             }
             AREA_ID => screenshot_shortcuts::launch_screenshot(&executable, ShortcutAction::Area),
+            WEB_ID => {
+                if let Err(error) = crate::web_capture::open_window(app) {
+                    notify("Pico", &error);
+                }
+            }
             QUIT_ID => {
                 if !menu_state_for_events.blocks_exit.load(Ordering::Acquire) {
                     app.exit(0);

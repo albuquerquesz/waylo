@@ -223,7 +223,7 @@ pub fn open_editor(app: &tauri::AppHandle, image_path: &str) -> Result<(), AppEr
         .map_err(|error| AppError::Window(error.to_string()))
 }
 
-fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), AppError> {
+pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), AppError> {
     let temporary = path.with_extension(format!(
         "{}.tmp",
         path.extension().and_then(|x| x.to_str()).unwrap_or("file")
@@ -231,7 +231,7 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), AppError> {
     fs::write(&temporary, bytes).map_err(|error| AppError::Storage(error.to_string()))?;
     fs::rename(&temporary, path).map_err(|error| AppError::Storage(error.to_string()))
 }
-fn png_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
+pub(crate) fn png_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
     if bytes.len() >= 24 && &bytes[0..8] == b"\x89PNG\r\n\x1a\n" {
         Some((
             u32::from_be_bytes(bytes[16..20].try_into().ok()?),
