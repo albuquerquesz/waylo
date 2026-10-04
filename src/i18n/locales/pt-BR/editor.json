@@ -54,7 +54,10 @@
 		"device": "Dispositivo",
 		"deviceNone": "Nenhum",
 		"deviceMacbook": "MacBook",
-		"deviceIphone": "iPhone"
+		"deviceIphone": "iPhone",
+		"exportSize": "Tamanho de exportação",
+		"exportPublication": "Publicação · 1920 px",
+		"exportOriginal": "Original"
 	},
 	"playback": {
 		"play": "Reproduzir",
@@ -208,5 +211,18 @@
 		"expand": "Expandir linha do tempo",
 		"collapse": "Recolher linha do tempo"
 	},
-	"openRecordingsFolder": "Abrir pasta de gravações"
+	"openRecordingsFolder": "Abrir pasta de gravações",
+	"webCapture": {
+		"title": "Capturar site",
+		"url": "URL da página",
+		"open": "Abrir página",
+		"capture": "Capturar",
+		"cancel": "Cancelar",
+		"changePage": "Trocar página",
+		"help": "Abra site, escolha seção no navegador e capture.",
+		"opening": "Abrindo página e carregando fontes…",
+		"ready": "Role ou feche popups no navegador. Volte aqui quando estiver pronto para capturar.",
+		"capturing": "Capturando trecho visível…",
+		"cancelling": "Fechando prévia…"
+	}
 }

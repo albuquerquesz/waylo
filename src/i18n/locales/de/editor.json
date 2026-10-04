@@ -54,7 +54,10 @@
 		"device": "Gerät",
 		"deviceNone": "Keins",
 		"deviceMacbook": "MacBook",
-		"deviceIphone": "iPhone"
+		"deviceIphone": "iPhone",
+		"exportSize": "Exportgröße",
+		"exportPublication": "Veröffentlichung · 1920 px",
+		"exportOriginal": "Original"
 	},
 	"playback": {
 		"play": "Wiedergabe",
@@ -208,5 +211,18 @@
 		"expand": "Zeitleiste erweitern",
 		"collapse": "Zeitleiste reduzieren"
 	},
-	"openRecordingsFolder": "Aufnahmeordner öffnen"
+	"openRecordingsFolder": "Aufnahmeordner öffnen",
+	"webCapture": {
+		"title": "Website aufnehmen",
+		"url": "Seiten-URL",
+		"open": "Seite öffnen",
+		"capture": "Aufnehmen",
+		"cancel": "Abbrechen",
+		"changePage": "Seite wechseln",
+		"help": "Website öffnen, im Browser einen Abschnitt wählen und aufnehmen.",
+		"opening": "Seite wird geöffnet und Schriftarten werden geladen…",
+		"ready": "Im Browser scrollen oder Popups schließen. Zum Aufnehmen hierher zurückkehren.",
+		"capturing": "Sichtbarer Abschnitt wird aufgenommen…",
+		"cancelling": "Vorschau wird geschlossen…"
+	}
 }

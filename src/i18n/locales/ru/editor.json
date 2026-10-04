@@ -54,7 +54,10 @@
 		"device": "Устройство",
 		"deviceNone": "Нет",
 		"deviceMacbook": "MacBook",
-		"deviceIphone": "iPhone"
+		"deviceIphone": "iPhone",
+		"exportSize": "Размер экспорта",
+		"exportPublication": "Публикация · 1920 px",
+		"exportOriginal": "Оригинал"
 	},
 	"playback": {
 		"play": "Воспроизвести",
@@ -208,5 +211,18 @@
 		"expand": "Развернуть таймлайн",
 		"collapse": "Свернуть таймлайн"
 	},
-	"openRecordingsFolder": "Открыть папку с записями"
+	"openRecordingsFolder": "Открыть папку с записями",
+	"webCapture": {
+		"title": "Снимок сайта",
+		"url": "URL страницы",
+		"open": "Открыть страницу",
+		"capture": "Снять",
+		"cancel": "Отмена",
+		"changePage": "Сменить страницу",
+		"help": "Откройте сайт, выберите раздел в браузере и сделайте снимок.",
+		"opening": "Открытие страницы и загрузка шрифтов…",
+		"ready": "Прокрутите страницу или закройте всплывающие окна в браузере. Вернитесь сюда для снимка.",
+		"capturing": "Снимок видимой области…",
+		"cancelling": "Закрытие предпросмотра…"
+	}
 }

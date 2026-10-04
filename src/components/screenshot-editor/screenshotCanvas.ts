@@ -10,7 +10,7 @@ import { warpCanvas } from "./screenshotWarp";
 
 export type ScreenshotPoint = { x: number; y: number };
 
-export type ScreenshotRenderQuality = "preview" | "export";
+export type ScreenshotRenderQuality = "preview" | "export" | "publication";
 
 const EXPORT_SUPERSAMPLE = 4;
 const EXPORT_MAX_EDGE = 8192;

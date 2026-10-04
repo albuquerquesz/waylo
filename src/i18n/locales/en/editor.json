@@ -54,7 +54,10 @@
 		"device": "Device",
 		"deviceNone": "None",
 		"deviceMacbook": "MacBook",
-		"deviceIphone": "iPhone"
+		"deviceIphone": "iPhone",
+		"exportSize": "Export size",
+		"exportPublication": "Publication · 1920 px",
+		"exportOriginal": "Original"
 	},
 	"playback": {
 		"play": "Play",
@@ -208,5 +211,18 @@
 		"expand": "Expand Timeline",
 		"collapse": "Collapse Timeline"
 	},
-	"openRecordingsFolder": "Open recordings folder"
+	"openRecordingsFolder": "Open recordings folder",
+	"webCapture": {
+		"title": "Capture site",
+		"url": "Page URL",
+		"open": "Open page",
+		"capture": "Capture",
+		"cancel": "Cancel",
+		"changePage": "Change page",
+		"help": "Open a site, choose a section in the browser, then capture.",
+		"opening": "Opening page and loading fonts…",
+		"ready": "Scroll or close popups in the browser. Return here when ready to capture.",
+		"capturing": "Capturing visible section…",
+		"cancelling": "Closing preview…"
+	}
 }

@@ -54,7 +54,10 @@
 		"device": "Apparaat",
 		"deviceNone": "Geen",
 		"deviceMacbook": "MacBook",
-		"deviceIphone": "iPhone"
+		"deviceIphone": "iPhone",
+		"exportSize": "Exportgrootte",
+		"exportPublication": "Publicatie · 1920 px",
+		"exportOriginal": "Origineel"
 	},
 	"playback": {
 		"play": "Afspelen",
@@ -208,5 +211,18 @@
 		"expand": "Tijdlijn uitvouwen",
 		"collapse": "Tijdlijn samenvouwen"
 	},
-	"openRecordingsFolder": "Opnamemap openen"
+	"openRecordingsFolder": "Opnamemap openen",
+	"webCapture": {
+		"title": "Website vastleggen",
+		"url": "Pagina-URL",
+		"open": "Pagina openen",
+		"capture": "Vastleggen",
+		"cancel": "Annuleren",
+		"changePage": "Pagina wijzigen",
+		"help": "Open een website, kies een gedeelte in de browser en leg het vast.",
+		"opening": "Pagina openen en lettertypen laden…",
+		"ready": "Scroll of sluit pop-ups in de browser. Keer hier terug om vast te leggen.",
+		"capturing": "Zichtbaar gedeelte vastleggen…",
+		"cancelling": "Voorbeeld sluiten…"
+	}
 }

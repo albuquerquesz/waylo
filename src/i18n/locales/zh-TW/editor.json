@@ -54,7 +54,10 @@
 		"device": "裝置",
 		"deviceNone": "無",
 		"deviceMacbook": "MacBook",
-		"deviceIphone": "iPhone"
+		"deviceIphone": "iPhone",
+		"exportSize": "匯出尺寸",
+		"exportPublication": "發布 · 1920 px",
+		"exportOriginal": "原始尺寸"
 	},
 	"playback": {
 		"play": "播放",
@@ -208,5 +211,18 @@
 		"expand": "展開時間軸",
 		"collapse": "摺疊時間軸"
 	},
-	"openRecordingsFolder": "打開錄製資料夾"
+	"openRecordingsFolder": "打開錄製資料夾",
+	"webCapture": {
+		"title": "擷取網站",
+		"url": "頁面 URL",
+		"open": "開啟頁面",
+		"capture": "擷取",
+		"cancel": "取消",
+		"changePage": "更換頁面",
+		"help": "開啟網站，在瀏覽器中選擇區域，然後擷取。",
+		"opening": "正在開啟頁面並載入字型…",
+		"ready": "在瀏覽器中捲動或關閉彈出視窗，準備好後返回此處擷取。",
+		"capturing": "正在擷取可見區域…",
+		"cancelling": "正在關閉預覽…"
+	}
 }

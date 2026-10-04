@@ -54,7 +54,10 @@
 		"device": "기기",
 		"deviceNone": "없음",
 		"deviceMacbook": "MacBook",
-		"deviceIphone": "iPhone"
+		"deviceIphone": "iPhone",
+		"exportSize": "내보내기 크기",
+		"exportPublication": "게시용 · 1920 px",
+		"exportOriginal": "원본"
 	},
 	"playback": {
 		"play": "재생",
@@ -208,5 +211,18 @@
 		"expand": "타임라인 펼치기",
 		"collapse": "타임라인 접기"
 	},
-	"openRecordingsFolder": "녹화 폴더 열기"
+	"openRecordingsFolder": "녹화 폴더 열기",
+	"webCapture": {
+		"title": "웹사이트 캡처",
+		"url": "페이지 URL",
+		"open": "페이지 열기",
+		"capture": "캡처",
+		"cancel": "취소",
+		"changePage": "페이지 변경",
+		"help": "사이트를 열고 브라우저에서 영역을 선택한 다음 캡처하세요.",
+		"opening": "페이지와 글꼴을 불러오는 중…",
+		"ready": "브라우저에서 스크롤하거나 팝업을 닫고 캡처할 때 여기로 돌아오세요.",
+		"capturing": "보이는 영역 캡처 중…",
+		"cancelling": "미리보기 닫는 중…"
+	}
 }

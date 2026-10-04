@@ -109,6 +109,13 @@ export type ScreenshotDevice = {
 export type ScreenshotDocument = {
 	version: 1;
 	source: { path: string; width: number; height: number };
+	capture?: {
+		kind: "web";
+		url: string;
+		viewport: { width: number; height: number };
+		density: number;
+	};
+	export?: { width: 1920 | null };
 	frame: {
 		padding: number;
 		radius: number;
@@ -203,6 +210,17 @@ export type TauriApi = {
 	saveScreenshotDocument: (path: string, document: ScreenshotDocument) => Promise<void>;
 	copyScreenshotPng: (bytes: Uint8Array) => Promise<void>;
 	exportScreenshotPng: (bytes: Uint8Array, path: string) => Promise<string>;
+	prepareScreenshotPng: (bytes: Uint8Array, width: 1920) => Promise<Uint8Array>;
+	startWebCapture: (
+		url: string,
+	) => Promise<{ url: string; width: number; height: number; density: number }>;
+	captureWebPage: () => Promise<{
+		original_path: string;
+		sidecar_path: string;
+		width: number;
+		height: number;
+	}>;
+	cancelWebCapture: () => Promise<void>;
 };
 
 export const isTauriRuntime = (): boolean => {
@@ -266,4 +284,11 @@ export const tauriApi: TauriApi = {
 	copyScreenshotPng: (bytes) => invoke("copy_screenshot_png", { bytes: Array.from(bytes) }),
 	exportScreenshotPng: (bytes, path) =>
 		invoke("export_screenshot_png", { bytes: Array.from(bytes), path }),
+	prepareScreenshotPng: async (bytes, width) =>
+		new Uint8Array(
+			await invoke<number[]>("prepare_screenshot_png", { bytes: Array.from(bytes), width }),
+		),
+	startWebCapture: (url) => invoke("start_web_capture", { url }),
+	captureWebPage: () => invoke("capture_web_page"),
+	cancelWebCapture: () => invoke("cancel_web_capture"),
 };

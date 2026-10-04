@@ -38,6 +38,7 @@ import {
 	normalizeScreenshotDocumentDevice,
 	panScreenshotContent,
 } from "./screenshotDevices";
+import { screenshotExportSize } from "./screenshotExport";
 import { createScreenshotHistory, screenshotHistoryReducer } from "./screenshotHistory";
 import {
 	applyHomography,
@@ -245,7 +246,7 @@ export default function ScreenshotEditor() {
 				if (!active) return;
 				cancelDrawing();
 				setImageReady(false);
-				lastSavedRef.current = loaded;
+				lastSavedRef.current = loaded.capture?.kind === "web" ? null : loaded;
 				dispatch({ type: "load", document: normalizeScreenshotDocumentDevice(loaded) });
 				setImageUrl(media.url);
 				setMessage("");
@@ -523,12 +524,19 @@ export default function ScreenshotEditor() {
 			canvas = globalThis.document.createElement("canvas");
 			exportCanvasRef.current = canvas;
 		}
-		drawScreenshotDocument(canvas, image, document, "export");
+		// Publication starts from the native composition, without an intermediate downsample.
+		drawScreenshotDocument(
+			canvas,
+			image,
+			document,
+			document.export?.width === 1920 ? "publication" : "export",
+		);
 		const blob = await new Promise<Blob | null>((resolve) =>
 			canvas.toBlob(resolve, "image/png"),
 		);
 		if (!blob) throw new Error("PNG export failed");
-		return new Uint8Array(await blob.arrayBuffer());
+		const bytes = new Uint8Array(await blob.arrayBuffer());
+		return document.export?.width === 1920 ? tauriApi.prepareScreenshotPng(bytes, 1920) : bytes;
 	};
 	const renderBytesRef = useRef(renderBytes);
 	renderBytesRef.current = renderBytes;
@@ -572,6 +580,7 @@ export default function ScreenshotEditor() {
 		imageReady && imageRef.current
 			? canvasSizeForDocument(imageRef.current, document)
 			: { width: 0, height: 0 };
+	const exportSize = screenshotExportSize(size, document.export?.width);
 	// Match the integer backing dimensions, even when device geometry is fractional.
 	const canvasWidth = Math.trunc(size.width);
 	const canvasHeight = Math.trunc(size.height);
@@ -696,6 +705,25 @@ export default function ScreenshotEditor() {
 					</button>
 				</div>
 				<div className="ml-auto flex shrink-0 items-center gap-2">
+					<select
+						aria-label={t("screenshot.exportSize")}
+						value={document.export?.width === 1920 ? "1920" : "original"}
+						onChange={(event) => {
+							cancelDrawing();
+							const width = event.target.value === "1920" ? 1920 : null;
+							dispatch({
+								type: "commit",
+								update: (current) => ({ ...current, export: { width } }),
+							});
+						}}
+						className="rounded-md border border-white/10 bg-editor-bg px-2 py-1.5 text-xs text-white/85 focus-visible:outline-2 focus-visible:outline-blue-400"
+					>
+						<option value="1920">{t("screenshot.exportPublication")}</option>
+						<option value="original">{t("screenshot.exportOriginal")}</option>
+					</select>
+					<span className="text-xs text-white/55 tabular-nums">
+						{exportSize.width} × {exportSize.height}
+					</span>
 					<button
 						type="button"
 						onClick={() => void copy()}

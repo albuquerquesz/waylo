@@ -54,7 +54,10 @@
 		"device": "设备",
 		"deviceNone": "无",
 		"deviceMacbook": "MacBook",
-		"deviceIphone": "iPhone"
+		"deviceIphone": "iPhone",
+		"exportSize": "导出尺寸",
+		"exportPublication": "发布 · 1920 px",
+		"exportOriginal": "原始尺寸"
 	},
 	"playback": {
 		"play": "播放",
@@ -208,5 +211,18 @@
 		"expand": "展开时间轴",
 		"collapse": "折叠时间轴"
 	},
-	"openRecordingsFolder": "打开录制文件夹"
+	"openRecordingsFolder": "打开录制文件夹",
+	"webCapture": {
+		"title": "截取网站",
+		"url": "页面 URL",
+		"open": "打开页面",
+		"capture": "截图",
+		"cancel": "取消",
+		"changePage": "更换页面",
+		"help": "打开网站，在浏览器中选择区域，然后截图。",
+		"opening": "正在打开页面并加载字体…",
+		"ready": "在浏览器中滚动或关闭弹窗，准备好后返回此处截图。",
+		"capturing": "正在截取可见区域…",
+		"cancelling": "正在关闭预览…"
+	}
 }

@@ -19,6 +19,7 @@ const UpdateToastWindow = lazy(() =>
 );
 const EditorWindow = lazy(() => import("./components/video-editor/EditorWindow"));
 const ScreenshotEditor = lazy(() => import("./components/screenshot-editor/ScreenshotEditor"));
+const WebCaptureWindow = lazy(() => import("./components/screenshot-editor/WebCaptureWindow"));
 
 function getWindowType() {
 	return new URLSearchParams(window.location.search).get("windowType") || "";
@@ -74,9 +75,7 @@ export default function App() {
 
 	useEffect(() => {
 		document.title =
-			windowType === "editor"
-				? t("app.editorTitle", "Pico Editor")
-				: t("app.name", "Pico");
+			windowType === "editor" ? t("app.editorTitle", "Pico Editor") : t("app.name", "Pico");
 	}, [windowType, t]);
 
 	let content;
@@ -98,6 +97,9 @@ export default function App() {
 			break;
 		case "screenshot-editor":
 			content = <ScreenshotEditor />;
+			break;
+		case "web-capture":
+			content = <WebCaptureWindow />;
 			break;
 		default:
 			content = (
