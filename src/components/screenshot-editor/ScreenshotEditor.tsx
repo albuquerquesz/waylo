@@ -716,12 +716,12 @@ export default function ScreenshotEditor() {
 								update: (current) => ({ ...current, export: { width } }),
 							});
 						}}
-						className="rounded-md border border-white/10 bg-editor-bg px-2 py-1.5 text-xs text-white/85 focus-visible:outline-2 focus-visible:outline-blue-400"
+						className="rounded-md border border-foreground/15 bg-editor-bg px-2 py-1.5 text-xs text-foreground/85 [color-scheme:light] focus-visible:outline-2 focus-visible:outline-blue-400 dark:[color-scheme:dark]"
 					>
 						<option value="1920">{t("screenshot.exportPublication")}</option>
 						<option value="original">{t("screenshot.exportOriginal")}</option>
 					</select>
-					<span className="text-xs text-white/55 tabular-nums">
+					<span className="text-xs text-foreground/55 tabular-nums">
 						{exportSize.width} × {exportSize.height}
 					</span>
 					<button
