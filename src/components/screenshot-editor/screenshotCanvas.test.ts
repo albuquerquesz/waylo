@@ -85,6 +85,7 @@ describe("screenshotCanvas", () => {
 	it.each([
 		"preview",
 		"export",
+		"publication",
 	] as const)("draws and clips the MacBook source at native pixels in %s", (quality) => {
 		const canvas = createMockCanvas();
 		const image = createImage(1913, 1073);
