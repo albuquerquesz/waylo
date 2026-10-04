@@ -85,11 +85,15 @@ Drag-and-drop timeline tools for zooms, trims, speed regions, annotations, extra
 ### Screenshots
 
 - Full-screen and area capture from the tray, global shortcuts, or the `pico screenshot` CLI
+- **Capturar site** in the tray opens an interactive bundled Chromium preview. Capture the visible section at 1280 × 832 CSS pixels with 2× density, after fonts and visible images load.
+- Web captures open in a MacBook mockup and default to a 1920 px PNG for publication. Choose **Original** to keep the full composition; copying, exporting, and autosave share the selected size.
 - Prefers `grim` on Hyprland, with the XDG Screenshot portal as fallback
 - Copies each capture to the Wayland clipboard
 - Screenshot Editor with annotations, gradients, 3D tilt, padding, and shadow
 - Autosave to a `.pico.json` sidecar plus a composed `-edited.png`
 - Pixel-perfect source composition with supersampled effects
+
+Web capture uses a separate temporary browser profile. Scroll, dismiss cookie banners, and return to Pico to capture. Personal browser sessions are not imported. Only the visible viewport is captured; text size depends on the site's layout, while 2× density improves edge definition. See [web capture packaging and validation](docs/screenshot-web-capture.md).
 
 ### Timeline and Editing
 
