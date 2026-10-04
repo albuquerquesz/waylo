@@ -32,14 +32,26 @@ impl FixtureServer {
                             std::fs::read(font).expect("Set PICO_TEST_FONT to a local TTF file");
                         let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: font/ttf\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
                         let _ = stream.write_all(&body);
+                    } else if request.contains("GET /image.png ") {
+                        std::thread::sleep(Duration::from_millis(200));
+                        let image = image::DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(
+                            40,
+                            40,
+                            image::Rgba([70, 110, 180, 255]),
+                        ));
+                        let mut body = std::io::Cursor::new(Vec::new());
+                        image.write_to(&mut body, image::ImageFormat::Png).unwrap();
+                        let body = body.into_inner();
+                        let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+                        let _ = stream.write_all(&body);
                     } else if request.contains("GET /never ") {
                         let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 1000000\r\n\r\n<html>");
                         while !stopped.load(Ordering::Relaxed) {
                             std::thread::sleep(Duration::from_millis(20));
                         }
                     } else {
-                        let body = r#"<!doctype html><style>@font-face{font-family:Fixture;src:url('/font.ttf')}body{margin:0;font-family:Fixture,sans-serif}section{height:1000px;background:#ffffff}section+section{background:#206040}h1{margin:0;font-size:28px}p{font-size:14px}</style><section><h1>Typography at 2×</h1><p>Small text, real font rendering, no bitmap enlargement.</p></section><section><h1>Scrolled viewport</h1></section>"#;
-                        let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body);
+                        let body = r#"<!doctype html><meta charset="utf-8"><style>@font-face{font-family:Fixture;src:url('/font.ttf')}body{margin:0;font-family:Fixture,sans-serif}section{height:1000px;padding:24px;box-sizing:border-box;background:#ffffff}section+section{background:#206040}h1{margin:0;font-size:28px}p{font-size:14px}.animated{animation:reveal .2s forwards}@keyframes reveal{from{opacity:0}to{opacity:1}}</style><section><h1 class="animated">Typography at 2×</h1><p>Small text, real font rendering, no bitmap enlargement.</p><img src="/image.png" alt="Delayed image" width="40" height="40"></section><section><h1>Scrolled viewport</h1></section>"#;
+                        let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body);
                     }
                 } else {
                     std::thread::sleep(Duration::from_millis(10));
@@ -103,6 +115,14 @@ async fn real_browser_captures_loaded_fonts_scrolled_viewport_and_cleans_up() {
             .into_value()
             .unwrap();
         assert_eq!(fonts, "loaded");
+        let image_loaded: bool = session
+            .page
+            .evaluate("document.images[0].complete && document.images[0].naturalWidth === 40")
+            .await
+            .unwrap()
+            .into_value()
+            .unwrap();
+        assert!(image_loaded);
         if let Some(path) = std::env::var_os("PICO_TEST_ARTIFACTS") {
             let path = PathBuf::from(path);
             std::fs::create_dir_all(&path).unwrap();
