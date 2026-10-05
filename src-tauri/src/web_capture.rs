@@ -1,4 +1,5 @@
 use chromiumoxide::cdp::browser_protocol::page::CaptureScreenshotFormat;
+use chromiumoxide::cdp::browser_protocol::emulation::SetScrollbarsHiddenParams;
 use chromiumoxide::{
     browser::{Browser, BrowserConfig},
     handler::viewport::Viewport,
@@ -255,6 +256,8 @@ impl WebCaptureState {
             .take()
             .ok_or("Open a page before capturing")?;
         let result = cancellable(&mut cancel, async {
+            // Keep scrolling available in the preview; omit scrollbar chrome from the export.
+            session.page.execute(SetScrollbarsHiddenParams::new(true)).await.map_err(|e| e.to_string())?;
             let preview = ready(&session.page).await?;
             let png = session.page.screenshot(ScreenshotParams::builder().format(CaptureScreenshotFormat::Png).full_page(false).build()).await.map_err(|e| e.to_string())?;
             // Reject changes in browser zoom/metrics rather than silently exporting a different density.
