@@ -3,6 +3,7 @@ mod capture;
 mod commands;
 mod error;
 mod hyprland;
+mod hud_window;
 mod media;
 mod media_server;
 pub mod runtime;
@@ -171,6 +172,7 @@ pub fn run() {
             commands::open_project_file_at_path,
             commands::list_project_files,
             commands::sample_hyprland_cursor,
+            hud_window::resize_hud_popover,
             commands::load_screenshot_document,
             commands::save_screenshot_document,
             commands::copy_screenshot_png,

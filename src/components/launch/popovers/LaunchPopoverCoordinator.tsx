@@ -4,9 +4,13 @@ import {
 	useContext,
 	useEffect,
 	useMemo,
+	useRef,
 	useState,
 	type ReactNode,
 } from "react";
+
+import { toast } from "sonner";
+import { resizeHudPopover } from "@/lib/hudWindow";
 
 interface LaunchPopoverCoordinatorValue {
 	openId: string | null;
@@ -20,21 +24,53 @@ const LaunchPopoverCoordinatorContext = createContext<LaunchPopoverCoordinatorVa
 export function LaunchPopoverCoordinatorProvider({ children }: { children: ReactNode }) {
 	const [openId, setOpenId] = useState<string | null>(null);
 
+	const requestedId = useRef<string | null>(null);
+	const epoch = useRef(0);
+	const collapseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
 	const requestOpen = useCallback((id: string) => {
-		setOpenId(id);
+		if (collapseTimer.current) clearTimeout(collapseTimer.current);
+		const current = ++epoch.current;
+		requestedId.current = id;
+		void resizeHudPopover(true)
+			.then(() => {
+				if (current === epoch.current) setOpenId(id);
+			})
+			.catch((error) => {
+				if (current === epoch.current) {
+					requestedId.current = null;
+					setOpenId(null);
+					toast.error(String(error));
+					void resizeHudPopover(false).catch(console.warn);
+				}
+			});
 	}, []);
 
 	const requestClose = useCallback((id: string) => {
-		setOpenId((currentId) => (currentId === id ? null : currentId));
+		if (requestedId.current !== id) return;
+		requestedId.current = null;
+		epoch.current++;
+		setOpenId(null);
+		// Keep the native surface until the popover's exit animation finishes.
+		collapseTimer.current = setTimeout(() => {
+			void resizeHudPopover(false).catch(console.warn);
+		}, 200);
 	}, []);
 
 	const isOpen = useCallback((id: string) => openId === id, [openId]);
 
 	useEffect(() => {
-		const handleBlur = () => setOpenId(null);
+		const handleBlur = () => {
+			if (requestedId.current) requestClose(requestedId.current);
+		};
 		window.addEventListener("blur", handleBlur);
-		return () => window.removeEventListener("blur", handleBlur);
-	}, []);
+		return () => {
+			window.removeEventListener("blur", handleBlur);
+			epoch.current++;
+			if (collapseTimer.current) clearTimeout(collapseTimer.current);
+			void resizeHudPopover(false).catch(console.warn);
+		};
+	}, [requestClose]);
 
 	const value = useMemo(
 		() => ({

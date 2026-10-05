@@ -78,6 +78,10 @@
 
 /* Support for Firefox */
 .source-selector-scroll {
+	max-height: min(
+		320px,
+		max(0px, calc(var(--radix-popover-content-available-height, 340px) - 2px))
+	);
 	scrollbar-width: thin;
 	scrollbar-color: rgba(107, 107, 120, 0.2) transparent;
 }

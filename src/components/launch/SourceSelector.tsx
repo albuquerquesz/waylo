@@ -109,7 +109,7 @@ export const SourceSelectorContent = ({
 	}
 
 	return (
-		<div className="max-h-[320px] overflow-y-auto overflow-x-hidden p-2 source-selector-scroll">
+		<div className="overflow-y-auto overflow-x-hidden p-2 source-selector-scroll">
 			{hasAnySources ? (
 				<>
 					{screenSources.length > 0 ? (
