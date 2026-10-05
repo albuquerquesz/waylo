@@ -70,6 +70,7 @@ pub fn run() {
     let result = builder
         .manage(AppState::default())
         .manage(web_capture::WebCaptureState::default())
+        .manage(hud_window::HudWindowState::default())
         .on_window_event(|window, event| {
             if window.label() == "web-capture" && matches!(event, tauri::WindowEvent::Destroyed) {
                 let state = window
