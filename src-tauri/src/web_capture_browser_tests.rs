@@ -176,6 +176,12 @@ async fn real_browser_captures_loaded_fonts_scrolled_viewport_and_cleans_up() {
             .evaluate("(() => { const style = document.createElement('style'); style.textContent = '::-webkit-scrollbar { width: 18px; background: #ff00ff; } ::-webkit-scrollbar-thumb { background: #ff00ff; }'; document.head.append(style); window.scrollTo(0, 1000); })()")
             .await
             .unwrap();
+        if !headless {
+            ready(&session.page).await.unwrap();
+            let png = session.page.screenshot(ScreenshotParams::builder().format(CaptureScreenshotFormat::Png).full_page(false).build()).await.unwrap();
+            let before = image::load_from_memory(&png).unwrap().into_rgba8();
+            assert_eq!(before.get_pixel(2559, 1200).0, [255, 0, 255, 255]);
+        }
     }
     assert!(state
         .start_browser(executable(), &fixture.url, headless)
