@@ -258,6 +258,13 @@ impl WebCaptureState {
         let result = cancellable(&mut cancel, async {
             // Keep scrolling available in the preview; omit scrollbar chrome from the export.
             session.page.execute(SetScrollbarsHiddenParams::new(true)).await.map_err(|e| e.to_string())?;
+            // Headed Chromium can retain native scrollbar painting despite the emulation flag.
+            // Hide scrollbar widgets without changing overflow or the current scroll position.
+            session.page.evaluate(r#"(() => {
+                const style = document.createElement('style');
+                style.textContent = '* { scrollbar-width: none !important; } ::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }';
+                document.documentElement.append(style);
+            })()"#).await.map_err(|e| e.to_string())?;
             let preview = ready(&session.page).await?;
             let png = session.page.screenshot(ScreenshotParams::builder().format(CaptureScreenshotFormat::Png).full_page(false).build()).await.map_err(|e| e.to_string())?;
             // Reject changes in browser zoom/metrics rather than silently exporting a different density.
