@@ -173,7 +173,7 @@ async fn real_browser_captures_loaded_fonts_scrolled_viewport_and_cleans_up() {
         }
         session
             .page
-            .evaluate("window.scrollTo(0, 1000)")
+            .evaluate("(() => { const style = document.createElement('style'); style.textContent = '::-webkit-scrollbar { width: 18px; background: #ff00ff; } ::-webkit-scrollbar-thumb { background: #ff00ff; }'; document.head.append(style); window.scrollTo(0, 1000); })()")
             .await
             .unwrap();
     }
@@ -185,6 +185,8 @@ async fn real_browser_captures_loaded_fonts_scrolled_viewport_and_cleans_up() {
     let image = image::open(&result.original_path).unwrap().into_rgba8();
     assert_eq!(image.dimensions(), (2560, 1664));
     assert_eq!(image.get_pixel(2000, 1200).0, [32, 96, 64, 255]);
+    // The scrolled page background must reach the right edge without scrollbar pixels.
+    assert_eq!(image.get_pixel(2559, 1200).0, [32, 96, 64, 255]);
     assert!(!profile.exists());
     assert!(state.0.session.lock().await.is_none());
     assert!(state.capture_into(directory.path()).await.is_err());
