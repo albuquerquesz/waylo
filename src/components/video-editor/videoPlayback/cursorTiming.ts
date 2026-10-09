@@ -1,8 +1,4 @@
-/**
- * Keep a small safety margin for telemetry timestamp jitter. A full midpoint
- * lookback made the cursor visibly late when crossing buttons and hovers.
- */
-export const CURSOR_RENDER_LOOKBACK_MS = 4;
+export const CURSOR_RENDER_LOOKBACK_MS = 0;
 
 export function getCursorRenderTimeMs(timeMs: number): number {
 	if (!Number.isFinite(timeMs)) {

@@ -1,3 +1,4 @@
+import { getCursorHoverScale } from "@/components/video-editor/videoPlayback/cursorScale";
 import type { CropRegion, CursorTelemetryPoint } from "@/components/video-editor/types";
 import { projectCursorPositionToViewport } from "@/components/video-editor/videoPlayback/cursorViewport";
 
@@ -118,8 +119,8 @@ function createMonotonicCursorRenderSampler(
 			const sample = samples[metadataIndex];
 			if (isCursorInteractionSample(sample)) {
 				latestClick = sample;
-			} else if (sample.cursorType) {
-				latestStableCursorType = sample.cursorType;
+			} else {
+				latestStableCursorType = sample.cursorType ?? "arrow";
 			}
 			metadataIndex += 1;
 		}
@@ -167,7 +168,9 @@ function createMonotonicCursorRenderSampler(
 			cy: projectedPosition.cy,
 			cursorType: latestStableCursorType,
 			cursorTypeIndex: getCursorTypeIndex(latestStableCursorType),
-			bounceScale: getCursorBounceScale(latestClick, timeMs, options),
+			bounceScale:
+				getCursorBounceScale(latestClick, timeMs, options) *
+				getCursorHoverScale(latestStableCursorType),
 			...(options.sourceCrop || !visible ? { visible } : {}),
 		};
 	};

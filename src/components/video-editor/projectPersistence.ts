@@ -904,7 +904,13 @@ export function normalizeProjectEditor(editor: Partial<ProjectEditorState>): Pro
 		DEFAULT_CURSOR_CLICK_EFFECT_COLOR,
 	);
 	const normalizedMotionPreset =
-		CURSOR_MOTION_PRESETS[resolveCursorMotionPresetId(normalizedMotionValues)];
+		CURSOR_MOTION_PRESETS[
+			resolveCursorMotionPresetId({
+				...normalizedMotionValues,
+				cursorSize: DEFAULT_MOTION_PRESET.cursorSize,
+				cursorSmoothing: DEFAULT_MOTION_PRESET.cursorSmoothing,
+			})
+		];
 
 	return {
 		wallpaper: typeof editor.wallpaper === "string" ? editor.wallpaper : DEFAULT_WALLPAPER_PATH,
@@ -938,8 +944,8 @@ export function normalizeProjectEditor(editor: Partial<ProjectEditorState>): Pro
 		cursorClickEffectScale: normalizedCursorClickEffectScale,
 		cursorClickEffectOpacity: normalizedCursorClickEffectOpacity,
 		cursorClickEffectDurationMs: normalizedCursorClickEffectDurationMs,
-		cursorSize: normalizedMotionPreset.cursorSize,
-		cursorSmoothing: normalizedMotionPreset.cursorSmoothing,
+		cursorSize: normalizedMotionValues.cursorSize,
+		cursorSmoothing: normalizedMotionValues.cursorSmoothing,
 		cursorSpringStiffnessMultiplier: normalizedMotionPreset.cursorSpringStiffnessMultiplier,
 		cursorSpringDampingMultiplier: normalizedMotionPreset.cursorSpringDampingMultiplier,
 		cursorSpringMassMultiplier: normalizedMotionPreset.cursorSpringMassMultiplier,

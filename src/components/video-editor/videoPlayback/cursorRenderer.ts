@@ -15,7 +15,7 @@ import {
 	DEFAULT_CURSOR_STYLE,
 	normalizeCursorClickEffectColor,
 } from "../types";
-import { getCursorViewportScale } from "./cursorScale";
+import { getCursorHoverScale, getCursorViewportScale } from "./cursorScale";
 import { computeCursorSwayRotation } from "./cursorSway";
 import { clampCursorSpringValue, getCursorRenderTimeMs } from "./cursorTiming";
 import { type CursorViewportRect, projectCursorPositionToViewport } from "./cursorViewport";
@@ -136,7 +136,7 @@ export const DEFAULT_CURSOR_CONFIG: CursorRenderConfig = {
 	dotColor: 0xffffff,
 	dotAlpha: 0.95,
 	trailLength: 0,
-	smoothingFactor: 0.18,
+	smoothingFactor: 0,
 	springTuning: {
 		stiffnessMultiplier: 1,
 		dampingMultiplier: 1,
@@ -816,10 +816,6 @@ function findLatestStableCursorType(samples: CursorTelemetryPoint[], timeMs: num
 			continue;
 		}
 
-		if (!sample.cursorType) {
-			continue;
-		}
-
 		if (
 			sample.interactionType === "click" ||
 			sample.interactionType === "double-click" ||
@@ -829,7 +825,7 @@ function findLatestStableCursorType(samples: CursorTelemetryPoint[], timeMs: num
 			continue;
 		}
 
-		return sample.cursorType;
+		return sample.cursorType ?? "arrow";
 	}
 
 	return findLatestSample(samples, timeMs)?.cursorType ?? "arrow";
@@ -1471,7 +1467,8 @@ export class PixiCursorOverlay {
 			0.72,
 			1 - Math.sin(clickBounceProgress * Math.PI) * (0.08 * this.config.clickBounce),
 		);
-		const scaledH = h * getCursorStyleSizeMultiplier(this.config.style);
+		const scaledH =
+			h * getCursorStyleSizeMultiplier(this.config.style) * getCursorHoverScale(cursorType);
 		const swayRotation = this.updateCursorSway(px, py, renderTimeMs, shouldFreezeCursorMotion);
 
 		drawClickEffectGraphics(
@@ -1711,7 +1708,8 @@ export function drawCursorOnCanvas(
 		0.72,
 		1 - Math.sin(clickBounceProgress * Math.PI) * (0.08 * config.clickBounce),
 	);
-	const effectHeight = h * getCursorStyleSizeMultiplier(config.style);
+	const effectHeight =
+		h * getCursorStyleSizeMultiplier(config.style) * getCursorHoverScale(cursorType);
 	const drawHeight = effectHeight * bounceScale;
 	drawClickEffectOnCanvas(
 		ctx,

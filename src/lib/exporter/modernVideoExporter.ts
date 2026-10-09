@@ -2094,7 +2094,7 @@ export class ModernVideoExporter {
 		const viewportScale = getCursorViewportScale(contentWidth);
 		return (
 			28 *
-			(this.config.cursorSize ?? 3) *
+			(this.config.cursorSize ?? 1) *
 			viewportScale *
 			getCursorStyleSizeMultiplier(cursorStyle)
 		);

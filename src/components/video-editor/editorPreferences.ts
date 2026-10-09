@@ -468,19 +468,41 @@ export function normalizeEditorPreferences(
 	};
 }
 
+const CURSOR_DEFAULTS_MIGRATION_KEY = "cursor-defaults-v2";
+
+function loadMigratedEditorPreferences(candidate: unknown): EditorPreferences {
+	const raw = candidate as Partial<EditorPreferences> | null;
+	const migrated =
+		loadAppSetting<boolean>(CURSOR_DEFAULTS_MIGRATION_KEY) === true ||
+		globalThis.localStorage?.getItem(CURSOR_DEFAULTS_MIGRATION_KEY) === "true";
+	const preferences = normalizeEditorPreferences(
+		!migrated && raw?.cursorSize === 2.5 && raw.cursorSmoothing === 0.67
+			? { ...raw, cursorSize: 1, cursorSmoothing: 0 }
+			: candidate,
+	);
+	if (!migrated) {
+		const persisted = stripPersistedDevMotionBlurSettings(preferences);
+		const saved = saveAppSetting(EDITOR_PREFERENCES_STORAGE_KEY, persisted);
+		const localSaved = saveLocalStorageJson(EDITOR_PREFERENCES_STORAGE_KEY, persisted);
+		if (saved) saveAppSetting(CURSOR_DEFAULTS_MIGRATION_KEY, true);
+		if (localSaved) saveLocalStorageJson(CURSOR_DEFAULTS_MIGRATION_KEY, true);
+	}
+	return preferences;
+}
+
 export function loadEditorPreferences(): EditorPreferences {
 	const persisted = loadAppSetting<unknown>(EDITOR_PREFERENCES_STORAGE_KEY);
 	if (persisted !== null) {
-		return normalizeEditorPreferences(persisted);
+		return loadMigratedEditorPreferences(persisted);
 	}
 
 	try {
 		const stored = globalThis.localStorage?.getItem(EDITOR_PREFERENCES_STORAGE_KEY);
 		if (!stored) {
-			return DEFAULT_EDITOR_PREFERENCES;
+			return loadMigratedEditorPreferences(null);
 		}
 
-		return normalizeEditorPreferences(JSON.parse(stored));
+		return loadMigratedEditorPreferences(JSON.parse(stored));
 	} catch {
 		return DEFAULT_EDITOR_PREFERENCES;
 	}

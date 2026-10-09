@@ -156,8 +156,8 @@ export interface WebcamOverlaySettings {
 	margin: number;
 }
 
-export const DEFAULT_CURSOR_SIZE = 3.0;
-export const DEFAULT_CURSOR_SMOOTHING = 0.67;
+export const DEFAULT_CURSOR_SIZE = 1.0;
+export const DEFAULT_CURSOR_SMOOTHING = 0;
 export const DEFAULT_CURSOR_MOTION_BLUR = 0.6;
 export const DEFAULT_CURSOR_CLICK_BOUNCE = 2;
 export const DEFAULT_CURSOR_CLICK_BOUNCE_DURATION = 350;

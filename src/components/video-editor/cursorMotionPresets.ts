@@ -30,8 +30,8 @@ export interface CursorMotionPresetSelectionInput {
 }
 
 const SHARED_CURSOR_PRESET_VALUES = {
-	cursorSize: 2.5,
-	cursorSmoothing: 0.67,
+	cursorSize: 1,
+	cursorSmoothing: 0,
 	cursorSpringMassMultiplier: 1.29,
 	cursorClickBounce: 2,
 	cursorClickBounceDuration: 350,
