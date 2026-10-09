@@ -1,3 +1,4 @@
+import { isTauriRuntime } from "../tauriApi";
 import { Application, BlurFilter, Container, Graphics, Rectangle, Sprite, Texture } from "pixi.js";
 import { MotionBlurFilter } from "pixi-filters/motion-blur";
 import { ZoomBlurFilter } from "pixi-filters/zoom-blur";
@@ -435,6 +436,7 @@ export class FrameRenderer {
 	private exportCompositeCanvas: ExportCompositeCanvasState | null = null;
 	private temporalCompositeCanvas: ExportCompositeCanvasState | null = null;
 	private outputCanvasOverride: HTMLCanvasElement | null = null;
+	private encodingCanvas: HTMLCanvasElement | null = null;
 	private config: FrameRenderConfig;
 	private animationState: AnimationState;
 	private motionBlurState: MotionBlurState;
@@ -3467,6 +3469,24 @@ export class FrameRenderer {
 		return this.outputCanvasOverride ?? (this.app.canvas as HTMLCanvasElement);
 	}
 
+	getEncodingCanvas(): HTMLCanvasElement {
+		const source = this.getCanvas();
+		if (!isTauriRuntime() || this.rendererBackend !== "webgl" || this.outputCanvasOverride) {
+			return source;
+		}
+		// WebKit can invert WebGL-backed canvases when constructing VideoFrame directly.
+		// Stage through 2D so both encoders receive the same top-down composition.
+		const canvas = this.encodingCanvas ?? document.createElement("canvas");
+		this.encodingCanvas = canvas;
+		if (canvas.width !== source.width) canvas.width = source.width;
+		if (canvas.height !== source.height) canvas.height = source.height;
+		const context = canvas.getContext("2d");
+		if (!context) throw new Error("Failed to initialize export encoding canvas");
+		context.clearRect(0, 0, canvas.width, canvas.height);
+		context.drawImage(source, 0, 0);
+		return canvas;
+	}
+
 	capturePixelsForNativeExport(): Uint8ClampedArray | null {
 		if (!this.app) {
 			return null;
@@ -3621,6 +3641,7 @@ export class FrameRenderer {
 		this.exportCompositeCanvas = null;
 		this.temporalCompositeCanvas = null;
 		this.outputCanvasOverride = null;
+		this.encodingCanvas = null;
 
 		this.annotationScaleFactor = 1;
 		this.lastSyncedWebcamTime = null;

@@ -2725,7 +2725,7 @@ export class ModernVideoExporter {
 			if (this.cancelled) return;
 			if (this.nativeEncoderError) throw this.nativeEncoderError;
 		}
-		const canvas = this.renderer!.getCanvas();
+		const canvas = this.renderer!.getEncodingCanvas();
 		// @ts-expect-error - colorSpace is supported at runtime but missing from this DOM typing.
 		const frame = new VideoFrame(canvas, {
 			timestamp,
@@ -2953,7 +2953,7 @@ export class ModernVideoExporter {
 		frameDuration: number,
 		frameIndex: number,
 	) {
-		const canvas = this.renderer!.getCanvas();
+		const canvas = this.renderer!.getEncodingCanvas();
 
 		// @ts-expect-error - colorSpace not in TypeScript definitions but works at runtime
 		const exportFrame = new VideoFrame(canvas, {
