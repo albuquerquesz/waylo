@@ -52,3 +52,44 @@ async fn show_item(uri: &url::Url) -> Result<(), ashpd::zbus::Error> {
     let _: () = proxy.call("ShowItems", &(vec![uri.as_str()], "")).await?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::reveal_target;
+
+    #[tokio::test]
+    #[ignore = "opens file manager in live desktop session"]
+    async fn desktop_reveals_existing_export() {
+        let path = std::env::var("PICO_REVEAL_TEST_FILE")
+            .expect("set PICO_REVEAL_TEST_FILE to an existing export");
+        super::reveal_in_folder(std::path::Path::new(&path))
+            .await
+            .unwrap();
+    }
+
+    #[test]
+    #[ignore = "opens file manager in live desktop session"]
+    fn desktop_reveals_directory_with_fallback() {
+        let path = std::env::var("PICO_REVEAL_TEST_FILE")
+            .expect("set PICO_REVEAL_TEST_FILE to an existing export");
+        let (_, parent) = reveal_target(std::path::Path::new(&path)).unwrap();
+        super::open_directory(&parent).unwrap();
+    }
+
+    #[test]
+    fn resolves_and_encodes_export_path() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("export with spaces #1.mp4");
+        std::fs::write(&path, b"video").unwrap();
+        let (uri, parent) = reveal_target(&path).unwrap();
+        assert!(uri.as_str().ends_with("export%20with%20spaces%20%231.mp4"));
+        assert_eq!(parent, directory.path().canonicalize().unwrap());
+    }
+
+    #[test]
+    fn rejects_missing_files_and_directories() {
+        let directory = tempfile::tempdir().unwrap();
+        assert!(reveal_target(&directory.path().join("missing.mp4")).is_err());
+        assert!(reveal_target(directory.path()).is_err());
+    }
+}

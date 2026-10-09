@@ -937,3 +937,51 @@ describe("ModernFrameRenderer encoding orientation", () => {
 		);
 	});
 });
+
+describe("ModernFrameRenderer Tauri backgrounds", () => {
+	afterEach(() => vi.unstubAllGlobals());
+
+	it.each([
+		"tauri://localhost/wallpapers/wallpaper3.jpg",
+		"asset://localhost/background.png",
+	])("draws resolved image %s without rewriting its URL", async (url) => {
+		const canvas = createMockCanvas();
+		vi.stubGlobal("document", { createElement: () => canvas });
+		let loadedUrl = "";
+		vi.stubGlobal(
+			"Image",
+			class {
+				width = 400;
+				height = 300;
+				onload?: () => void;
+				set src(value: string) {
+					loadedUrl = value;
+					this.onload?.();
+				}
+			},
+		);
+		const renderer = createRenderer() as any;
+		renderer.config.wallpaper = url;
+		await renderer.setupBackground();
+		expect(loadedUrl).toBe(url);
+		expect(canvas.context.drawImage).toHaveBeenCalled();
+		expect(renderer.backgroundSprite).not.toBeNull();
+	});
+
+	it("rejects failed image loading instead of exporting black background", async () => {
+		vi.stubGlobal("document", { createElement: () => createMockCanvas() });
+		vi.stubGlobal(
+			"Image",
+			class {
+				onerror?: (error: Error) => void;
+				set src(_value: string) {
+					this.onerror?.(new Error("missing"));
+				}
+			},
+		);
+		const renderer = createRenderer() as any;
+		renderer.config.wallpaper = "tauri://localhost/wallpapers/missing.jpg";
+		await expect(renderer.setupBackground()).rejects.toThrow("Failed to load background image");
+		expect(renderer.backgroundSprite).toBeNull();
+	});
+});

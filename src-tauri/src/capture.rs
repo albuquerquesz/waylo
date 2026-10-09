@@ -1151,6 +1151,75 @@ mod tests {
     use crate::hyprland::{CursorPosition, MonitorGeometry};
 
     #[test]
+    #[ignore = "requires live Hyprland session"]
+    fn selected_window_generates_cursor_telemetry_on_hyprland() {
+        use super::{CaptureSource, CursorTelemetryCapture, PortalSelection, SourceType};
+        let windows = crate::hyprland::window_geometries().unwrap();
+        let workspace = crate::hyprland::active_workspace_id().unwrap();
+        let window = windows
+            .iter()
+            .find(|window| window.workspace_id == workspace)
+            .expect("live fixture needs a window on active workspace");
+        let selection = PortalSelection {
+            source_type: Some(SourceType::Window),
+            node_id: 0,
+            remote_fd: std::fs::File::open("/dev/null").unwrap().into(),
+            x: 0,
+            y: 0,
+            position: Some((0, 0)),
+            width: Some(window.width),
+            height: Some(window.height),
+        };
+        let geometry = super::resolve_cursor_geometry(&CaptureSource::Monitor, &selection)
+            .expect("portal-selected window should resolve despite requested monitor");
+        assert_eq!(geometry.width, f64::from(window.width));
+        assert_eq!(geometry.height, f64::from(window.height));
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("cursor.json");
+        let capture = CursorTelemetryCapture::start(path.clone(), geometry, true).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        capture.finish(Some(150)).unwrap();
+        let samples: Vec<super::CursorTelemetryPoint> =
+            serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        assert!(!samples.is_empty());
+        assert!(samples
+            .iter()
+            .all(|sample| (0.0..=1.0).contains(&sample.cx) && (0.0..=1.0).contains(&sample.cy)));
+    }
+
+    #[test]
+    fn routes_cursor_geometry_by_actual_portal_source() {
+        use super::{cursor_source_for_selection, CaptureSource, SourceType};
+        assert!(matches!(
+            cursor_source_for_selection(&CaptureSource::Monitor, Some(SourceType::Window)),
+            CaptureSource::Window
+        ));
+        assert!(matches!(
+            cursor_source_for_selection(&CaptureSource::Window, Some(SourceType::Monitor)),
+            CaptureSource::Monitor
+        ));
+        assert!(matches!(
+            cursor_source_for_selection(&CaptureSource::Monitor, None),
+            CaptureSource::Monitor
+        ));
+        let region = CaptureSource::Region {
+            x: 892,
+            y: 31,
+            width: 640,
+            height: 480,
+        };
+        assert!(matches!(
+            cursor_source_for_selection(&region, Some(SourceType::Window)),
+            CaptureSource::Region {
+                x: 892,
+                y: 31,
+                width: 640,
+                height: 480
+            }
+        ));
+    }
+
+    #[test]
     fn requires_both_hyprland_and_wayland_environment_markers() {
         assert!(is_supported_hyprland_environment(
             Some(std::ffi::OsStr::new("hyprland")),
