@@ -301,7 +301,8 @@ impl MediaRecorder {
 
         let crop = crop_fragment(source, &selection)?;
         let even_dimensions = even_dimensions_fragment(source, &selection)?;
-        let encoder = select_h264_encoder(fps)?;
+        let (width, height) = capture_dimensions(source, &selection)?;
+        let encoder = select_h264_encoder(width - width % 2, height - height % 2, fps)?;
         let named_encoder = format!("{encoder} name=video_encoder");
         let encoder_input_caps =
             if encoder.starts_with("x264enc") || encoder.starts_with("openh264enc") {
@@ -539,29 +540,46 @@ impl Drop for MediaRecorder {
     }
 }
 
-fn select_h264_encoder(fps: u32) -> Result<String, AppError> {
+fn capture_bitrate(width: u32, height: u32, fps: u32) -> u32 {
+    let pixels = u64::from(width) * u64::from(height);
+    let interpolate = |start_pixels: u64, end_pixels: u64, start: f64, end: f64| {
+        let progress = (pixels.saturating_sub(start_pixels) as f64
+            / (end_pixels - start_pixels) as f64)
+            .clamp(0.0, 1.0);
+        (start + (end - start) * progress).round()
+    };
+    let base = if pixels <= 1280 * 720 {
+        12_000_000.0
+    } else if pixels <= 1920 * 1080 {
+        interpolate(1280 * 720, 1920 * 1080, 12_000_000.0, 24_000_000.0)
+    } else {
+        interpolate(1920 * 1080, 3840 * 2160, 24_000_000.0, 80_000_000.0)
+    };
+    (base * (f64::from(fps) / 30.0).max(1.0))
+        .round()
+        .min(160_000_000.0) as u32
+}
+
+fn select_h264_encoder(width: u32, height: u32, fps: u32) -> Result<String, AppError> {
     let keyframe_period = fps.saturating_mul(2);
-    for (factory, properties) in [
-        ("vah264enc", "bitrate=18000"),
-        ("vaapih264enc", "bitrate=18000"),
-        ("nvh264enc", "bitrate=18000"),
-    ] {
+    let bitrate = capture_bitrate(width, height, fps);
+    let bitrate_kbps = bitrate / 1000;
+    for factory in ["vah264enc", "vaapih264enc", "nvh264enc"] {
         if gst::ElementFactory::find(factory).is_some() {
-            return Ok(format!("{factory} {properties}"));
+            return Ok(format!("{factory} bitrate={bitrate_kbps}"));
         }
     }
     if gst::ElementFactory::find("x264enc").is_some() {
         return Ok(format!(
-            "x264enc tune=zerolatency speed-preset=veryfast bitrate=18000 key-int-max={keyframe_period}"
+            "x264enc tune=zerolatency speed-preset=veryfast bitrate={bitrate_kbps} key-int-max={keyframe_period}"
         ));
     }
     // OpenH264 is the software fallback commonly available in environments
     // where the x264 GStreamer plugin is not installed.
     if gst::ElementFactory::find("openh264enc").is_some() {
-        return Ok(
-            "openh264enc usage-type=screen bitrate=18000000 gop-size=120 enable-frame-skip=false multi-thread=0"
-                .to_owned(),
-        );
+        return Ok(format!(
+            "openh264enc usage-type=screen bitrate={bitrate} gop-size=120 enable-frame-skip=false multi-thread=0"
+        ));
     }
     Err(AppError::Media(
         "no H.264 encoder is available (install a VA-API, NVENC, or x264 GStreamer plugin)"
@@ -809,10 +827,10 @@ fn crop_fragment(source: &CaptureSource, selection: &PortalSelection) -> Result<
     ))
 }
 
-fn even_dimensions_fragment(
+fn capture_dimensions(
     source: &CaptureSource,
     selection: &PortalSelection,
-) -> Result<String, AppError> {
+) -> Result<(u32, u32), AppError> {
     let (width, height) = match source {
         CaptureSource::Monitor | CaptureSource::Window => (
             selection
@@ -830,6 +848,15 @@ fn even_dimensions_fragment(
             "capture stream is too small for H.264 encoding ({width}x{height})"
         )));
     }
+
+    Ok((width, height))
+}
+
+fn even_dimensions_fragment(
+    source: &CaptureSource,
+    selection: &PortalSelection,
+) -> Result<String, AppError> {
+    let (width, height) = capture_dimensions(source, selection)?;
 
     let right = width % 2;
     let bottom = height % 2;
@@ -882,6 +909,44 @@ mod tests {
             width: Some(width),
             height: Some(height),
         }
+    }
+
+    #[test]
+    fn capture_quality_budget_scales_with_pixels_and_frame_rate() {
+        for (width, height, expected) in [
+            (1280, 720, 12_000_000),
+            (1920, 1080, 24_000_000),
+            (2560, 1440, 38_518_519),
+            (3840, 2160, 80_000_000),
+        ] {
+            assert_eq!(super::capture_bitrate(width, height, 30), expected);
+            assert_eq!(super::capture_bitrate(width, height, 60), expected * 2);
+        }
+        assert_eq!(super::capture_bitrate(7680, 4320, 60), 160_000_000);
+        assert_eq!(super::capture_bitrate(1600, 900, 30), 17_400_000);
+    }
+
+    #[test]
+    fn capture_dimensions_use_selected_region_and_validate_stream_size() {
+        assert_eq!(
+            super::capture_dimensions(&CaptureSource::Monitor, &selection(1919, 1079)).unwrap(),
+            (1919, 1079)
+        );
+        assert_eq!(
+            super::capture_dimensions(&CaptureSource::Window, &selection(2560, 1440)).unwrap(),
+            (2560, 1440)
+        );
+        let region = CaptureSource::Region {
+            x: 0,
+            y: 0,
+            width: 1280,
+            height: 720,
+        };
+        assert_eq!(
+            super::capture_dimensions(&region, &selection(3840, 2160)).unwrap(),
+            (1280, 720)
+        );
+        assert!(super::capture_dimensions(&CaptureSource::Monitor, &selection(1, 1080)).is_err());
     }
 
     #[test]
