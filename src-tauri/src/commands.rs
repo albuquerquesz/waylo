@@ -861,3 +861,14 @@ pub async fn cancel_web_capture(
     state.cancel().await;
     Ok(())
 }
+
+#[derive(Serialize)]
+pub struct RevealResult {
+    success: bool,
+}
+
+#[tauri::command]
+pub async fn reveal_in_folder(path: String) -> Result<RevealResult, AppError> {
+    crate::reveal::reveal_in_folder(Path::new(&path)).await?;
+    Ok(RevealResult { success: true })
+}

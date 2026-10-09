@@ -385,6 +385,7 @@ export function createTauriElectronCompat() {
 			window.open(url, "_blank", "noopener,noreferrer");
 			return { success: true };
 		},
+		revealInFolder: tauriApi.revealInFolder,
 		getCursorTelemetry: tauriApi.getCursorTelemetry,
 		saveExportedVideo: async (data: ArrayBuffer | Uint8Array, fileName: string) =>
 			tauriApi.saveExportedVideo(toBytes(data), fileName),

@@ -7,6 +7,7 @@ mod hud_window;
 mod media;
 mod media_server;
 pub mod runtime;
+mod reveal;
 mod screenshot;
 mod screenshot_publication;
 #[cfg(target_os = "linux")]
@@ -165,6 +166,7 @@ pub fn run() {
             commands::delete_recording_file,
             commands::select_region,
             commands::get_cursor_telemetry,
+            commands::reveal_in_folder,
             commands::save_exported_video,
             commands::write_exported_video_to_path,
             commands::save_project_file,

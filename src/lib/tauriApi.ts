@@ -164,6 +164,9 @@ export type TauriApi = {
 	}>;
 	deleteRecordingFile: (path: string) => Promise<void>;
 	selectRegion: () => Promise<Extract<TauriCaptureSource, { kind: "region" }>>;
+	revealInFolder: (
+		path: string,
+	) => Promise<{ success: boolean; error?: string; message?: string }>;
 	getCursorTelemetry: (videoPath: string) => Promise<{
 		success: boolean;
 		samples: TauriCursorTelemetryPoint[];
@@ -260,6 +263,7 @@ export const tauriApi: TauriApi = {
 		invoke("get_video_audio_fallback_paths", { videoPath }),
 	deleteRecordingFile: (path) => invoke("delete_recording_file", { path }),
 	selectRegion: () => invoke("select_region"),
+	revealInFolder: (path) => invoke("reveal_in_folder", { path }),
 	getCursorTelemetry: (videoPath) => invoke("get_cursor_telemetry", { videoPath }),
 	saveExportedVideo: (bytes, fileName) =>
 		invoke("save_exported_video", { bytes: Array.from(bytes), fileName }),
