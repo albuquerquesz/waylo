@@ -692,6 +692,50 @@ export function getNativeCursorFrame(
 	};
 }
 
+export interface NativeCursorClickEffect {
+	cameraScale?: number;
+	style: CursorClickEffectStyle;
+	x: number;
+	y: number;
+	cursorSize: number;
+	progress: number;
+	scale: number;
+	opacity: number;
+	color: string;
+}
+
+export function getNativeCursorClickEffect(
+	samples: CursorTelemetryPoint[],
+	timeMs: number,
+	viewport: CursorViewportRect,
+	config: CursorRenderConfig,
+): NativeCursorClickEffect | null {
+	const state = getCursorVisualState(
+		samples,
+		getCursorRenderTimeMs(timeMs),
+		config.clickBounceDuration,
+		config.clickEffectDurationMs,
+	);
+	if (config.clickEffect === "none" || !state.clickSample || state.clickProgress <= 0)
+		return null;
+	const projected = projectCursorPositionToViewport(state.clickSample, viewport.sourceCrop);
+	if (!projected.visible || state.clickSample.visible === false) return null;
+	return {
+		style: config.clickEffect,
+		x: viewport.x + projected.cx * viewport.width,
+		y: viewport.y + projected.cy * viewport.height,
+		cursorSize:
+			config.dotRadius *
+			getCursorViewportScale(viewport.width, config.minViewportScale) *
+			getCursorStyleSizeMultiplier(config.style) *
+			getCursorHoverScale(state.cursorType),
+		progress: state.clickProgress,
+		scale: config.clickEffectScale,
+		opacity: config.clickEffectOpacity,
+		color: config.clickEffectColor,
+	};
+}
+
 /** Downsample on Canvas before WebKit composites the overlay. A large image
  * reduced directly by CSS can lose the entire cursor at small preview sizes.
  */
@@ -700,18 +744,41 @@ export function renderNativeCursorFrame(
 	frame: ReturnType<typeof getNativeCursorFrame>,
 	position: { x: number; y: number },
 	resolution = 1,
+	effect: NativeCursorClickEffect | null = null,
 ): { x: number; y: number } | null {
 	const pixelRatio = Number.isFinite(resolution) ? Math.max(1, resolution) : 1;
 	const imageX = position.x - frame.anchorX * frame.width;
 	const imageY = position.y - frame.anchorY * frame.height;
 	// Align the canvas to device pixels; draw the fractional hotspot inside it.
 	// A fractional CSS translation would resample the already-small cursor twice.
-	const x = Math.floor(imageX * pixelRatio) / pixelRatio;
-	const y = Math.floor(imageY * pixelRatio) / pixelRatio;
+	// Include the ring at its recorded click position, even after the cursor moves.
+	const effectCameraScale = effect?.cameraScale ?? 1;
+	const effectRadius = effect
+		? (Math.max(12, effect.cursorSize * 0.55 * effect.scale) +
+				effect.cursorSize * 1.95 * effect.scale +
+				Math.max(2, effect.cursorSize * 0.08)) *
+			effectCameraScale
+		: 0;
+	const x =
+		Math.floor(Math.min(imageX, effect ? effect.x - effectRadius : imageX) * pixelRatio) /
+		pixelRatio;
+	const y =
+		Math.floor(Math.min(imageY, effect ? effect.y - effectRadius : imageY) * pixelRatio) /
+		pixelRatio;
 	const offsetX = imageX - x;
 	const offsetY = imageY - y;
-	const width = Math.max(1, Math.ceil((offsetX + frame.width) * pixelRatio));
-	const height = Math.max(1, Math.ceil((offsetY + frame.height) * pixelRatio));
+	const width = Math.max(
+		1,
+		Math.ceil(
+			Math.max(offsetX + frame.width, effect ? effect.x + effectRadius - x : 0) * pixelRatio,
+		),
+	);
+	const height = Math.max(
+		1,
+		Math.ceil(
+			Math.max(offsetY + frame.height, effect ? effect.y + effectRadius - y : 0) * pixelRatio,
+		),
+	);
 	if (canvas.width !== width) canvas.width = width;
 	if (canvas.height !== height) canvas.height = height;
 	canvas.style.width = `${width / pixelRatio}px`;
@@ -722,6 +789,23 @@ export function renderNativeCursorFrame(
 	context.clearRect(0, 0, width, height);
 	context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
 	context.imageSmoothingEnabled = true;
+	if (effect) {
+		context.save();
+		context.translate(effect.x - x, effect.y - y);
+		context.scale(effectCameraScale, effectCameraScale);
+		drawClickEffectOnCanvas(
+			context,
+			effect.style,
+			0,
+			0,
+			effect.cursorSize,
+			effect.progress,
+			effect.scale,
+			effect.opacity,
+			effect.color,
+		);
+		context.restore();
+	}
 	context.drawImage(frame.image, offsetX, offsetY, frame.width, frame.height);
 	return { x, y };
 }
@@ -1084,7 +1168,7 @@ function drawClickEffectOnCanvas(
 	ctx.restore();
 }
 
-function getCursorVisualState(
+export function getCursorVisualState(
 	samples: CursorTelemetryPoint[],
 	timeMs: number,
 	clickBounceDuration: number,
@@ -1093,8 +1177,7 @@ function getCursorVisualState(
 	const latestClick = findLatestInteractionSample(samples, timeMs);
 	const interactionType = latestClick?.interactionType;
 	const ageMs = latestClick ? Math.max(0, timeMs - latestClick.timeMs) : Number.POSITIVE_INFINITY;
-	const clickEffectDelayMs = clickBounceDuration * 0.5;
-	const clickEffectAgeMs = ageMs - clickEffectDelayMs;
+	const clickEffectAgeMs = ageMs;
 	const isClickEvent =
 		interactionType === "click" ||
 		interactionType === "double-click" ||

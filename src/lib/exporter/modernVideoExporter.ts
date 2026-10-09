@@ -17,7 +17,11 @@ import type {
 	ZoomRegion,
 	ZoomTransitionEasing,
 } from "@/components/video-editor/types";
-import { DEFAULT_WEBCAM_ROUNDNESS, ZOOM_DEPTH_SCALES } from "@/components/video-editor/types";
+import {
+	DEFAULT_CURSOR_CLICK_EFFECT,
+	DEFAULT_WEBCAM_ROUNDNESS,
+	ZOOM_DEPTH_SCALES,
+} from "@/components/video-editor/types";
 import { DEFAULT_FOCUS } from "@/components/video-editor/videoPlayback/constants";
 import {
 	computeCursorFollowFocus,
@@ -1526,8 +1530,13 @@ export class ModernVideoExporter {
 
 		const speedRegions = this.config.speedRegions ?? [];
 		const hasCursorClickEffect =
-			(this.config.cursorTelemetry?.length ?? 0) > 0 &&
-			(this.config.cursorClickEffect ?? "none") !== "none";
+			(this.config.cursorClickEffect ?? DEFAULT_CURSOR_CLICK_EFFECT) !== "none" &&
+			(this.config.cursorTelemetry?.some((sample) =>
+				["click", "double-click", "right-click", "middle-click"].includes(
+					sample.interactionType ?? "",
+				),
+			) ??
+				false);
 		const configuredWallpaper = this.config.wallpaper?.trim() ?? "";
 		if (isVideoWallpaperSource(configuredWallpaper)) {
 			reasons.push("unsupported-background-video");

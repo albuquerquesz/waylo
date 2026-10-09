@@ -98,6 +98,7 @@ import {
 } from "./videoPlayback/cursorFollowCamera";
 import {
 	DEFAULT_CURSOR_CONFIG,
+	getNativeCursorClickEffect,
 	getNativeCursorFrame,
 	interpolateCursorPosition,
 	PixiCursorOverlay,
@@ -1124,11 +1125,35 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 					scale * (viewport.y + projected.cy * viewport.height) -
 					viewport.y;
 
+				const clickEffect = getNativeCursorClickEffect(
+					cursorTelemetryRef.current,
+					currentTimeRef.current,
+					viewport,
+					{
+						...DEFAULT_CURSOR_CONFIG,
+						style: cursorStyleRef.current,
+						dotRadius: DEFAULT_CURSOR_CONFIG.dotRadius * cursorSizeRef.current,
+						minViewportScale: 0,
+						clickEffect: cursorClickEffectRef.current,
+						clickEffectColor: cursorClickEffectColorRef.current,
+						clickEffectScale: cursorClickEffectScaleRef.current,
+						clickEffectOpacity: cursorClickEffectOpacityRef.current,
+						clickEffectDurationMs: cursorClickEffectDurationMsRef.current,
+						clickBounceDuration: cursorClickBounceDurationRef.current,
+					},
+				);
+				if (clickEffect) {
+					clickEffect.x = transform.x + scale * clickEffect.x - viewport.x;
+					clickEffect.y = transform.y + scale * clickEffect.y - viewport.y;
+					clickEffect.cameraScale = scale;
+				}
+
 				const placement = renderNativeCursorFrame(
 					cursor,
 					frame,
 					{ x, y },
 					window.devicePixelRatio || 1,
+					clickEffect,
 				);
 				if (!placement) {
 					cursor.style.display = "none";

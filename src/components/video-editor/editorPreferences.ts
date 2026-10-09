@@ -469,23 +469,37 @@ export function normalizeEditorPreferences(
 }
 
 const CURSOR_DEFAULTS_MIGRATION_KEY = "cursor-defaults-v2";
+const CURSOR_CLICK_MIGRATION_KEY = "cursor-click-ripple-v1";
 
 function loadMigratedEditorPreferences(candidate: unknown): EditorPreferences {
 	const raw = candidate as Partial<EditorPreferences> | null;
 	const migrated =
 		loadAppSetting<boolean>(CURSOR_DEFAULTS_MIGRATION_KEY) === true ||
 		globalThis.localStorage?.getItem(CURSOR_DEFAULTS_MIGRATION_KEY) === "true";
+	const clickMigrated =
+		loadAppSetting<boolean>(CURSOR_CLICK_MIGRATION_KEY) === true ||
+		globalThis.localStorage?.getItem(CURSOR_CLICK_MIGRATION_KEY) === "true";
+	const clickCandidate =
+		!clickMigrated && raw?.cursorClickEffect === "none"
+			? { ...raw, cursorClickEffect: "ripple" as const }
+			: candidate;
 	const preferences = normalizeEditorPreferences(
 		!migrated && raw?.cursorSize === 2.5 && raw.cursorSmoothing === 0.67
-			? { ...raw, cursorSize: 1, cursorSmoothing: 0 }
-			: candidate,
+			? {
+					...(clickCandidate as Partial<EditorPreferences>),
+					cursorSize: 1,
+					cursorSmoothing: 0,
+				}
+			: clickCandidate,
 	);
-	if (!migrated) {
+	if (!migrated || !clickMigrated) {
 		const persisted = stripPersistedDevMotionBlurSettings(preferences);
 		const saved = saveAppSetting(EDITOR_PREFERENCES_STORAGE_KEY, persisted);
 		const localSaved = saveLocalStorageJson(EDITOR_PREFERENCES_STORAGE_KEY, persisted);
 		if (saved) saveAppSetting(CURSOR_DEFAULTS_MIGRATION_KEY, true);
 		if (localSaved) saveLocalStorageJson(CURSOR_DEFAULTS_MIGRATION_KEY, true);
+		if (saved) saveAppSetting(CURSOR_CLICK_MIGRATION_KEY, true);
+		if (localSaved) saveLocalStorageJson(CURSOR_CLICK_MIGRATION_KEY, true);
 	}
 	return preferences;
 }
