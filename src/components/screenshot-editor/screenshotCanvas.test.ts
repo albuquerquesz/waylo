@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
 import { drawScreenshotDocument, drawScreenshotDraft, gradientLine } from "./screenshotCanvas";
+import * as backgrounds from "./screenshotBackgrounds";
 import { computeDeviceLayout } from "./screenshotDevices";
 import { warpCanvas } from "./screenshotWarp";
 
@@ -82,6 +83,33 @@ describe("gradientLine", () => {
 });
 
 describe("screenshotCanvas", () => {
+	it.each([
+		"preview",
+		"publication",
+	] as const)("covers and centers an image background in %s", (quality) => {
+		const background = createImage(400, 100);
+		vi.spyOn(backgrounds, "getScreenshotBackgroundImage").mockReturnValue(background);
+		const canvas = createMockCanvas();
+		const document: ScreenshotDocument = {
+			version: 1,
+			source: { path: "image.png", width: 200, height: 100 },
+			frame: {
+				padding: 50,
+				radius: 0,
+				shadow: 0,
+				background: { kind: "image", src: "wallpaper.jpg" },
+			},
+			annotations: [],
+		};
+		drawScreenshotDocument(
+			canvas as unknown as HTMLCanvasElement,
+			createImage(),
+			document,
+			quality,
+		);
+		expect(canvas.context.drawImage).toHaveBeenCalledWith(background, -250, 0, 800, 200);
+	});
+
 	it.each([
 		"preview",
 		"export",
@@ -253,6 +281,8 @@ describe("screenshotCanvas", () => {
 
 	it("supersamples frame effects without enlarging the exported canvas", () => {
 		const effect = createMockCanvas();
+		const background = createImage(400, 100);
+		vi.spyOn(backgrounds, "getScreenshotBackgroundImage").mockReturnValue(background);
 		vi.stubGlobal("document", { createElement: vi.fn(() => effect) });
 		const canvas = createMockCanvas();
 		const image = createImage();
@@ -263,7 +293,7 @@ describe("screenshotCanvas", () => {
 				padding: 48,
 				radius: 18,
 				shadow: 24,
-				background: { kind: "solid", color: "#202124" },
+				background: { kind: "image", src: "wallpaper.jpg" },
 			},
 			annotations: [],
 		};
@@ -272,6 +302,7 @@ describe("screenshotCanvas", () => {
 
 		expect(canvas.width).toBe(296);
 		expect(canvas.height).toBe(196);
+		expect(effect.context.drawImage).toHaveBeenCalledWith(background, -244, 0, 784, 196);
 		expect(effect.width).toBe(1184);
 		expect(effect.height).toBe(784);
 		expect(effect.context.setTransform).toHaveBeenCalledWith(4, 0, 0, 4, 0, 0);
