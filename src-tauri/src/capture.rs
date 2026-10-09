@@ -865,6 +865,8 @@ fn dimensions_match(
 struct CursorTelemetryCapture {
     stop: Arc<AtomicBool>,
     paused: Arc<AtomicBool>,
+    buttons: Arc<Mutex<crate::cursor_buttons::CursorButtons>>,
+    pause_generation: Arc<AtomicU64>,
     samples: Arc<Mutex<Vec<CursorTelemetryPoint>>>,
     output_path: PathBuf,
     handle: Option<JoinHandle<()>>,
@@ -891,21 +893,41 @@ impl CursorTelemetryCapture {
         let thread_stop = Arc::clone(&stop);
         let thread_paused = Arc::clone(&paused);
         let thread_samples = Arc::clone(&samples);
+        let buttons = Arc::new(Mutex::new(crate::cursor_buttons::CursorButtons::default()));
+        let thread_buttons = Arc::clone(&buttons);
+        let pause_generation = Arc::new(AtomicU64::new(0));
+        let thread_generation = Arc::clone(&pause_generation);
         let handle = std::thread::spawn(move || {
             while !thread_stop.load(Ordering::Acquire) {
+                // Drain during pause too, so paused clicks never replay on resume.
+                let generation = thread_generation.load(Ordering::Acquire);
+                let presses = thread_buttons
+                    .lock()
+                    .map(|mut buttons| buttons.poll())
+                    .unwrap_or_default();
                 if thread_paused.load(Ordering::Acquire) || timeline.time_ms().is_none() {
                     std::thread::sleep(Duration::from_millis(CURSOR_POLL_INTERVAL_MS));
                     continue;
                 }
                 if let Ok(position) = crate::hyprland::sample_cursor() {
                     let (cx, cy, visible) = normalize_cursor_position(&position, geometry);
-                    let Some(time_ms) = timeline
-                        .time_ms()
-                        .filter(|_| !thread_paused.load(Ordering::Acquire))
-                    else {
+                    let Some(time_ms) = timeline.time_ms().filter(|_| {
+                        !thread_paused.load(Ordering::Acquire)
+                            && generation == thread_generation.load(Ordering::Acquire)
+                    }) else {
                         continue;
                     };
                     if let Ok(mut samples) = thread_samples.lock() {
+                        for press in presses {
+                            samples.push(CursorTelemetryPoint {
+                                time_ms,
+                                cx,
+                                cy,
+                                visible,
+                                interaction_type: Some(press.to_owned()),
+                                cursor_type: Some("arrow".to_owned()),
+                            });
+                        }
                         samples.push(CursorTelemetryPoint {
                             time_ms,
                             cx,
@@ -923,6 +945,8 @@ impl CursorTelemetryCapture {
             stop,
             paused,
             samples,
+            buttons,
+            pause_generation,
             output_path,
             handle: Some(handle),
         })
@@ -930,9 +954,17 @@ impl CursorTelemetryCapture {
 
     fn pause(&self) {
         self.paused.store(true, Ordering::Release);
+        self.pause_generation.fetch_add(1, Ordering::AcqRel);
+        if let Ok(mut buttons) = self.buttons.lock() {
+            buttons.poll();
+        }
     }
 
     fn resume(&self) {
+        if let Ok(mut buttons) = self.buttons.lock() {
+            buttons.poll();
+        }
+        self.pause_generation.fetch_add(1, Ordering::AcqRel);
         self.paused.store(false, Ordering::Release);
     }
 
@@ -1131,6 +1163,65 @@ mod tests {
         CursorCaptureGeometry, CursorTelemetryPoint,
     };
     use crate::hyprland::{CursorPosition, MonitorGeometry};
+
+    #[test]
+    #[ignore = "requires live Hyprland session"]
+    fn mouse_clicks_share_capture_timeline_and_discard_paused_events() {
+        use crate::cursor_buttons::{emit_test_event, test_device};
+        use gstreamer::prelude::*;
+        gstreamer::init().unwrap();
+        let pipeline = gstreamer::parse::launch(
+            "videotestsrc is-live=true ! identity name=video_encoder ! fakesink sync=true",
+        )
+        .unwrap()
+        .downcast::<gstreamer::Pipeline>()
+        .unwrap();
+        let timeline = crate::media::CaptureTimeline::attach(&pipeline).unwrap();
+        pipeline.set_state(gstreamer::State::Playing).unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let geometry = CursorCaptureGeometry {
+            origin_x: 0.0,
+            origin_y: 0.0,
+            width: 1920.0,
+            height: 1200.0,
+        };
+        let capture = super::CursorTelemetryCapture::start(
+            directory.path().join("cursor.json"),
+            geometry,
+            true,
+            timeline.clone(),
+        )
+        .unwrap();
+        let (buttons, mut writer) = test_device();
+        *capture.buttons.lock().unwrap() = buttons;
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        let before = timeline.time_ms().unwrap();
+        emit_test_event(&mut writer, 1, 0x110, 1);
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        capture.pause();
+        pipeline.set_state(gstreamer::State::Paused).unwrap();
+        emit_test_event(&mut writer, 1, 0x111, 1);
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        pipeline.set_state(gstreamer::State::Playing).unwrap();
+        capture.resume();
+        emit_test_event(&mut writer, 1, 0x112, 1);
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        let samples = capture.samples.lock().unwrap().clone();
+        capture.finish(timeline.time_ms()).unwrap();
+        pipeline.set_state(gstreamer::State::Null).unwrap();
+        let clicks: Vec<_> = samples
+            .iter()
+            .filter(|sample| sample.interaction_type.as_deref() != Some("move"))
+            .collect();
+        assert_eq!(clicks.len(), 2);
+        assert_eq!(clicks[0].interaction_type.as_deref(), Some("click"));
+        assert_eq!(clicks[1].interaction_type.as_deref(), Some("middle-click"));
+        assert!(clicks[0].time_ms >= before && clicks[0].time_ms < before + 100);
+        assert!(
+            clicks[1].time_ms - clicks[0].time_ms < 200,
+            "pause leaked into click timeline"
+        );
+    }
 
     #[test]
     #[ignore = "requires live Hyprland session"]

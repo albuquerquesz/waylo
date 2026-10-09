@@ -1,6 +1,7 @@
 mod audio;
 mod capture;
 mod commands;
+mod cursor_buttons;
 mod error;
 mod hyprland;
 mod hud_window;
