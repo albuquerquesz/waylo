@@ -244,6 +244,18 @@ describe("Audio region normalization", () => {
 });
 
 describe("Motion preset normalization", () => {
+	it("preserves legacy project cursor settings and smooth camera timings", () => {
+		const smooth = CURSOR_MOTION_PRESETS.smooth;
+		const result = normalizeProjectEditor({
+			...smooth,
+			cursorSize: 2.5,
+			cursorSmoothing: 0.67,
+		} as any);
+		expect(result.cursorSize).toBe(2.5);
+		expect(result.cursorSmoothing).toBe(0.67);
+		expect(result.zoomInDurationMs).toBe(smooth.zoomInDurationMs);
+	});
+
 	it("preserves the smooth preset when the saved values match it exactly", () => {
 		const smooth = CURSOR_MOTION_PRESETS.smooth;
 		const result = normalizeProjectEditor({

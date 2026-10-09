@@ -503,7 +503,18 @@ describe("editorPreferences", () => {
 });
 
 describe("cursor defaults migration", () => {
-	afterEach(() => vi.unstubAllGlobals());
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		Reflect.deleteProperty(globalThis, "electronAPI");
+	});
+	it("persists one-time migration through the desktop settings API", () => {
+		stubElectronSettings({
+			[EDITOR_PREFERENCES_STORAGE_KEY]: { cursorSize: 2.5, cursorSmoothing: 0.67 },
+		});
+		expect(loadEditorPreferences()).toMatchObject({ cursorSize: 1, cursorSmoothing: 0 });
+		saveEditorPreferences({ cursorSize: 2.5, cursorSmoothing: 0.67 });
+		expect(loadEditorPreferences()).toMatchObject({ cursorSize: 2.5, cursorSmoothing: 0.67 });
+	});
 	it("migrates the legacy pair once, then preserves an explicit reset", () => {
 		vi.stubGlobal(
 			"localStorage",
