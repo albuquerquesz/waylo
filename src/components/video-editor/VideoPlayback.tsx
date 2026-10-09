@@ -102,6 +102,7 @@ import {
 	interpolateCursorPosition,
 	PixiCursorOverlay,
 	preloadCursorAssets,
+	renderNativeCursorFrame,
 } from "./videoPlayback/cursorRenderer";
 import { getCursorRenderTimeMs } from "./videoPlayback/cursorTiming";
 import { projectCursorPositionToViewport } from "./videoPlayback/cursorViewport";
@@ -406,7 +407,7 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 		const previewFrameRef = useRef<HTMLDivElement | null>(null);
 		const containerRef = useRef<HTMLDivElement | null>(null);
 		const nativePreviewFrameRef = useRef<HTMLDivElement | null>(null);
-		const nativeCursorRef = useRef<HTMLImageElement | null>(null);
+		const nativeCursorRef = useRef<HTMLCanvasElement | null>(null);
 		const nativeCursorAssetsReadyRef = useRef(false);
 		const nativePreviewTickerRef = useRef<(() => void) | null>(null);
 		const appRef = useRef<Application | null>(null);
@@ -1123,11 +1124,18 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 					scale * (viewport.y + projected.cy * viewport.height) -
 					viewport.y;
 
+				const placement = renderNativeCursorFrame(
+					cursor,
+					frame,
+					{ x, y },
+					window.devicePixelRatio || 1,
+				);
+				if (!placement) {
+					cursor.style.display = "none";
+					return;
+				}
 				cursor.style.display = "block";
-				if (cursor.getAttribute("src") !== frame.src) cursor.src = frame.src;
-				cursor.style.width = `${frame.width}px`;
-				cursor.style.height = `${frame.height}px`;
-				cursor.style.transform = `translate3d(${x - frame.anchorX * frame.width}px, ${y - frame.anchorY * frame.height}px, 0)`;
+				cursor.style.transform = `translate3d(${placement.x}px, ${placement.y}px, 0)`;
 			},
 			[],
 		);
@@ -3219,9 +3227,8 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 						}}
 					/>
 					{useNativePreview && (
-						<img
+						<canvas
 							ref={nativeCursorRef}
-							alt=""
 							aria-hidden="true"
 							className="pointer-events-none absolute left-0 top-0 z-10 max-w-none"
 							style={{ display: "none", transformOrigin: "top left" }}

@@ -684,11 +684,46 @@ export function getNativeCursorFrame(
 		cameraScale;
 	return {
 		src: asset.image.src,
+		image: asset.image,
 		width: height * asset.aspectRatio,
 		height,
 		anchorX: asset.anchorX,
 		anchorY: asset.anchorY,
 	};
+}
+
+/** Downsample on Canvas before WebKit composites the overlay. A large image
+ * reduced directly by CSS can lose the entire cursor at small preview sizes.
+ */
+export function renderNativeCursorFrame(
+	canvas: HTMLCanvasElement,
+	frame: ReturnType<typeof getNativeCursorFrame>,
+	position: { x: number; y: number },
+	resolution = 1,
+): { x: number; y: number } | null {
+	const pixelRatio = Number.isFinite(resolution) ? Math.max(1, resolution) : 1;
+	const imageX = position.x - frame.anchorX * frame.width;
+	const imageY = position.y - frame.anchorY * frame.height;
+	// Align the canvas to device pixels; draw the fractional hotspot inside it.
+	// A fractional CSS translation would resample the already-small cursor twice.
+	const x = Math.floor(imageX * pixelRatio) / pixelRatio;
+	const y = Math.floor(imageY * pixelRatio) / pixelRatio;
+	const offsetX = imageX - x;
+	const offsetY = imageY - y;
+	const width = Math.max(1, Math.ceil((offsetX + frame.width) * pixelRatio));
+	const height = Math.max(1, Math.ceil((offsetY + frame.height) * pixelRatio));
+	if (canvas.width !== width) canvas.width = width;
+	if (canvas.height !== height) canvas.height = height;
+	canvas.style.width = `${width / pixelRatio}px`;
+	canvas.style.height = `${height / pixelRatio}px`;
+	const context = canvas.getContext("2d");
+	if (!context) return null;
+	context.setTransform(1, 0, 0, 1, 0, 0);
+	context.clearRect(0, 0, width, height);
+	context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+	context.imageSmoothingEnabled = true;
+	context.drawImage(frame.image, offsetX, offsetY, frame.width, frame.height);
+	return { x, y };
 }
 
 export async function buildNativeCursorAtlas(
