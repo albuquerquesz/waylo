@@ -1006,6 +1006,55 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires a working H.264 GStreamer encoder"]
+    fn quality_encoder_preserves_capture_units_and_pause_timeline() {
+        gst::init().unwrap();
+        let encoder = super::select_h264_encoder(1280, 720, 60).unwrap();
+        let expected_native_bitrate = if encoder.starts_with("openh264enc") {
+            24_000_000
+        } else {
+            24_000
+        };
+        let pipeline = gst::parse::launch(&format!(
+            "videotestsrc is-live=true pattern=ball ! video/x-raw,width=1280,height=720,framerate=60/1 ! videoconvert ! video/x-raw,format=I420 ! {encoder} name=video_encoder ! fakesink sync=true"
+        )).unwrap().downcast::<gst::Pipeline>().unwrap();
+        assert_eq!(
+            pipeline
+                .by_name("video_encoder")
+                .unwrap()
+                .property::<u32>("bitrate"),
+            expected_native_bitrate
+        );
+        let timeline = super::CaptureTimeline::attach(&pipeline).unwrap();
+        super::set_pipeline_playing(&pipeline, "quality fixture").unwrap();
+        thread::sleep(Duration::from_millis(200));
+        let before = timeline.time_ms().unwrap();
+        assert!(before >= 100);
+        transition_pipelines(
+            &[("quality fixture", &pipeline)],
+            gst::State::Paused,
+            "pause",
+        )
+        .unwrap();
+        assert!(timeline.time_ms().is_none());
+        thread::sleep(Duration::from_millis(250));
+        transition_pipelines(
+            &[("quality fixture", &pipeline)],
+            gst::State::Playing,
+            "resume",
+        )
+        .unwrap();
+        thread::sleep(Duration::from_millis(120));
+        let after = timeline.time_ms().unwrap();
+        pipeline.set_state(gst::State::Null).unwrap();
+        assert!(
+            (80..220).contains(&(after - before)),
+            "pause leaked into encoded capture timeline: {}",
+            after - before
+        );
+    }
+
+    #[test]
     fn capture_timeline_tracks_frames_and_excludes_pause() {
         gst::init().unwrap();
         let pipeline = gst::parse::launch(
