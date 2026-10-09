@@ -98,11 +98,11 @@ import {
 } from "./videoPlayback/cursorFollowCamera";
 import {
 	DEFAULT_CURSOR_CONFIG,
+	getNativeCursorFrame,
 	interpolateCursorPosition,
 	PixiCursorOverlay,
 	preloadCursorAssets,
 } from "./videoPlayback/cursorRenderer";
-import { getCursorViewportScale } from "./videoPlayback/cursorScale";
 import { getCursorRenderTimeMs } from "./videoPlayback/cursorTiming";
 import { projectCursorPositionToViewport } from "./videoPlayback/cursorViewport";
 import { clampFocusToStage as clampFocusToStageUtil } from "./videoPlayback/focusUtils";
@@ -125,7 +125,6 @@ import {
 	requiresAnonymousMediaCors,
 } from "./videoPlayback/previewMediaSecurity";
 import { PreviewVideoSource } from "./videoPlayback/previewVideoSource";
-import { cursorSetAssets } from "./videoPlayback/uploadedCursorAssets";
 import { createVideoEventHandlers } from "./videoPlayback/videoEventHandlers";
 import {
 	getWebcamMediaTargetTimeSeconds,
@@ -195,13 +194,6 @@ type PixiRendererAttempt = {
 	message: string;
 };
 const PIXI_RENDERER_INIT_TIMEOUT_MS = 8_000;
-
-function getNativeCursorAsset(style: CursorStyle) {
-	if (style === "macos") return cursorSetAssets.macos.arrow;
-	if (style === "windows11") return cursorSetAssets.windows11.arrow;
-
-	return cursorSetAssets.tahoe.arrow;
-}
 
 function isCanvasRenderer(application: Application): boolean {
 	const rendererName = application?.renderer?.constructor?.name?.toLowerCase();
@@ -415,6 +407,7 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 		const containerRef = useRef<HTMLDivElement | null>(null);
 		const nativePreviewFrameRef = useRef<HTMLDivElement | null>(null);
 		const nativeCursorRef = useRef<HTMLImageElement | null>(null);
+		const nativeCursorAssetsReadyRef = useRef(false);
 		const nativePreviewTickerRef = useRef<(() => void) | null>(null);
 		const appRef = useRef<Application | null>(null);
 		const videoSpriteRef = useRef<Sprite | null>(null);
@@ -1086,6 +1079,7 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 				if (
 					!cursor ||
 					!showCursorRef.current ||
+					!nativeCursorAssetsReadyRef.current ||
 					viewport.width <= 0 ||
 					viewport.height <= 0
 				) {
@@ -1108,15 +1102,20 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 					return;
 				}
 
-				const asset = getNativeCursorAsset(cursorStyleRef.current);
 				const scale = Math.max(0.001, transform.scale);
-				const height =
-					DEFAULT_CURSOR_CONFIG.dotRadius *
-					cursorSizeRef.current *
-					getCursorViewportScale(viewport.width, 0) *
-					scale;
-				const aspectRatio =
-					cursor.naturalHeight > 0 ? cursor.naturalWidth / cursor.naturalHeight : 1;
+				const frame = getNativeCursorFrame(
+					cursorStyleRef.current,
+					cursorTelemetryRef.current,
+					currentTimeRef.current,
+					{
+						dotRadius: DEFAULT_CURSOR_CONFIG.dotRadius * cursorSizeRef.current,
+						clickBounce: cursorClickBounceRef.current,
+						clickBounceDuration: cursorClickBounceDurationRef.current,
+						clickEffectDurationMs: cursorClickEffectDurationMsRef.current,
+					},
+					viewport.width,
+					scale,
+				);
 				const x =
 					transform.x + scale * (viewport.x + projected.cx * viewport.width) - viewport.x;
 				const y =
@@ -1125,11 +1124,30 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 					viewport.y;
 
 				cursor.style.display = "block";
-				cursor.style.height = `${Math.max(1, height)}px`;
-				cursor.style.transform = `translate3d(${x - asset.fallbackAnchor.x * height * aspectRatio}px, ${y - asset.fallbackAnchor.y * height}px, 0)`;
+				if (cursor.getAttribute("src") !== frame.src) cursor.src = frame.src;
+				cursor.style.width = `${frame.width}px`;
+				cursor.style.height = `${frame.height}px`;
+				cursor.style.transform = `translate3d(${x - frame.anchorX * frame.width}px, ${y - frame.anchorY * frame.height}px, 0)`;
 			},
 			[],
 		);
+
+		useEffect(() => {
+			if (previewRenderMode !== "native-fallback" && !pixiRendererError) return;
+			let cancelled = false;
+			void preloadCursorAssets()
+				.then(() => {
+					if (cancelled) return;
+					nativeCursorAssetsReadyRef.current = true;
+					nativePreviewTickerRef.current?.();
+				})
+				.catch((error) => {
+					console.warn("Failed to load native preview cursor assets:", error);
+				});
+			return () => {
+				cancelled = true;
+			};
+		}, [previewRenderMode, pixiRendererError]);
 
 		const layoutVideoContent = useCallback(() => {
 			const container = containerRef.current;
@@ -3203,7 +3221,6 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 					{useNativePreview && (
 						<img
 							ref={nativeCursorRef}
-							src={getNativeCursorAsset(cursorStyle).url}
 							alt=""
 							aria-hidden="true"
 							className="pointer-events-none absolute left-0 top-0 z-10 max-w-none"

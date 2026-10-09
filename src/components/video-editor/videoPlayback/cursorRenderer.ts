@@ -645,6 +645,52 @@ function getNativeCursorAtlasAsset(style: CursorStyle, key: CursorAssetKey) {
 	return getCursorPackStyleAsset(style, key);
 }
 
+/** DOM preview uses the same raster, dimensions and hotspot as Canvas/Pixi.
+ * WebKit reports SVG natural dimensions at the current CSS size, rounded to
+ * integers. Never derive cursor geometry from the displayed image element.
+ * Call preloadCursorAssets before requesting a frame.
+ */
+export function getNativeCursorFrame(
+	style: CursorStyle,
+	samples: CursorTelemetryPoint[],
+	timeMs: number,
+	config: Pick<
+		CursorRenderConfig,
+		"dotRadius" | "clickBounce" | "clickBounceDuration" | "clickEffectDurationMs"
+	>,
+	viewportWidth: number,
+	cameraScale = 1,
+) {
+	const { cursorType, clickBounceProgress } = getCursorVisualState(
+		samples,
+		getCursorRenderTimeMs(timeMs),
+		config.clickBounceDuration,
+		config.clickEffectDurationMs,
+	);
+	const key = SUPPORTED_CURSOR_KEYS.includes(cursorType as CursorAssetKey)
+		? (cursorType as CursorAssetKey)
+		: "arrow";
+	const asset = getNativeCursorAtlasAsset(style, key);
+	const bounceScale = Math.max(
+		0.72,
+		1 - Math.sin(clickBounceProgress * Math.PI) * (0.08 * config.clickBounce),
+	);
+	const height =
+		config.dotRadius *
+		getCursorViewportScale(viewportWidth) *
+		getCursorStyleSizeMultiplier(style) *
+		getCursorHoverScale(cursorType) *
+		bounceScale *
+		cameraScale;
+	return {
+		src: asset.image.src,
+		width: height * asset.aspectRatio,
+		height,
+		anchorX: asset.anchorX,
+		anchorY: asset.anchorY,
+	};
+}
+
 export async function buildNativeCursorAtlas(
 	style: CursorStyle = DEFAULT_CURSOR_STYLE,
 ): Promise<NativeCursorAtlas | null> {
