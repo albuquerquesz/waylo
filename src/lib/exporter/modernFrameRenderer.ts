@@ -1171,7 +1171,9 @@ export class FrameRenderer {
 				wallpaper.startsWith("file://") ||
 				wallpaper.startsWith("data:") ||
 				wallpaper.startsWith("/") ||
-				wallpaper.startsWith("http")
+				wallpaper.startsWith("http") ||
+				wallpaper.startsWith("tauri:") ||
+				wallpaper.startsWith("asset:")
 			) {
 				const img = new Image();
 				const imageUrl = await this.resolveWallpaperImageUrl(wallpaper);
@@ -1270,27 +1272,8 @@ export class FrameRenderer {
 				this.config.height / 2,
 			);
 		} catch (error) {
-			console.error("[FrameRenderer] Error setting up background, using fallback:", error);
-			const fallback = document.createElement("canvas");
-			fallback.width = this.config.width;
-			fallback.height = this.config.height;
-			const ctx = configureHighQuality2DContext(fallback.getContext("2d"));
-			if (!ctx) {
-				throw new Error("Failed to create fallback background context");
-			}
-			ctx.fillStyle = "#000000";
-			ctx.fillRect(0, 0, fallback.width, fallback.height);
-			this.backgroundSprite = new Sprite(Texture.from(fallback));
-			this.backgroundContainer?.addChild(this.backgroundSprite);
-			applyCoverLayoutToSprite(
-				this.backgroundSprite,
-				fallback.width,
-				fallback.height,
-				this.config.width,
-				this.config.height,
-				this.config.width / 2,
-				this.config.height / 2,
-			);
+			console.error("[FrameRenderer] Failed to set up selected background:", error);
+			throw error;
 		}
 	}
 
@@ -2063,7 +2046,9 @@ export class FrameRenderer {
 		if (
 			wallpaper.startsWith("file://") ||
 			wallpaper.startsWith("data:") ||
-			wallpaper.startsWith("http")
+			wallpaper.startsWith("http") ||
+			wallpaper.startsWith("tauri:") ||
+			wallpaper.startsWith("asset:")
 		) {
 			return wallpaper;
 		}
