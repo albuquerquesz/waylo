@@ -110,9 +110,9 @@ describe("editorPreferences", () => {
 		expect(DEFAULT_EDITOR_PREFERENCES.exportQuality).toBe("source");
 	});
 
-	it("defaults cursor preferences to Tahoe at 2.5x with gentler sway", () => {
+	it("defaults cursor preferences to Tahoe at 1x with gentler sway", () => {
 		expect(DEFAULT_EDITOR_PREFERENCES.cursorStyle).toBe("tahoe");
-		expect(DEFAULT_EDITOR_PREFERENCES.cursorSize).toBe(2.5);
+		expect(DEFAULT_EDITOR_PREFERENCES.cursorSize).toBe(1);
 		expect(DEFAULT_EDITOR_PREFERENCES.cursorSway).toBe(0.4);
 	});
 
@@ -321,8 +321,8 @@ describe("editorPreferences", () => {
 			showCursor: false,
 			loopCursor: true,
 			cursorStyle: "figma",
-			cursorSize: DEFAULT_EDITOR_PREFERENCES.cursorSize,
-			cursorSmoothing: DEFAULT_EDITOR_PREFERENCES.cursorSmoothing,
+			cursorSize: 3,
+			cursorSmoothing: 1.25,
 			cursorMotionBlur: DEFAULT_EDITOR_PREFERENCES.cursorMotionBlur,
 			cursorClickBounce: DEFAULT_EDITOR_PREFERENCES.cursorClickBounce,
 			cursorClickBounceDuration: DEFAULT_EDITOR_PREFERENCES.cursorClickBounceDuration,
@@ -499,5 +499,40 @@ describe("editorPreferences", () => {
 		vi.stubGlobal("localStorage", localStorage);
 
 		expect(saveEditorPresets([])).toBe(false);
+	});
+});
+
+describe("cursor defaults migration", () => {
+	afterEach(() => vi.unstubAllGlobals());
+	it("migrates the legacy pair once, then preserves an explicit reset", () => {
+		vi.stubGlobal(
+			"localStorage",
+			createStorageMock({
+				[EDITOR_PREFERENCES_STORAGE_KEY]: JSON.stringify({
+					cursorSize: 2.5,
+					cursorSmoothing: 0.67,
+				}),
+			}),
+		);
+		expect(loadEditorPreferences()).toMatchObject({ cursorSize: 1, cursorSmoothing: 0 });
+		saveEditorPreferences({ cursorSize: 2.5, cursorSmoothing: 0.67 });
+		expect(loadEditorPreferences()).toMatchObject({ cursorSize: 2.5, cursorSmoothing: 0.67 });
+	});
+	it.each([
+		[2.5, 0.4],
+		[1.5, 0.67],
+	])("preserves custom pair %s/%s", (cursorSize, cursorSmoothing) => {
+		vi.stubGlobal(
+			"localStorage",
+			createStorageMock({
+				[EDITOR_PREFERENCES_STORAGE_KEY]: JSON.stringify({ cursorSize, cursorSmoothing }),
+			}),
+		);
+		expect(loadEditorPreferences()).toMatchObject({ cursorSize, cursorSmoothing });
+	});
+	it("preserves explicit project settings during normalization", () => {
+		expect(
+			normalizeEditorPreferences({ cursorSize: 2.5, cursorSmoothing: 0.67 }),
+		).toMatchObject({ cursorSize: 2.5, cursorSmoothing: 0.67 });
 	});
 });

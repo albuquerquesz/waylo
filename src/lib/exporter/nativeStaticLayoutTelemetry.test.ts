@@ -146,3 +146,17 @@ describe("buildNativeStaticLayoutCursorTelemetry", () => {
 		]);
 	});
 });
+
+it("uses pointer hover scale and resets on arrow or unknown telemetry", () => {
+	const result = buildNativeStaticLayoutCursorTelemetry(
+		[
+			{ timeMs: 0, cx: 0.2, cy: 0.3, cursorType: "arrow" },
+			{ timeMs: 100, cx: 0.2, cy: 0.3, cursorType: "pointer" },
+			{ timeMs: 200, cx: 0.2, cy: 0.3, cursorType: "arrow" },
+			{ timeMs: 300, cx: 0.2, cy: 0.3, cursorType: "pointer" },
+			{ timeMs: 400, cx: 0.2, cy: 0.3 },
+		],
+		{ frameRate: 10, durationSec: 0.5, clickBounce: 0 },
+	);
+	expect(result?.map((sample) => sample.bounceScale)).toEqual([1, 1.35, 1, 1.35, 1]);
+});

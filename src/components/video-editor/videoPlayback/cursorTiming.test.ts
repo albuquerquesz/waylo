@@ -6,14 +6,14 @@ import {
 } from "./cursorTiming";
 
 describe("cursor render timing", () => {
-	it("uses a small safety margin without making the cursor visibly late", () => {
-		expect(CURSOR_RENDER_LOOKBACK_MS).toBe(4);
-		expect(getCursorRenderTimeMs(1_000)).toBe(996);
+	it("uses the exact video timestamp", () => {
+		expect(CURSOR_RENDER_LOOKBACK_MS).toBe(0);
+		expect(getCursorRenderTimeMs(1_000)).toBe(1000);
 	});
 
 	it("does not produce a negative time at the start of the video", () => {
 		expect(getCursorRenderTimeMs(0)).toBe(0);
-		expect(getCursorRenderTimeMs(3)).toBe(0);
+		expect(getCursorRenderTimeMs(3)).toBe(3);
 	});
 
 	it("normalizes non-finite times to the start of the video", () => {

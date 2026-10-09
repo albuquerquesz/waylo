@@ -281,8 +281,8 @@ describe("Motion preset normalization", () => {
 
 		expect(result.zoomInDurationMs).toBe(focused.zoomInDurationMs);
 		expect(result.zoomOutDurationMs).toBe(focused.zoomOutDurationMs);
-		expect(result.cursorSize).toBe(focused.cursorSize);
-		expect(result.cursorSmoothing).toBe(focused.cursorSmoothing);
+		expect(result.cursorSize).toBe(3.25);
+		expect(result.cursorSmoothing).toBe(0.52);
 		expect(result.cursorSpringStiffnessMultiplier).toBe(
 			focused.cursorSpringStiffnessMultiplier,
 		);
