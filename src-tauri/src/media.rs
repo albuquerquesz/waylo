@@ -810,6 +810,7 @@ mod tests {
 
     fn selection(width: u32, height: u32) -> PortalSelection {
         PortalSelection {
+            source_type: None,
             node_id: 1,
             remote_fd: File::open("/dev/null")
                 .expect("test should open /dev/null")

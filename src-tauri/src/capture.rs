@@ -260,6 +260,13 @@ impl CaptureSession {
             )
         });
 
+        if cursor_telemetry.is_none() {
+            manifest.diagnostics.push(MediaStore::diagnostic(
+                "cursor_telemetry_unavailable",
+                "Cursor telemetry could not start for the selected capture source".to_owned(),
+            ));
+        }
+
         transition_manifest_state(&mut manifest, SessionState::Recording)?;
         manifest.started_at = Some(timestamp());
         manifest.artifacts.microphone = media
@@ -619,6 +626,7 @@ pub async fn negotiate_portal(config: &RecordingConfig) -> Result<PortalCapture,
     Ok(PortalCapture {
         session,
         selection: PortalSelection {
+            source_type: stream.source_type(),
             node_id: stream.pipe_wire_node_id(),
             remote_fd,
             x: position.map(|position| position.0).unwrap_or_default(),
@@ -637,6 +645,7 @@ pub struct PortalCapture {
 
 #[derive(Debug)]
 pub struct PortalSelection {
+    pub source_type: Option<SourceType>,
     pub node_id: u32,
     pub remote_fd: std::os::fd::OwnedFd,
     pub x: i32,
@@ -654,21 +663,35 @@ struct CursorCaptureGeometry {
     height: f64,
 }
 
+fn cursor_source_for_selection(
+    source: &CaptureSource,
+    selected: Option<SourceType>,
+) -> CaptureSource {
+    if matches!(source, CaptureSource::Region { .. }) {
+        return source.clone();
+    }
+    match selected {
+        Some(SourceType::Window) => CaptureSource::Window,
+        Some(SourceType::Monitor) => CaptureSource::Monitor,
+        _ => source.clone(),
+    }
+}
+
 fn resolve_cursor_geometry(
     source: &CaptureSource,
     selection: &PortalSelection,
 ) -> Option<CursorCaptureGeometry> {
-    match source {
+    match cursor_source_for_selection(source, selection.source_type) {
         CaptureSource::Region {
             x,
             y,
             width,
             height,
         } => Some(CursorCaptureGeometry {
-            origin_x: f64::from(*x),
-            origin_y: f64::from(*y),
-            width: f64::from(*width),
-            height: f64::from(*height),
+            origin_x: f64::from(x),
+            origin_y: f64::from(y),
+            width: f64::from(width),
+            height: f64::from(height),
         }),
         CaptureSource::Monitor => resolve_monitor_cursor_geometry(selection),
         CaptureSource::Window => resolve_window_cursor_geometry(selection),
