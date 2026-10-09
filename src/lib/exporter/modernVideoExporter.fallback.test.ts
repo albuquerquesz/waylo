@@ -74,6 +74,46 @@ describe("ModernVideoExporter native fallback routing", () => {
 		({ ModernVideoExporter } = await import("./modernVideoExporter"));
 	}, 30_000);
 
+	it.each([
+		"webcodecs",
+		"native",
+	])("encodes the normalized canvas through %s", async (backend) => {
+		const canvas = {};
+		const close = vi.fn();
+		const frameConstructor = vi.fn();
+		vi.stubGlobal(
+			"VideoFrame",
+			class {
+				close = close;
+				constructor(source: unknown, options: unknown) {
+					frameConstructor(source, options);
+				}
+			},
+		);
+		const encode = vi.fn();
+		const exporter = Object.create(ModernVideoExporter.prototype) as any;
+		Object.assign(exporter, {
+			renderer: { getEncodingCanvas: () => canvas },
+			encoder: { state: "configured", encodeQueueSize: 0, encode },
+			nativeH264Encoder: { encodeQueueSize: 0, encode },
+			nativeExportSessionId: "session",
+			nativeWritePromises: new Set(),
+			maxNativeWriteInFlight: 4,
+			webCodecsEncodeQueueLimit: 8,
+			encodeQueue: 0,
+			peakEncodeQueueSize: 0,
+			keyFrameInterval: 30,
+		});
+		if (backend === "native") await exporter.encodeRenderedFrameNative(123, 33333, 0);
+		else await exporter.encodeRenderedFrame(123, 33333, 0);
+		expect(frameConstructor).toHaveBeenCalledWith(
+			canvas,
+			expect.objectContaining({ timestamp: 123, duration: 33333 }),
+		);
+		expect(encode).toHaveBeenCalledWith(expect.anything(), { keyFrame: true });
+		expect(close).toHaveBeenCalledTimes(1);
+	});
+
 	afterEach(() => {
 		vi.clearAllMocks();
 		vi.unstubAllGlobals();

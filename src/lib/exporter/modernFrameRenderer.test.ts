@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_WEBCAM_OVERLAY } from "../../components/video-editor/types";
 
 const {
@@ -885,5 +885,55 @@ describe("ModernFrameRenderer temporal webcam sync", () => {
 		expect(
 			new Set(renderer.renderSceneSample.mock.calls.map((call: unknown[]) => call[0])).size,
 		).toBeGreaterThan(1);
+	});
+});
+
+describe("ModernFrameRenderer encoding orientation", () => {
+	afterEach(() => vi.unstubAllGlobals());
+
+	it("stages Tauri WebGL frames through reusable 2D canvas and resizes", () => {
+		vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
+		const staged = createMockCanvas();
+		const createElement = vi.fn(() => staged);
+		vi.stubGlobal("document", { createElement });
+		const renderer = createRenderer() as any;
+		const source = { width: 1920, height: 1080 };
+		renderer.app = { canvas: source };
+		expect(renderer.getEncodingCanvas()).toBe(staged);
+		expect(staged.context.drawImage).toHaveBeenCalledWith(source, 0, 0);
+		expect(staged.width).toBe(1920);
+		expect(staged.height).toBe(1080);
+		source.width = 1280;
+		source.height = 720;
+		expect(renderer.getEncodingCanvas()).toBe(staged);
+		expect(createElement).toHaveBeenCalledTimes(1);
+		expect(staged.width).toBe(1280);
+		expect(staged.height).toBe(720);
+	});
+
+	it.each(["webgpu", "composite", "browser"])("preserves existing %s canvas path", (kind) => {
+		vi.stubGlobal(
+			"window",
+			kind === "browser"
+				? { location: { protocol: "https:", hostname: "localhost" } }
+				: { __TAURI_INTERNALS__: {} },
+		);
+		const renderer = createRenderer() as any;
+		const source = createMockCanvas();
+		renderer.app = { canvas: source };
+		if (kind === "webgpu") renderer.rendererBackend = "webgpu";
+		if (kind === "composite") renderer.outputCanvasOverride = source;
+		expect(renderer.getEncodingCanvas()).toBe(source);
+		expect(renderer.encodingCanvas).toBeNull();
+	});
+
+	it("fails explicitly when 2D context is unavailable", () => {
+		vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
+		vi.stubGlobal("document", { createElement: () => ({ getContext: () => null }) });
+		const renderer = createRenderer() as any;
+		renderer.app = { canvas: { width: 16, height: 16 } };
+		expect(() => renderer.getEncodingCanvas()).toThrow(
+			"Failed to initialize export encoding canvas",
+		);
 	});
 });
