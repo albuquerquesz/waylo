@@ -11,7 +11,7 @@ describe("exportTuning", () => {
 	it("prefers realtime latency for fast and balanced exports", () => {
 		expect(getPreferredWebCodecsLatencyModes("fast")).toEqual(["realtime", "quality"]);
 		expect(getPreferredWebCodecsLatencyModes("balanced")).toEqual(["realtime", "quality"]);
-		expect(getPreferredWebCodecsLatencyModes("quality")).toEqual(["quality", "realtime"]);
+		expect(getPreferredWebCodecsLatencyModes("quality")).toEqual(["quality"]);
 	});
 
 	it("keeps queue depth bounded by encoding mode", () => {

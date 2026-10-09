@@ -547,3 +547,25 @@ describe("cursor defaults migration", () => {
 		).toMatchObject({ cursorSize: 2.5, cursorSmoothing: 0.67 });
 	});
 });
+
+describe("export quality preferences", () => {
+	it("defaults new preferences to original resolution and quality encoding", () => {
+		expect(normalizeEditorPreferences(null)).toMatchObject({
+			exportQuality: "source",
+			exportEncodingMode: "quality",
+		});
+	});
+	it("preserves explicit delivery presets", () => {
+		expect(
+			normalizeEditorPreferences({
+				exportQuality: "good",
+				exportEncodingMode: "balanced",
+				mp4FrameRate: 60,
+			}),
+		).toMatchObject({
+			exportQuality: "good",
+			exportEncodingMode: "balanced",
+			mp4FrameRate: 60,
+		});
+	});
+});

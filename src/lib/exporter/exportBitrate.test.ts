@@ -1,122 +1,69 @@
 import { describe, expect, it } from "vitest";
-import { getMp4ExportBitrate, getSourceQualityBitrate } from "./exportBitrate";
+import { getHighQualityBitrate, getMp4ExportBitrate } from "./exportBitrate";
+
+const options = {
+	width: 1920,
+	height: 1080,
+	frameRate: 30 as const,
+	quality: "source" as const,
+	encodingMode: "quality" as const,
+};
 
 describe("export bitrate policy", () => {
-	it("uses the web-delivery source-quality caps", () => {
-		expect(getSourceQualityBitrate(1280, 720)).toBe(8_000_000);
-		expect(getSourceQualityBitrate(1920, 1080)).toBe(12_000_000);
-		expect(getSourceQualityBitrate(3840, 2160)).toBe(45_000_000);
-		expect(
-			getMp4ExportBitrate({
-				width: 1920,
-				height: 1080,
-				frameRate: 30,
-				quality: "source",
-				encodingMode: "quality",
-			}),
-		).toBe(12_000_000);
-		expect(
-			getMp4ExportBitrate({
-				width: 1920,
-				height: 1080,
-				frameRate: 30,
-				quality: "source",
-				encodingMode: "balanced",
-			}),
-		).toBe(9_600_000);
+	it.each([
+		[1280, 720, 12_000_000],
+		[1920, 1080, 24_000_000],
+		[2560, 1440, 38_518_519],
+		[3840, 2160, 80_000_000],
+	])("budgets detailed screens at %ix%i", (width, height, expected) => {
+		expect(getHighQualityBitrate(width, height)).toBe(expected);
+		expect(getMp4ExportBitrate({ ...options, width, height })).toBe(expected);
+		expect(getMp4ExportBitrate({ ...options, width, height, frameRate: 60 })).toBe(
+			expected * 2,
+		);
 	});
-
-	it("raises high-resolution 60fps source-quality exports above the 30fps budget", () => {
-		const sharedOptions = {
-			width: 2560,
-			height: 1440,
-			quality: "source" as const,
-			encodingMode: "quality" as const,
-		};
-
-		const thirtyFpsBitrate = getMp4ExportBitrate({
-			...sharedOptions,
-			frameRate: 30,
-		});
-		const sixtyFpsBitrate = getMp4ExportBitrate({
-			...sharedOptions,
-			frameRate: 60,
-		});
-
-		expect(thirtyFpsBitrate).toBe(20_555_556);
-		expect(sixtyFpsBitrate).toBeGreaterThan(thirtyFpsBitrate);
-		expect(sixtyFpsBitrate).toBe(29_069_946);
+	it("interpolates below full HD and clamps extreme dimensions", () => {
+		expect(getHighQualityBitrate(1600, 900)).toBe(17_400_000);
+		expect(getHighQualityBitrate(320, 180)).toBe(12_000_000);
+		expect(getMp4ExportBitrate({ ...options, width: 7680, height: 4320, frameRate: 60 })).toBe(
+			160_000_000,
+		);
 	});
-
-	it("keeps modern native static-layout source exports high enough for screen text", () => {
-		expect(
-			getMp4ExportBitrate({
-				width: 1920,
-				height: 1080,
-				frameRate: 30,
-				quality: "source",
-				encodingMode: "balanced",
-				useModernNativeStaticLayout: true,
-			}),
-		).toBe(9_600_000);
-		expect(
-			getMp4ExportBitrate({
-				width: 1920,
-				height: 1080,
-				frameRate: 30,
-				quality: "source",
-				encodingMode: "quality",
-				useModernNativeStaticLayout: true,
-			}),
-		).toBe(12_000_000);
+	it("keeps 24fps on the 30fps quality budget", () => {
+		expect(getMp4ExportBitrate({ ...options, frameRate: 24 })).toBe(24_000_000);
 	});
-
-	it("scales modern native static-layout source exports at 60fps", () => {
-		const sharedOptions = {
-			width: 1920,
-			height: 1080,
-			quality: "source" as const,
-			encodingMode: "quality" as const,
-			useModernNativeStaticLayout: true,
-		};
-
-		const thirtyFpsBitrate = getMp4ExportBitrate({
-			...sharedOptions,
-			frameRate: 30,
-		});
-		const sixtyFpsBitrate = getMp4ExportBitrate({
-			...sharedOptions,
-			frameRate: 60,
-		});
-
-		expect(thirtyFpsBitrate).toBe(12_000_000);
-		expect(sixtyFpsBitrate).toBeGreaterThan(thirtyFpsBitrate);
-		expect(sixtyFpsBitrate).toBe(16_970_563);
+	it.each([
+		"medium",
+		"good",
+		"high",
+	] as const)("raises reduced %s exports without changing dimensions", (quality) => {
+		expect(getMp4ExportBitrate({ ...options, quality })).toBe(16_000_000);
+		expect(getMp4ExportBitrate({ ...options, quality, frameRate: 60 })).toBe(32_000_000);
 	});
-
-	it("does not raise fast exports when the requested bitrate is already lower than the cap", () => {
-		expect(
-			getMp4ExportBitrate({
-				width: 1920,
-				height: 1080,
-				frameRate: 30,
-				quality: "source",
-				encodingMode: "fast",
-				useModernNativeStaticLayout: true,
-			}),
-		).toBe(6_000_000);
-	});
-
-	it("scales the modern native cap with output pixel rate", () => {
-		expect(
-			getMp4ExportBitrate({
-				width: 3840,
-				height: 2160,
-				frameRate: 30,
-				quality: "source",
-				encodingMode: "quality",
-				useModernNativeStaticLayout: true,
-			}),
-		).toBe(45_000_000);
+	it("preserves fast and balanced delivery budgets on every backend", () => {
+		for (const useModernNativeStaticLayout of [false, true]) {
+			expect(
+				getMp4ExportBitrate({
+					...options,
+					encodingMode: "balanced",
+					useModernNativeStaticLayout,
+				}),
+			).toBe(9_600_000);
+			expect(
+				getMp4ExportBitrate({
+					...options,
+					encodingMode: "fast",
+					useModernNativeStaticLayout,
+				}),
+			).toBe(6_000_000);
+			expect(
+				getMp4ExportBitrate({
+					...options,
+					encodingMode: "balanced",
+					frameRate: 60,
+					useModernNativeStaticLayout,
+				}),
+			).toBe(13_576_450);
+		}
 	});
 });

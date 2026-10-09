@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Pico export quality regression</title></head>
+<body><canvas id="scene" width="1920" height="1080"></canvas>
+<script type="module">
+import { getMp4ExportBitrate, getSourceQualityBitrate } from '/src/lib/exporter/exportBitrate.ts';
+import { resolveSupportedMp4EncoderPath } from '/src/lib/exporter/mp4Support.ts';
+import { VideoMuxer } from '/src/lib/exporter/muxer.ts';
+
+const canvas = document.querySelector('canvas');
+const context = canvas.getContext('2d', { willReadFrequently: true });
+const frames = 90, fps = 60;
+const roi = { x: 200, y: 180, width: 640, height: 320 };
+const texture = document.createElement('canvas');
+texture.width = 1920; texture.height = 1200;
+const paint = texture.getContext('2d');
+paint.fillStyle = '#fff'; paint.fillRect(0, 0, 1920, 1200);
+paint.font = '14px monospace';
+for (let y = 16; y < 1200; y += 18) {
+  for (let x = 0; x < 1920; x += 240) {
+    paint.fillStyle = '#111';
+    paint.fillText(`const pixel${y} = (${x} + frame) / 60;`, x, y);
+  }
+}
+// Fine, deterministic edges force the encoder to preserve high-frequency detail.
+for (let y = 600; y < 1200; y += 3) {
+  for (let x = 0; x < 1920; x += 5) {
+    const seed = ((x * 1103515245 + y * 12345) >>> 7) & 255;
+    paint.fillStyle = `rgb(${seed},${seed},${seed})`;
+    paint.fillRect(x, y, 3, 2);
+  }
+}
+function draw(index) {
+  context.fillStyle = '#fff'; context.fillRect(0, 0, 1920, 1080);
+  context.drawImage(texture, -(index * 7 % 120), -(index * 3 % 100));
+  context.fillStyle = '#111';
+  context.fillRect(300 + index * 8, 120, 2, 700);
+}
+function score(actual, expected) {
+  let squared = 0, similarity = 0, blocks = 0;
+  for (let by = 0; by < roi.height; by += 8) {
+    for (let bx = 0; bx < roi.width; bx += 8) {
+      let sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
+      for (let y = by; y < by + 8; y++) {
+        for (let x = bx; x < bx + 8; x++) {
+          const at = (y * roi.width + x) * 4;
+          const a = actual[at], b = expected[at];
+          squared += (a - b) ** 2;
+          sx += a; sy += b; sxx += a*a; syy += b*b; sxy += a*b;
+        }
+      }
+      const mx = sx / 64, my = sy / 64;
+      const vx = sxx / 64 - mx*mx, vy = syy / 64 - my*my, cov = sxy / 64 - mx*my;
+      similarity += ((2*mx*my + 6.5025) * (2*cov + 58.5225)) /
+        ((mx*mx + my*my + 6.5025) * (vx + vy + 58.5225));
+      blocks++;
+    }
+  }
+  return { squared, ssim: similarity / blocks };
+}
+async function encode(bitrate) {
+  const path = await resolveSupportedMp4EncoderPath({width: 1920, height: 1080, frameRate: fps, bitrate, encodingMode: 'quality'});
+  if (!path) throw new Error('No quality encoder is available');
+  const muxer = new VideoMuxer({width: 1920, height: 1080, frameRate: fps, bitrate}, false, 'buffer');
+  await muxer.initialize();
+  const output = document.createElement('canvas'); output.width = 1920; output.height = 1080;
+  const pixels = output.getContext('2d', {willReadFrequently: true});
+  let squared = 0, similarity = 0, decoded = 0, pending = Promise.resolve(), failure;
+  const decoder = new VideoDecoder({error: error => failure = error, output: frame => {
+    const index = Math.round(frame.timestamp * fps / 1_000_000);
+    draw(index);
+    const expected = context.getImageData(roi.x, roi.y, roi.width, roi.height).data;
+    pixels.drawImage(frame, 0, 0); frame.close();
+    const result = score(pixels.getImageData(roi.x, roi.y, roi.width, roi.height).data, expected);
+    squared += result.squared; similarity += result.ssim; decoded++;
+  }});
+  const encoder = new VideoEncoder({error: error => failure = error, output: (chunk, metadata) => {
+    if (metadata.decoderConfig) decoder.configure(metadata.decoderConfig);
+    decoder.decode(chunk);
+    pending = pending.then(() => muxer.addVideoChunk(chunk, metadata));
+  }});
+  encoder.configure({...path, width: 1920, height: 1080, bitrate, framerate: fps, bitrateMode: 'variable', latencyMode: 'quality'});
+  const started = performance.now();
+  for (let index = 0; index < frames; index++) {
+    draw(index);
+    const frame = new VideoFrame(canvas, {timestamp: Math.round(index * 1_000_000 / fps), duration: Math.round(1_000_000 / fps)});
+    encoder.encode(frame, {keyFrame: index === 0}); frame.close();
+    if (index % 12 === 11) await encoder.flush();
+    if (failure) throw failure;
+  }
+  await encoder.flush(); await pending; await decoder.flush();
+  encoder.close(); decoder.close();
+  if (failure) throw failure;
+  if (decoded !== frames) throw new Error(`Missing frames: ${decoded}/${frames}`);
+  const result = await muxer.finalize();
+  const dataUrl = await new Promise(resolve => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.readAsDataURL(result.blob); });
+  return {bitrate, decoded, bytes: result.blob.size, ms: Math.round(performance.now() - started), psnr: 10 * Math.log10(255**2 / (squared / (frames * roi.width * roi.height))), ssim: similarity / frames, dataUrl, path};
+}
+try {
+  const old = await encode(Math.round(getSourceQualityBitrate(1920, 1080) * Math.sqrt(2)));
+  const improved = await encode(getMp4ExportBitrate({width: 1920, height: 1080, frameRate: fps, quality: 'source', encodingMode: 'quality'}));
+  window.videos = {old: old.dataUrl, improved: improved.dataUrl};
+  delete old.dataUrl; delete improved.dataUrl;
+  if (!(improved.psnr > old.psnr && improved.ssim > old.ssim)) throw new Error(`Quality did not improve: ${JSON.stringify({old, improved})}`);
+  window.result = {old, improved};
+} catch (error) { window.result = {error: String(error)}; }
+</script></body></html>
