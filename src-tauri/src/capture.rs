@@ -257,6 +257,7 @@ impl CaptureSession {
                 paths.cursor_telemetry.clone(),
                 geometry,
                 capabilities.cursor_polling,
+                media.timeline(),
             )
         });
 
@@ -863,34 +864,21 @@ fn dimensions_match(
 
 struct CursorTelemetryCapture {
     stop: Arc<AtomicBool>,
-    clock: Arc<Mutex<CursorTelemetryClock>>,
+    paused: Arc<AtomicBool>,
     samples: Arc<Mutex<Vec<CursorTelemetryPoint>>>,
     output_path: PathBuf,
     handle: Option<JoinHandle<()>>,
 }
 
-struct CursorTelemetryClock {
-    started: Instant,
-    paused_at: Option<Instant>,
-    paused_total: Duration,
-}
-
 const CURSOR_POLL_INTERVAL_MS: u64 = 16;
 
-impl CursorTelemetryClock {
-    fn elapsed(&self, now: Instant) -> Duration {
-        let elapsed = now.saturating_duration_since(self.started);
-        let paused = self.paused_total
-            + self
-                .paused_at
-                .map(|paused_at| now.saturating_duration_since(paused_at))
-                .unwrap_or_default();
-        elapsed.saturating_sub(paused)
-    }
-}
-
 impl CursorTelemetryCapture {
-    fn start(output_path: PathBuf, geometry: CursorCaptureGeometry, enabled: bool) -> Option<Self> {
+    fn start(
+        output_path: PathBuf,
+        geometry: CursorCaptureGeometry,
+        enabled: bool,
+        timeline: crate::media::CaptureTimeline,
+    ) -> Option<Self> {
         if !enabled {
             return None;
         }
@@ -898,23 +886,25 @@ impl CursorTelemetryCapture {
             return None;
         }
         let stop = Arc::new(AtomicBool::new(false));
-        let clock = Arc::new(Mutex::new(CursorTelemetryClock {
-            started: Instant::now(),
-            paused_at: None,
-            paused_total: Duration::ZERO,
-        }));
+        let paused = Arc::new(AtomicBool::new(false));
         let samples = Arc::new(Mutex::new(Vec::new()));
         let thread_stop = Arc::clone(&stop);
-        let thread_clock = Arc::clone(&clock);
+        let thread_paused = Arc::clone(&paused);
         let thread_samples = Arc::clone(&samples);
         let handle = std::thread::spawn(move || {
             while !thread_stop.load(Ordering::Acquire) {
+                if thread_paused.load(Ordering::Acquire) || timeline.time_ms().is_none() {
+                    std::thread::sleep(Duration::from_millis(CURSOR_POLL_INTERVAL_MS));
+                    continue;
+                }
                 if let Ok(position) = crate::hyprland::sample_cursor() {
                     let (cx, cy, visible) = normalize_cursor_position(&position, geometry);
-                    let time_ms = thread_clock
-                        .lock()
-                        .map(|clock| clock.elapsed(Instant::now()).as_millis() as u64)
-                        .unwrap_or_default();
+                    let Some(time_ms) = timeline
+                        .time_ms()
+                        .filter(|_| !thread_paused.load(Ordering::Acquire))
+                    else {
+                        continue;
+                    };
                     if let Ok(mut samples) = thread_samples.lock() {
                         samples.push(CursorTelemetryPoint {
                             time_ms,
@@ -931,7 +921,7 @@ impl CursorTelemetryCapture {
         });
         Some(Self {
             stop,
-            clock,
+            paused,
             samples,
             output_path,
             handle: Some(handle),
@@ -939,19 +929,11 @@ impl CursorTelemetryCapture {
     }
 
     fn pause(&self) {
-        if let Ok(mut clock) = self.clock.lock() {
-            if clock.paused_at.is_none() {
-                clock.paused_at = Some(Instant::now());
-            }
-        }
+        self.paused.store(true, Ordering::Release);
     }
 
     fn resume(&self) {
-        if let Ok(mut clock) = self.clock.lock() {
-            if let Some(paused_at) = clock.paused_at.take() {
-                clock.paused_total += Instant::now().saturating_duration_since(paused_at);
-            }
-        }
+        self.paused.store(false, Ordering::Release);
     }
 
     fn request_stop(&self) {
@@ -1176,9 +1158,20 @@ mod tests {
         assert_eq!(geometry.height, f64::from(window.height));
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("cursor.json");
-        let capture = CursorTelemetryCapture::start(path.clone(), geometry, true).unwrap();
+        let pipeline = gstreamer::parse::launch(
+            "videotestsrc is-live=true ! identity name=video_encoder ! fakesink sync=true",
+        )
+        .unwrap()
+        .downcast::<gstreamer::Pipeline>()
+        .unwrap();
+        use gstreamer::prelude::*;
+        let timeline = crate::media::CaptureTimeline::attach(&pipeline).unwrap();
+        pipeline.set_state(gstreamer::State::Playing).unwrap();
+        let capture =
+            CursorTelemetryCapture::start(path.clone(), geometry, true, timeline).unwrap();
         std::thread::sleep(std::time::Duration::from_millis(150));
         capture.finish(Some(150)).unwrap();
+        pipeline.set_state(gstreamer::State::Null).unwrap();
         let samples: Vec<super::CursorTelemetryPoint> =
             serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
         assert!(!samples.is_empty());

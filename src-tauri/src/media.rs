@@ -225,7 +225,58 @@ impl PipelineMonitor {
     }
 }
 
+/// Shares the capture pipeline clock and the first encoded frame's timeline origin.
+#[derive(Clone)]
+pub(crate) struct CaptureTimeline {
+    pipeline: gst::Pipeline,
+    first_frame: Arc<Mutex<Option<gst::ClockTime>>>,
+}
+
+impl CaptureTimeline {
+    pub(crate) fn time_ms(&self) -> Option<u64> {
+        if self.pipeline.current_state() != gst::State::Playing {
+            return None;
+        }
+        let first = (*self.first_frame.lock().ok()?)?;
+        let now = self.pipeline.current_running_time()?;
+        now.checked_sub(first).map(|time| time.mseconds())
+    }
+
+    pub(crate) fn attach(pipeline: &gst::Pipeline) -> Result<Self, AppError> {
+        let first_frame = Arc::new(Mutex::new(None));
+        let origin = Arc::clone(&first_frame);
+        let pad = pipeline
+            .by_name("video_encoder")
+            .and_then(|element| element.static_pad("sink"))
+            .ok_or_else(|| AppError::Media("capture timeline pad is missing".to_owned()))?;
+        pad.add_probe(gst::PadProbeType::BUFFER, move |pad, info| {
+            if let Some(pts) = info.buffer().and_then(|buffer| buffer.pts()) {
+                let running = pad
+                    .sticky_event::<gst::event::Segment>(0)
+                    .and_then(|event| {
+                        event
+                            .segment()
+                            .downcast_ref::<gst::ClockTime>()
+                            .and_then(|segment| segment.to_running_time(pts))
+                    });
+                if let Ok(mut first) = origin.lock() {
+                    if first.is_none() {
+                        *first = running;
+                    }
+                }
+            }
+            gst::PadProbeReturn::Ok
+        })
+        .ok_or_else(|| AppError::Media("could not attach capture timeline".to_owned()))?;
+        Ok(Self {
+            pipeline: pipeline.clone(),
+            first_frame,
+        })
+    }
+}
+
 pub struct MediaRecorder {
+    timeline: CaptureTimeline,
     pipeline: gst::Pipeline,
     audio_pipelines: Vec<gst::Pipeline>,
     video_stop_gate: gst::Element,
@@ -295,6 +346,7 @@ impl MediaRecorder {
             .ok_or_else(|| AppError::Media("capture stop gate is missing".to_owned()))?;
         let video_health = PipelineHealth::new("capture");
         attach_buffer_probe(&pipeline, "video_output_queue", &video_health)?;
+        let timeline = CaptureTimeline::attach(&pipeline)?;
         set_pipeline_playing(&pipeline, "capture")?;
         let video_monitor = PipelineMonitor::start(&pipeline, Arc::clone(&video_health))?;
 
@@ -339,6 +391,7 @@ impl MediaRecorder {
         }
 
         Ok(Self {
+            timeline,
             pipeline,
             audio_pipelines,
             video_stop_gate,
@@ -349,6 +402,10 @@ impl MediaRecorder {
             system_audio_path: system_audio_output_path,
             _remote_fd: selection.remote_fd,
         })
+    }
+
+    pub(crate) fn timeline(&self) -> CaptureTimeline {
+        self.timeline.clone()
     }
 
     pub fn microphone_path(&self) -> Option<&Path> {
@@ -378,7 +435,11 @@ impl MediaRecorder {
     ) -> Result<(), AppError> {
         let mut pipelines = Vec::with_capacity(self.audio_pipelines.len() + 1);
         pipelines.push(("capture", &self.pipeline));
-        pipelines.extend(self.audio_pipelines.iter().map(|pipeline| ("audio", pipeline)));
+        pipelines.extend(
+            self.audio_pipelines
+                .iter()
+                .map(|pipeline| ("audio", pipeline)),
+        );
         transition_pipelines(&pipelines, target, operation)
     }
 
@@ -880,6 +941,35 @@ mod tests {
     }
 
     #[test]
+    fn capture_timeline_tracks_frames_and_excludes_pause() {
+        gst::init().unwrap();
+        let pipeline = gst::parse::launch(
+            "videotestsrc is-live=true ! identity name=video_encoder ! fakesink sync=true",
+        )
+        .unwrap()
+        .downcast::<gst::Pipeline>()
+        .unwrap();
+        let timeline = super::CaptureTimeline::attach(&pipeline).unwrap();
+        assert!(timeline.time_ms().is_none());
+        super::set_pipeline_playing(&pipeline, "test").unwrap();
+        thread::sleep(Duration::from_millis(180));
+        let before = timeline.time_ms().unwrap();
+        assert!(before >= 100, "timeline did not advance: {before}");
+        super::transition_pipelines(&[("test", &pipeline)], gst::State::Paused, "pause").unwrap();
+        assert!(timeline.time_ms().is_none());
+        thread::sleep(Duration::from_millis(200));
+        super::transition_pipelines(&[("test", &pipeline)], gst::State::Playing, "resume").unwrap();
+        thread::sleep(Duration::from_millis(100));
+        let after = timeline.time_ms().unwrap();
+        assert!(
+            (70..180).contains(&(after - before)),
+            "pause leaked into timeline: {}",
+            after - before
+        );
+        pipeline.set_state(gst::State::Null).unwrap();
+    }
+
+    #[test]
     fn pipeline_pause_stops_buffers_and_resume_restarts_them() {
         gst::init().expect("GStreamer should initialize for the pipeline test");
         let element = gst::parse::launch(
@@ -890,7 +980,9 @@ mod tests {
             .downcast::<gst::Pipeline>()
             .expect("test pipeline should be a pipeline");
         let probe = pipeline.by_name("probe").expect("probe should exist");
-        let pad = probe.static_pad("src").expect("probe should have a source pad");
+        let pad = probe
+            .static_pad("src")
+            .expect("probe should have a source pad");
         let buffer_count = Arc::new(AtomicUsize::new(0));
         let count_for_probe = Arc::clone(&buffer_count);
         pad.add_probe(gst::PadProbeType::BUFFER, move |_pad, _info| {
@@ -904,7 +996,10 @@ mod tests {
             .expect("test pipeline should start");
         thread::sleep(Duration::from_millis(350));
         let before_pause = buffer_count.load(Ordering::Relaxed);
-        assert!(before_pause >= 5, "pipeline should produce frames before pause");
+        assert!(
+            before_pause >= 5,
+            "pipeline should produce frames before pause"
+        );
 
         transition_pipelines(&[("test", &pipeline)], gst::State::Paused, "pause")
             .expect("pipeline pause should succeed");
