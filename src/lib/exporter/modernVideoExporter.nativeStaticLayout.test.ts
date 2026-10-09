@@ -244,6 +244,16 @@ describe("ModernVideoExporter native static-layout eligibility", () => {
 		expect(exporter.getNativeStaticLayoutCursorSize(480)).toBeCloseTo(21, 6);
 	});
 
+	it("uses the default ripple compositor when telemetry contains clicks", () => {
+		const exporter = createExporter({
+			showCursor: true,
+			cursorTelemetry: [{ timeMs: 100, cx: 0.25, cy: 0.35, interactionType: "click" }],
+		});
+		expect(exporter.getNativeStaticLayoutSkipReason({ audioMode: "none" }, videoInfo, 60)).toBe(
+			"unsupported-cursor-click-effect",
+		);
+	});
+
 	it("skips native static-layout when cursor click effects are enabled", () => {
 		const exporter = createExporter({
 			showCursor: true,

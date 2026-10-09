@@ -569,3 +569,35 @@ describe("export quality preferences", () => {
 		});
 	});
 });
+
+describe("click effect preference migration", () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		Reflect.deleteProperty(globalThis, "electronAPI");
+	});
+
+	it("enables ripple once and preserves a later explicit disable", () => {
+		vi.stubGlobal(
+			"localStorage",
+			createStorageMock({
+				[EDITOR_PREFERENCES_STORAGE_KEY]: JSON.stringify({ cursorClickEffect: "none" }),
+			}),
+		);
+		expect(loadEditorPreferences().cursorClickEffect).toBe("ripple");
+		saveEditorPreferences({ cursorClickEffect: "none" });
+		expect(loadEditorPreferences().cursorClickEffect).toBe("none");
+	});
+
+	it("keeps customized effects and explicit project settings", () => {
+		vi.stubGlobal(
+			"localStorage",
+			createStorageMock({
+				[EDITOR_PREFERENCES_STORAGE_KEY]: JSON.stringify({ cursorClickEffect: "echo" }),
+			}),
+		);
+		expect(loadEditorPreferences().cursorClickEffect).toBe("echo");
+		expect(normalizeEditorPreferences({ cursorClickEffect: "none" }).cursorClickEffect).toBe(
+			"none",
+		);
+	});
+});

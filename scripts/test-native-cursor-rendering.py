@@ -108,9 +108,9 @@ with tempfile.TemporaryFile() as server_log:
         window.destroy()
         if outcome.get("error"):
             raise AssertionError(outcome["error"])
-        assert len(outcome.get("results", [])) == 42, "Missing cursor frames"
-        assert outcome.get("pixelComparisons") == 42, "Missing native/Canvas comparisons"
-        print("WebKit: 42 native/Canvas pixel comparisons passed (sizes, zoom, states and seek)")
+        assert len(outcome.get("results", [])) == 72, "Missing cursor frames"
+        assert outcome.get("pixelComparisons") == 72, "Missing native/Canvas comparisons"
+        print("WebKit: 72 native/Canvas pixel comparisons passed (sizes, zoom, states, click animation and seek)")
     finally:
         server.terminate()
         try:

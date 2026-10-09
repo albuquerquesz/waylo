@@ -19,7 +19,7 @@
 <script type="module">
   import {
     preloadCursorAssets, getNativeCursorFrame, renderNativeCursorFrame, drawCursorOnCanvas,
-    SmoothedCursorState, DEFAULT_CURSOR_CONFIG,
+    SmoothedCursorState, DEFAULT_CURSOR_CONFIG, getNativeCursorClickEffect, getCursorVisualState,
   } from '/src/components/video-editor/videoPlayback/cursorRenderer.ts';
   import { getCursorStyleSizeMultiplier } from '/src/components/video-editor/videoPlayback/uploadedCursorAssets.ts';
 
@@ -31,10 +31,12 @@
     { timeMs: 200, cx: .5, cy: .5, cursorType: 'arrow' },
     { timeMs: 300, cx: .5, cy: .5, cursorType: 'text' },
     { timeMs: 400, cx: .5, cy: .5 },
+    { timeMs: 500, cx: .5, cy: .5, cursorType: 'arrow', interactionType: 'click' },
   ];
   const cases = [
     [0, 300, 1], [100, 900, 1], [200, 1920, 1], [300, 900, 2],
     [400, 900, 1], [100, 900, 1], [0, 900, 1],
+    [500, 900, 1], [575, 900, 1], [700, 900, 2], [1150, 900, 1], [575, 900, 1],
   ];
   for (const style of ['tahoe', 'tahoe-inverted', 'macos', 'windows11', 'figma', 'dot']) {
     for (const [time, width, zoom] of cases) {
@@ -61,15 +63,19 @@
       }
       image.style.width = frame.width + 'px';
       image.style.height = frame.height + 'px';
+      const state = getCursorVisualState(samples, time, DEFAULT_CURSOR_CONFIG.clickBounceDuration, DEFAULT_CURSOR_CONFIG.clickEffectDurationMs);
+      const bounce = Math.max(.72, 1 - Math.sin(state.clickBounceProgress * Math.PI) * (.08 * DEFAULT_CURSOR_CONFIG.clickBounce));
       const expected = 28 * width / 1920 * getCursorStyleSizeMultiplier(style)
-        * (time === 100 ? 1.35 : 1) * zoom;
+        * (time === 100 ? 1.35 : 1) * zoom * bounce;
       if (Math.abs(frame.height - expected) > 1e-6) throw new Error('Wrong cursor scale');
       if (!frame.src.startsWith('data:image/png')) throw new Error('Cursor is not rasterized');
 
       const nativeCanvas = document.createElement('canvas');
       nativeCanvas.className = 'cursor';
       row.append(nativeCanvas);
-      const placement = renderNativeCursorFrame(nativeCanvas, frame, { x: 80, y: 40 }, 1);
+      const effect = getNativeCursorClickEffect(samples, time, { x: 0, y: 0, width, height: 100 }, { ...DEFAULT_CURSOR_CONFIG, style });
+      if (effect) { effect.x = 80; effect.y = 40; effect.cameraScale = zoom; }
+      const placement = renderNativeCursorFrame(nativeCanvas, frame, { x: 80, y: 40 }, 1, effect);
       if (!placement) throw new Error('No native canvas context');
       nativeCanvas.style.left = placement.x + 'px';
       nativeCanvas.style.top = placement.y + 'px';
