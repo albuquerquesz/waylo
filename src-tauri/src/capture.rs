@@ -1135,6 +1135,7 @@ mod tests {
     #[test]
     #[ignore = "requires live Hyprland session"]
     fn selected_window_generates_cursor_telemetry_on_hyprland() {
+        gstreamer::init().unwrap();
         use super::{CaptureSource, CursorTelemetryCapture, PortalSelection, SourceType};
         let windows = crate::hyprland::window_geometries().unwrap();
         let workspace = crate::hyprland::active_workspace_id().unwrap();
