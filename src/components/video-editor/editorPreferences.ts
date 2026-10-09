@@ -145,7 +145,7 @@ export const DEFAULT_EDITOR_PREFERENCES: EditorPreferences = {
 	padding: DEFAULT_EDITOR_CONTROLS.padding,
 	webcam: DEFAULT_EDITOR_CONTROLS.webcam,
 	aspectRatio: DEFAULT_EDITOR_CONTROLS.aspectRatio,
-	exportEncodingMode: DEFAULT_EDITOR_CONTROLS.exportEncodingMode,
+	exportEncodingMode: "quality",
 	exportBackendPreference: DEFAULT_EDITOR_CONTROLS.exportBackendPreference,
 	exportPipelineModel: DEFAULT_EDITOR_CONTROLS.exportPipelineModel,
 	exportQuality: DEFAULT_EDITOR_CONTROLS.exportQuality,

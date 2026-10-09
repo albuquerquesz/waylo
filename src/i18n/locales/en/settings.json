@@ -230,6 +230,7 @@
 		"uploadErrorDescription": "Only JPG and JPEG images are supported."
 	},
 	"export": {
+		"resolutionLimited": "Resolution reduced to match encoder support.",
 		"title": "Export",
 		"mp4": "MP4",
 		"gif": "GIF",

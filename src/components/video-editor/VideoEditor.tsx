@@ -190,6 +190,8 @@ export default function VideoEditor() {
 		aspectRatio,
 		cropRegion,
 		mp4FrameRate,
+		exportQuality: exportSettings.exportQuality,
+		exportEncodingMode: exportSettings.exportEncodingMode,
 		gifSizePreset,
 	});
 

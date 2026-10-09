@@ -224,6 +224,7 @@
 		"uploadErrorDescription": "Поддерживаются только JPG и JPEG."
 	},
 	"export": {
+		"resolutionLimited": "Разрешение снижено с учётом возможностей кодировщика.",
 		"title": "Экспорт",
 		"mp4": "MP4",
 		"gif": "GIF",

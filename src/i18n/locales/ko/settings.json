@@ -224,6 +224,7 @@
 		"uploadErrorDescription": "JPG 또는 JPEG 이미지 파일을 업로드해 주세요."
 	},
 	"export": {
+		"resolutionLimited": "인코더 지원 범위에 맞게 해상도가 낮아졌습니다.",
 		"title": "내보내기",
 		"mp4": "MP4",
 		"gif": "GIF",

@@ -224,6 +224,7 @@
 		"uploadErrorDescription": "Alleen JPG- en JPEG-afbeeldingen worden ondersteund."
 	},
 	"export": {
+		"resolutionLimited": "Resolutie verlaagd vanwege de beperkingen van de encoder.",
 		"title": "Exporteren",
 		"mp4": "MP4",
 		"gif": "GIF",

@@ -31,6 +31,7 @@ interface ExportSettingsMenuProps {
 	showCaptionSidecarOption?: boolean;
 	includeCaptionSidecar?: boolean;
 	onIncludeCaptionSidecarChange?: (enabled: boolean) => void;
+	mp4ResolutionCapped?: boolean;
 	mp4OutputDimensions?: Record<ExportQuality, { width: number; height: number }>;
 	gifFrameRate: GifFrameRate;
 	onGifFrameRateChange?: (rate: GifFrameRate) => void;
@@ -60,6 +61,7 @@ export function ExportSettingsMenu({
 	includeCaptionSidecar = false,
 	onIncludeCaptionSidecarChange,
 	mp4OutputDimensions,
+	mp4ResolutionCapped = false,
 	gifFrameRate,
 	onGifFrameRateChange,
 	gifLoop,
@@ -185,6 +187,11 @@ export function ExportSettingsMenu({
 							);
 						})}
 					</div>
+					{mp4ResolutionCapped && (
+						<p role="status" className="mb-3 px-1 text-xs text-muted-foreground">
+							{tSettings("export.resolutionLimited", "Resolution reduced to match encoder support.")}
+						</p>
+					)}
 					<div className="mb-1 flex items-center justify-between px-1">
 						<span className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground/70">
 							{tSettings("export.encodingTitle", "Encoding")}

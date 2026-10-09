@@ -276,6 +276,7 @@ export function EditorExportMenu(props: Props) {
 						includeCaptionSidecar={includeCaptionSidecar}
 						onIncludeCaptionSidecarChange={setIncludeCaptionSidecar}
 						mp4OutputDimensions={mp4OutputDimensions}
+						mp4ResolutionCapped={exportDimensions.supportedMp4Dimensions.capped}
 						gifOutputDimensions={gifOutputDimensions}
 						onExport={handleStartExportFromDropdown}
 						className="shadow-2xl"

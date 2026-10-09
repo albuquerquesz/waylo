@@ -3458,7 +3458,7 @@ export class ModernVideoExporter {
 					.map((candidate) => `${candidate.codec}/${candidate.hardwareAcceleration}`)
 					.join(", ")} at ${this.config.width}x${this.config.height}. ` +
 				`Your browser or hardware may not support H.264 encoding at this resolution. ` +
-				`Try exporting at a lower quality setting.`,
+				`Try a lower resolution or choose Balanced encoding if quality latency mode is unsupported.`,
 		);
 	}
 

@@ -59,7 +59,7 @@ export function useEditorExportController(input: Input) {
 		effectiveZoomRegions: input.effectiveZoomRegions,
 		effectiveCursorTelemetry: input.effectiveCursorTelemetry,
 		effectiveShowCursor: input.effectiveShowCursor,
-		ensureSupportedMp4SourceDimensions: input.dimensions.ensureSupportedMp4SourceDimensions,
+		ensureSupportedMp4Dimensions: input.dimensions.ensureSupportedMp4Dimensions,
 		captionSidecarPayload: input.captionSidecarPayload,
 		experimentalNvidiaCudaExport: input.experimentalNvidiaCudaExport,
 		nvidiaCudaExportAvailable: input.nvidiaCudaExportAvailable,

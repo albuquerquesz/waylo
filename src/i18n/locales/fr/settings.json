@@ -224,6 +224,7 @@
 		"uploadErrorDescription": "Seules les images JPG et JPEG sont prises en charge."
 	},
 	"export": {
+		"resolutionLimited": "Résolution réduite pour respecter les capacités de l’encodeur.",
 		"title": "Exportation",
 		"mp4": "MP4",
 		"gif": "GIF",

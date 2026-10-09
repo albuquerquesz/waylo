@@ -64,11 +64,17 @@ function getBaseMp4ExportBitrate(width: number, height: number, quality: ExportQ
 	return interpolateBitrate(totalPixels, FULL_HD_PIXELS, UHD_PIXELS, 8_000_000, 35_000_000);
 }
 
+/** Higher detail budget shared with the GStreamer capture policy. */
+export function getHighQualityBitrate(width: number, height: number): number {
+	const pixels = width * height;
+	if (pixels <= HD_PIXELS) return 12_000_000;
+	if (pixels <= FULL_HD_PIXELS) {
+		return interpolateBitrate(pixels, HD_PIXELS, FULL_HD_PIXELS, 12_000_000, 24_000_000);
+	}
+	return interpolateBitrate(pixels, FULL_HD_PIXELS, UHD_PIXELS, 24_000_000, 80_000_000);
+}
+
 function getFrameRateBitrateMultiplier(frameRate: ExportMp4FrameRate): number {
-	// This only scales requestedBitrate above REFERENCE_FRAME_RATE, so 24fps
-	// and 30fps share the same multiplier. useModernNativeStaticLayout can
-	// still change the final bitrate because pixelRateScale uses frameRate
-	// against REFERENCE_PIXEL_RATE for the native layout floor/cap.
 	return Math.sqrt(Math.max(1, frameRate / REFERENCE_FRAME_RATE));
 }
 
@@ -80,14 +86,25 @@ export function getMp4ExportBitrate(options: {
 	encodingMode: ExportEncodingMode;
 	useModernNativeStaticLayout?: boolean;
 }): number {
-	const requestedBitrate = Math.round(
-		getBaseMp4ExportBitrate(options.width, options.height, options.quality) *
-			getFrameRateBitrateMultiplier(options.frameRate) *
-			getEncodingModeBitrateMultiplier(options.encodingMode),
+	if (options.encodingMode === "quality") {
+		const base =
+			options.quality === "source"
+				? getHighQualityBitrate(options.width, options.height)
+				: getBaseMp4ExportBitrate(options.width, options.height, options.quality) * 2;
+		return Math.max(
+			MIN_MP4_BITRATE,
+			Math.min(
+				160_000_000,
+				Math.round(base * Math.max(1, options.frameRate / REFERENCE_FRAME_RATE)),
+			),
+		);
+	}
+	return Math.max(
+		MIN_MP4_BITRATE,
+		Math.round(
+			getBaseMp4ExportBitrate(options.width, options.height, options.quality) *
+				getFrameRateBitrateMultiplier(options.frameRate) *
+				getEncodingModeBitrateMultiplier(options.encodingMode),
+		),
 	);
-
-	// Keep every backend on the same delivery bitrate policy. Native static-layout
-	// exports previously applied a second set of floors and caps that could more
-	// than double the requested web-delivery target.
-	return Math.max(MIN_MP4_BITRATE, requestedBitrate);
 }

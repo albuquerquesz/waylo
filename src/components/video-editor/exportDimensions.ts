@@ -1,4 +1,6 @@
-import type { ExportMp4FrameRate, ExportQuality } from "@/lib/exporter";
+import type { ExportEncodingMode, ExportMp4FrameRate, ExportQuality } from "@/lib/exporter";
+import { getMp4ExportBitrate } from "@/lib/exporter/exportBitrate";
+import { probeSupportedMp4Dimensions } from "@/lib/exporter/mp4Support";
 import { type AspectRatio, getAspectRatioValue } from "@/utils/aspectRatioUtils";
 
 export type Mp4SupportProbeSnapshot = {
@@ -101,4 +103,21 @@ export function calculateMp4ExportDimensions(
 		width: normalizeEvenDimension(baseWidth * qualityScale),
 		height: normalizeEvenDimension(baseHeight * qualityScale),
 	};
+}
+
+/** Probe the final output, so reduced presets are never scaled a second time. */
+export function probeMp4ExportDimensions(options: {
+	width: number;
+	height: number;
+	quality: ExportQuality;
+	encodingMode: ExportEncodingMode;
+	frameRate: ExportMp4FrameRate;
+}) {
+	const dimensions = calculateMp4ExportDimensions(options.width, options.height, options.quality);
+	return probeSupportedMp4Dimensions({
+		...dimensions,
+		frameRate: options.frameRate,
+		encodingMode: options.encodingMode,
+		getBitrate: (width, height) => getMp4ExportBitrate({ ...options, width, height }),
+	});
 }

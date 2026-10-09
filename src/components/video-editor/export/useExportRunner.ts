@@ -3,7 +3,6 @@ import { toast } from "sonner";
 import { getMp4ExportBitrate } from "@/lib/exporter/exportBitrate";
 import { DEFAULT_MP4_CODEC } from "@/lib/exporter/mp4Support";
 import type { ExportSettings } from "@/lib/exporter/types";
-import { calculateMp4ExportDimensions } from "../exportDimensions";
 import { resolveMp4ExportRouting } from "../mp4ExportRouting";
 import { resolveMp4ExportSettings } from "../mp4ExportSettings";
 import { createSmokeExportProgressSampler } from "../smokeExportProgress";
@@ -40,7 +39,7 @@ export function useExportRunner(input: ExportRunnerInput) {
 				effectiveZoomRegions,
 				effectiveCursorTelemetry,
 				effectiveShowCursor,
-				ensureSupportedMp4SourceDimensions,
+				ensureSupportedMp4Dimensions,
 				captionSidecarPayload,
 				experimentalNvidiaCudaExport,
 				nvidiaCudaExportAvailable,
@@ -244,15 +243,13 @@ export function useExportRunner(input: ExportRunnerInput) {
 						experimentalNvidiaCudaExport,
 						nvidiaCudaExportAvailable,
 					});
-					const supportedSourceDimensions =
-						await ensureSupportedMp4SourceDimensions(selectedMp4FrameRate);
+					const supportedDimensions = await ensureSupportedMp4Dimensions(
+						selectedMp4FrameRate,
+						quality,
+						encodingMode,
+					);
 					if (exportWasCancelled()) return;
-					const { width: exportWidth, height: exportHeight } =
-						calculateMp4ExportDimensions(
-							supportedSourceDimensions.width,
-							supportedSourceDimensions.height,
-							quality,
-						);
+					const { width: exportWidth, height: exportHeight } = supportedDimensions;
 					const bitrate = getMp4ExportBitrate({
 						width: exportWidth,
 						height: exportHeight,
@@ -274,7 +271,7 @@ export function useExportRunner(input: ExportRunnerInput) {
 						bitrate,
 						codec: DEFAULT_MP4_CODEC,
 						encodingMode,
-						preferredEncoderPath: supportedSourceDimensions.encoderPath,
+						preferredEncoderPath: supportedDimensions.encoderPath,
 						preferredRenderBackend: smokeExportConfig.renderBackend,
 						experimentalNativeExport: useExperimentalNativeExport,
 						experimentalNvidiaCudaExport: useExperimentalNvidiaCudaExport,

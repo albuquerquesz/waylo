@@ -1,3 +1,5 @@
+import { getPreferredWebCodecsLatencyModes } from "./exportTuning";
+import type { ExportEncodingMode } from "./types";
 export const DEFAULT_MP4_CODEC = "avc1.640033";
 export const MP4_CODEC_FALLBACK_LIST = [
 	DEFAULT_MP4_CODEC,
@@ -25,6 +27,7 @@ type ResolveMp4EncoderPathOptions = {
 	frameRate: number;
 	bitrate: number;
 	codec?: string;
+	encodingMode?: ExportEncodingMode;
 };
 
 type ProbeSupportedMp4DimensionsOptions = {
@@ -33,6 +36,7 @@ type ProbeSupportedMp4DimensionsOptions = {
 	frameRate: number;
 	codec?: string;
 	getBitrate: (width: number, height: number) => number;
+	encodingMode?: ExportEncodingMode;
 };
 
 const encoderSupportCache = new Map<string, SupportedMp4EncoderPath | null>();
@@ -49,6 +53,7 @@ function buildEncoderSupportCacheKey(options: ResolveMp4EncoderPathOptions): str
 		options.height,
 		options.frameRate,
 		options.bitrate,
+		options.encodingMode ?? "quality",
 	].join(":");
 }
 
@@ -134,26 +139,23 @@ export async function resolveSupportedMp4EncoderPath(
 		return cachedResult;
 	}
 
-	const baseConfig: Omit<VideoEncoderConfig, "hardwareAcceleration"> = {
-		codec,
-		width,
-		height,
-		bitrate: options.bitrate,
-		framerate: options.frameRate,
-		latencyMode: "quality",
-		bitrateMode: "variable",
-	};
-
-	for (const hardwareAcceleration of ["prefer-hardware", "prefer-software"] as const) {
-		const support = await VideoEncoder.isConfigSupported({
-			...baseConfig,
-			hardwareAcceleration,
-		});
-
-		if (support.supported) {
-			const result = { codec, hardwareAcceleration } satisfies SupportedMp4EncoderPath;
-			encoderSupportCache.set(cacheKey, result);
-			return result;
+	for (const candidate of getOrderedSupportedMp4EncoderCandidates({ codec })) {
+		for (const latencyMode of getPreferredWebCodecsLatencyModes(
+			options.encodingMode ?? "quality",
+		)) {
+			const support = await VideoEncoder.isConfigSupported({
+				...candidate,
+				width,
+				height,
+				bitrate: options.bitrate,
+				framerate: options.frameRate,
+				latencyMode,
+				bitrateMode: "variable",
+			});
+			if (support.supported) {
+				encoderSupportCache.set(cacheKey, candidate);
+				return candidate;
+			}
 		}
 	}
 
@@ -174,6 +176,7 @@ export async function probeSupportedMp4Dimensions(
 		normalizedHeight,
 		options.frameRate,
 		requestedBitrate,
+		options.encodingMode ?? "quality",
 	].join(":");
 	const cachedResult = supportedDimensionCache.get(dimensionCacheKey);
 
@@ -187,6 +190,7 @@ export async function probeSupportedMp4Dimensions(
 		frameRate: options.frameRate,
 		bitrate: requestedBitrate,
 		codec,
+		encodingMode: options.encodingMode,
 	});
 
 	if (directPath) {
@@ -214,6 +218,7 @@ export async function probeSupportedMp4Dimensions(
 			frameRate: options.frameRate,
 			bitrate: options.getBitrate(candidateDimensions.width, candidateDimensions.height),
 			codec,
+			encodingMode: options.encodingMode,
 		});
 
 		if (candidatePath) {

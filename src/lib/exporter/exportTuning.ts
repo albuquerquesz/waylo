@@ -7,7 +7,7 @@ const BASELINE_PIXELS_PER_SECOND = 1280 * 720 * 60;
 const LATENCY_MODE_PREFERENCES: Record<ExportEncodingMode, readonly WebCodecsLatencyMode[]> = {
 	fast: ["realtime", "quality"],
 	balanced: ["realtime", "quality"],
-	quality: ["quality", "realtime"],
+	quality: ["quality"],
 };
 
 const TARGET_QUEUE_SECONDS: Record<ExportEncodingMode, number> = {

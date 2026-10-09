@@ -27,8 +27,10 @@ export type ExportRunnerInput = {
 	effectiveZoomRegions: ZoomRegion[];
 	effectiveCursorTelemetry: CursorTelemetryPoint[];
 	effectiveShowCursor: boolean;
-	ensureSupportedMp4SourceDimensions: (
+	ensureSupportedMp4Dimensions: (
 		frameRate: ReturnType<typeof useExportSettings>["mp4FrameRate"],
+		quality: ReturnType<typeof useExportSettings>["exportQuality"],
+		encodingMode: ReturnType<typeof useExportSettings>["exportEncodingMode"],
 	) => Promise<SupportedMp4Dimensions>;
 	captionSidecarPayload?: PendingExportSave["captionSidecar"];
 	experimentalNvidiaCudaExport: boolean;

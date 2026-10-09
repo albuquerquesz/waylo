@@ -224,6 +224,7 @@
 		"uploadErrorDescription": "僅支援 JPG 與 JPEG 圖片。"
 	},
 	"export": {
+		"resolutionLimited": "解析度已降低，以符合編碼器的支援範圍。",
 		"title": "匯出",
 		"mp4": "MP4",
 		"gif": "GIF",

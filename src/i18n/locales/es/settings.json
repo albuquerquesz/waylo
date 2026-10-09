@@ -224,6 +224,7 @@
 		"uploadErrorDescription": "Solo se admiten imágenes JPG y JPEG."
 	},
 	"export": {
+		"resolutionLimited": "Resolución reducida para ajustarse a la compatibilidad del codificador.",
 		"title": "Exportar",
 		"mp4": "MP4",
 		"gif": "GIF",
