@@ -47,6 +47,29 @@ Areas where help is especially valuable:
 8. **Open a Pull Request**
    - Go to the original repository and open a pull request from your branch. Provide a clear description of your changes and the problem they solve.
 
+## Tests
+
+`npm test` runs the shared frontend used by the Tauri AppImage. The Electron
+backend is legacy and is not bundled in that app.
+
+- `npm test -- cursor` runs frontend tests matching a path or name fragment.
+- `npm run test:changed` runs tests affected by uncommitted changes, including
+  legacy tests if their dependencies changed. After committing, use
+  `npm run test:changed -- --changed HEAD~1` to check the last commit.
+- `npm run test:tauri` runs the Rust runtime tests.
+- `npm run test:legacy` runs the retained Electron backend tests.
+- `npm run test:all` runs both JavaScript suites before changes shared by both runtimes.
+
+Choose checks for the changed behavior. Cursor rendering changes also use
+`python3 scripts/test-native-cursor-rendering.py` in a desktop session. This
+compares native preview and Canvas output in WebKitGTK.
+
+Keep tests that exercise observable behavior, error handling, compatibility or
+real rendering. Avoid source-string assertions and comparisons between two
+identical instances; neither verifies the claimed integration behavior. Keep
+separate cases when they protect distinct boundaries such as seek, pause,
+resolution, codecs or security rules.
+
 ## Reporting Issues
 
 If you encounter a bug or have a feature request, please open an issue in the [Issues](https://github.com/webadderallorg/Recordly/issues) section of this repository. Provide as much detail as possible to help us address the issue effectively.

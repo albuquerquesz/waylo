@@ -32,8 +32,11 @@
 		"benchmark:export-queues": "node scripts/benchmark-export-queues.mjs",
 		"checksums:release": "node scripts/write-release-checksums.mjs",
 		"release:create": "node scripts/create-release.mjs",
-		"test": "vitest --run",
-		"test:watch": "vitest"
+		"test": "vitest --run --exclude=electron/**",
+		"test:legacy": "vitest --run --exclude=src/**",
+		"test:all": "vitest --run",
+		"test:changed": "vitest --run --changed",
+		"test:watch": "vitest --exclude=electron/**"
 	},
 	"dependencies": {
 		"@phosphor-icons/react": "^2.1.10",
