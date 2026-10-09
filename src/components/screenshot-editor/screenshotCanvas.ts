@@ -1,3 +1,4 @@
+import { getScreenshotBackgroundImage } from "./screenshotBackgrounds";
 import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
 import {
 	computeDeviceLayout,
@@ -271,6 +272,22 @@ function paintBackground(
 	height: number,
 	background: ScreenshotDocument["frame"]["background"],
 ) {
+	if (background.kind === "image") {
+		const image = getScreenshotBackgroundImage(background.src);
+		ctx.fillStyle = "#202124";
+		ctx.fillRect(0, 0, width, height);
+		if (image) {
+			const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
+			const w = image.naturalWidth * scale;
+			const h = image.naturalHeight * scale;
+			ctx.save();
+			ctx.imageSmoothingEnabled = true;
+			ctx.imageSmoothingQuality = "high";
+			ctx.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
+			ctx.restore();
+		}
+		return;
+	}
 	if (background.kind === "gradient") {
 		const line = gradientLine(width, height, background.angle);
 		const gradient = ctx.createLinearGradient(line.x0, line.y0, line.x1, line.y1);

@@ -122,7 +122,8 @@ export type ScreenshotDocument = {
 		shadow: number;
 		background:
 			| { kind: "solid"; color: string }
-			| { kind: "gradient"; from: string; to: string; angle: number };
+			| { kind: "gradient"; from: string; to: string; angle: number }
+			| { kind: "image"; src: string };
 		tilt?: { x: number; y: number; z: number };
 		device?: ScreenshotDevice | null;
 	};

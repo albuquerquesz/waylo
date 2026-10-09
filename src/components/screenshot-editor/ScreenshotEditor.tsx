@@ -22,6 +22,8 @@ import type {
 } from "../../lib/tauriApi";
 import { tauriApi } from "../../lib/tauriApi";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
+import { ImageBackgroundPicker } from "./ImageBackgroundPicker";
+import { loadScreenshotBackgroundImage } from "./screenshotBackgrounds";
 import { GradientPicker } from "./GradientPicker";
 import {
 	canvasSizeForDocument,
@@ -166,6 +168,24 @@ export default function ScreenshotEditor() {
 	const inverseTiltRef = useRef<Homography | null>(null);
 	const lastSavedRef = useRef<ScreenshotDocument | null>(null);
 	const [chromeEpoch, setChromeEpoch] = useState(0);
+	const [backgroundEpoch, setBackgroundEpoch] = useState(0);
+	const backgroundSrc =
+		document.frame.background.kind === "image" ? document.frame.background.src : null;
+
+	useEffect(() => {
+		if (!backgroundSrc) return;
+		let active = true;
+		void loadScreenshotBackgroundImage(backgroundSrc)
+			.then(() => {
+				if (active) setBackgroundEpoch((value) => value + 1);
+			})
+			.catch((error) => {
+				if (active) setMessage(String(error));
+			});
+		return () => {
+			active = false;
+		};
+	}, [backgroundSrc]);
 
 	const clearPreview = useCallback(() => {
 		if (previewFrameRef.current !== null) {
@@ -260,6 +280,7 @@ export default function ScreenshotEditor() {
 		};
 	}, [imagePath, sidecarPath, cancelDrawing]);
 
+	// biome-ignore lint/correctness/useExhaustiveDependencies: epochs redraw asynchronously loaded canvas assets.
 	useEffect(() => {
 		const base = canvasRef.current;
 		const preview = previewRef.current;
@@ -278,7 +299,7 @@ export default function ScreenshotEditor() {
 		if (preview.width !== base.width) preview.width = base.width;
 		if (preview.height !== base.height) preview.height = base.height;
 		if (gestureRef.current) schedulePreview();
-	}, [document, imageReady, schedulePreview, chromeEpoch]);
+	}, [document, imageReady, schedulePreview, chromeEpoch, backgroundEpoch]);
 
 	const editing = history.transactionStart !== null;
 	// biome-ignore lint/correctness/useExhaustiveDependencies: saveEpoch rechecks the saved-document ref after a stale asynchronous write.
@@ -523,6 +544,9 @@ export default function ScreenshotEditor() {
 		if (!canvas) {
 			canvas = globalThis.document.createElement("canvas");
 			exportCanvasRef.current = canvas;
+		}
+		if (document.frame.background.kind === "image") {
+			await loadScreenshotBackgroundImage(document.frame.background.src);
 		}
 		// Publication starts from the native composition, without an intermediate downsample.
 		drawScreenshotDocument(
@@ -784,7 +808,9 @@ export default function ScreenshotEditor() {
 						value={
 							document.frame.background.kind === "solid"
 								? document.frame.background.color
-								: document.frame.background.from
+								: document.frame.background.kind === "gradient"
+									? document.frame.background.from
+									: "#202124"
 						}
 						onChange={(event) => {
 							const nextColor = event.target.value;
@@ -805,6 +831,7 @@ export default function ScreenshotEditor() {
 					/>
 				</label>
 				<GradientPicker background={document.frame.background} dispatch={dispatch} />
+				<ImageBackgroundPicker background={document.frame.background} dispatch={dispatch} />
 				<label className="ml-2 flex items-center gap-2">
 					{t("screenshot.device")}
 					<select
