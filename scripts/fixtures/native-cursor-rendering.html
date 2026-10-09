@@ -1,0 +1,93 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { margin: 0; background: #222; color: white; font: 12px sans-serif; }
+    .row { height: 100px; position: relative; }
+    .cursor { position: absolute; }
+  </style>
+</head>
+<body>
+<script>
+  window.onerror = (message) => { window.error = String(message); window.done = true; };
+  window.onunhandledrejection = (event) => {
+    window.error = String(event.reason);
+    window.done = true;
+  };
+</script>
+<script type="module">
+  import {
+    preloadCursorAssets, getNativeCursorFrame, renderNativeCursorFrame, drawCursorOnCanvas,
+    SmoothedCursorState, DEFAULT_CURSOR_CONFIG,
+  } from '/src/components/video-editor/videoPlayback/cursorRenderer.ts';
+  import { getCursorStyleSizeMultiplier } from '/src/components/video-editor/videoPlayback/uploadedCursorAssets.ts';
+
+  await preloadCursorAssets();
+  window.results = [];
+  const samples = [
+    { timeMs: 0, cx: .5, cy: .5, cursorType: 'arrow' },
+    { timeMs: 100, cx: .5, cy: .5, cursorType: 'pointer' },
+    { timeMs: 200, cx: .5, cy: .5, cursorType: 'arrow' },
+    { timeMs: 300, cx: .5, cy: .5, cursorType: 'text' },
+    { timeMs: 400, cx: .5, cy: .5 },
+  ];
+  const cases = [
+    [0, 300, 1], [100, 900, 1], [200, 1920, 1], [300, 900, 2],
+    [400, 900, 1], [100, 900, 1], [0, 900, 1],
+  ];
+  for (const style of ['tahoe', 'tahoe-inverted', 'macos', 'windows11', 'figma', 'dot']) {
+    for (const [time, width, zoom] of cases) {
+      const frame = getNativeCursorFrame(style, samples, time, DEFAULT_CURSOR_CONFIG, width, zoom);
+      const image = document.createElement('img');
+      image.src = frame.src;
+      image.className = 'cursor';
+      image.style.width = frame.width + 'px';
+      image.style.height = frame.height + 'px';
+      image.style.left = (80 - frame.anchorX * frame.width) + 'px';
+      image.style.top = (40 - frame.anchorY * frame.height) + 'px';
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.textContent = `${style}: time=${time}, viewport=${width}, zoom=${zoom}`;
+      document.body.append(row);
+      await image.decode();
+
+      const nativeWidth = image.naturalWidth;
+      const nativeHeight = image.naturalHeight;
+      image.style.width = frame.width * 2 + 'px';
+      image.style.height = frame.height * 2 + 'px';
+      if (image.naturalWidth !== nativeWidth || image.naturalHeight !== nativeHeight) {
+        throw new Error('Raster dimensions changed with CSS size');
+      }
+      image.style.width = frame.width + 'px';
+      image.style.height = frame.height + 'px';
+      const expected = 28 * width / 1920 * getCursorStyleSizeMultiplier(style)
+        * (time === 100 ? 1.35 : 1) * zoom;
+      if (Math.abs(frame.height - expected) > 1e-6) throw new Error('Wrong cursor scale');
+      if (!frame.src.startsWith('data:image/png')) throw new Error('Cursor is not rasterized');
+
+      const nativeCanvas = document.createElement('canvas');
+      nativeCanvas.className = 'cursor';
+      row.append(nativeCanvas);
+      const placement = renderNativeCursorFrame(nativeCanvas, frame, { x: 80, y: 40 }, 1);
+      if (!placement) throw new Error('No native canvas context');
+      nativeCanvas.style.left = placement.x + 'px';
+      nativeCanvas.style.top = placement.y + 'px';
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 160;
+      canvas.height = 100;
+      canvas.style.cssText = 'position:absolute;left:200px;top:0;';
+      row.append(canvas);
+      const context = canvas.getContext('2d');
+      context.setTransform(zoom, 0, 0, zoom, 80 - zoom * width / 2, 40 - zoom * 50);
+      drawCursorOnCanvas(context, samples, time, { x: 0, y: 0, width, height: 100 },
+        new SmoothedCursorState(DEFAULT_CURSOR_CONFIG), { ...DEFAULT_CURSOR_CONFIG, style });
+      window.results.push({ style, time, width, zoom, nativeWidth, nativeHeight });
+    }
+  }
+  await new Promise(resolve => setTimeout(resolve, 100));
+  window.done = true;
+</script>
+</body>
+</html>
