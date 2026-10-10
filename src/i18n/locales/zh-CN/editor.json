@@ -213,6 +213,8 @@
 	},
 	"openRecordingsFolder": "打开录制文件夹",
 	"webCapture": {
+		"desktop": "桌面",
+		"recaptureHelp": "检查页面并捕获新版本。原始图像保持不变，不复制标注。",
 		"title": "截取网站",
 		"url": "页面 URL",
 		"open": "打开页面",

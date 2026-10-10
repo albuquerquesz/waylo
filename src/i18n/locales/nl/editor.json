@@ -213,6 +213,8 @@
 	},
 	"openRecordingsFolder": "Opnamemap openen",
 	"webCapture": {
+		"desktop": "Desktop",
+		"recaptureHelp": "Controleer de pagina en maak een nieuwe versie. Het origineel blijft behouden; annotaties worden niet gekopieerd.",
 		"title": "Website vastleggen",
 		"url": "Pagina-URL",
 		"open": "Pagina openen",

@@ -213,6 +213,8 @@
 	},
 	"openRecordingsFolder": "Apri cartella registrazioni",
 	"webCapture": {
+		"desktop": "Desktop",
+		"recaptureHelp": "Controlla la pagina e acquisisci una nuova versione. L’originale resta invariato; le annotazioni non vengono copiate.",
 		"title": "Cattura sito",
 		"url": "URL della pagina",
 		"open": "Apri pagina",

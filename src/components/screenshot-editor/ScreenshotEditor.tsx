@@ -22,9 +22,9 @@ import type {
 } from "../../lib/tauriApi";
 import { tauriApi } from "../../lib/tauriApi";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
+import { GradientPicker } from "./GradientPicker";
 import { ImageBackgroundPicker } from "./ImageBackgroundPicker";
 import { loadScreenshotBackgroundImage } from "./screenshotBackgrounds";
-import { GradientPicker } from "./GradientPicker";
 import {
 	canvasSizeForDocument,
 	drawScreenshotDocument,
@@ -53,6 +53,7 @@ import {
 } from "./screenshotPerspective";
 import { TiltPicker } from "./TiltPicker";
 import { useScreenshotViewport } from "./useScreenshotViewport";
+import { getWebRecaptureRequest } from "./webCaptureProfiles";
 
 type Tool = "select" | "rectangle" | "ellipse" | "arrow" | "pen" | "highlighter" | "blur" | "text";
 type DrawingTool = Exclude<Tool, "select" | "text">;
@@ -149,6 +150,8 @@ export default function ScreenshotEditor() {
 	const [imageUrl, setImageUrl] = useState("");
 	const [imageReady, setImageReady] = useState(false);
 	const [message, setMessage] = useState("");
+	const [openingRecapture, setOpeningRecapture] = useState(false);
+	const recapturePendingRef = useRef(false);
 	const [saveEpoch, setSaveEpoch] = useState(0);
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const exportCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -838,9 +841,27 @@ export default function ScreenshotEditor() {
 						aria-label={t("screenshot.device")}
 						className="rounded border border-white/20 bg-black/30 px-2 py-1 text-white"
 						value={device?.model ?? "none"}
-						onChange={(event) => {
+						disabled={openingRecapture}
+						onChange={async (event) => {
 							const value = event.target.value as "none" | ScreenshotDeviceModel;
+							if (recapturePendingRef.current) return;
 							cancelDrawing();
+							const request = getWebRecaptureRequest(document, value);
+							if (request) {
+								recapturePendingRef.current = true;
+								setOpeningRecapture(true);
+								setMessage(t("webCapture.opening"));
+								try {
+									await tauriApi.openWebRecapture(request);
+									setMessage(t("webCapture.recaptureHelp"));
+								} catch (error) {
+									setMessage(String(error));
+								} finally {
+									recapturePendingRef.current = false;
+									setOpeningRecapture(false);
+								}
+								return;
+							}
 							if (value === "none") {
 								dispatch({ type: "commit", update: withDevice(null) });
 								return;

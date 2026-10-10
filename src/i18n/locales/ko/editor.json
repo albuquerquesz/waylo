@@ -213,6 +213,8 @@
 	},
 	"openRecordingsFolder": "녹화 폴더 열기",
 	"webCapture": {
+		"desktop": "데스크톱",
+		"recaptureHelp": "페이지를 확인하고 새 버전을 캡처하세요. 원본은 유지되며 주석은 복사되지 않습니다.",
 		"title": "웹사이트 캡처",
 		"url": "페이지 URL",
 		"open": "페이지 열기",

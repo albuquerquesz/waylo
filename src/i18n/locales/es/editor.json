@@ -213,6 +213,8 @@
 	},
 	"openRecordingsFolder": "Abrir carpeta de grabaciones",
 	"webCapture": {
+		"desktop": "Escritorio",
+		"recaptureHelp": "Revisa la página y captura una nueva versión. El original no cambia; las anotaciones no se copian.",
 		"title": "Capturar sitio",
 		"url": "URL de la página",
 		"open": "Abrir página",

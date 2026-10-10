@@ -213,6 +213,8 @@
 	},
 	"openRecordingsFolder": "打開錄製資料夾",
 	"webCapture": {
+		"desktop": "桌面",
+		"recaptureHelp": "檢查頁面並擷取新版本。原始圖片保持不變，不複製註記。",
 		"title": "擷取網站",
 		"url": "頁面 URL",
 		"open": "開啟頁面",

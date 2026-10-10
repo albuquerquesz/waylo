@@ -213,6 +213,8 @@
 	},
 	"openRecordingsFolder": "Aufnahmeordner öffnen",
 	"webCapture": {
+		"desktop": "Desktop",
+		"recaptureHelp": "Prüfe die Seite und erfasse eine neue Version. Das Original bleibt unverändert; Anmerkungen werden nicht kopiert.",
 		"title": "Website aufnehmen",
 		"url": "Seiten-URL",
 		"open": "Seite öffnen",

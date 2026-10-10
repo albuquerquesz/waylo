@@ -213,6 +213,8 @@
 	},
 	"openRecordingsFolder": "Open recordings folder",
 	"webCapture": {
+		"desktop": "Desktop",
+		"recaptureHelp": "Review the page and capture a new version. The original stays unchanged; annotations are not copied.",
 		"title": "Capture site",
 		"url": "Page URL",
 		"open": "Open page",

@@ -95,6 +95,8 @@ export type ScreenshotAnnotation = {
 	color?: string;
 };
 
+export type WebCaptureProfile = "desktop" | "iphone";
+
 export type ScreenshotDeviceModel = "macbook" | "iphone";
 export type ScreenshotDeviceContentMode = "fit" | "fill";
 
@@ -111,6 +113,7 @@ export type ScreenshotDocument = {
 	source: { path: string; width: number; height: number };
 	capture?: {
 		kind: "web";
+		profile?: WebCaptureProfile;
 		url: string;
 		viewport: { width: number; height: number };
 		density: number;
@@ -128,6 +131,13 @@ export type ScreenshotDocument = {
 		device?: ScreenshotDevice | null;
 	};
 	annotations: ScreenshotAnnotation[];
+};
+
+export type WebCaptureRequest = {
+	url: string;
+	profile: WebCaptureProfile;
+	frame: ScreenshotDocument["frame"];
+	export?: ScreenshotDocument["export"];
 };
 
 export type TauriApi = {
@@ -217,7 +227,16 @@ export type TauriApi = {
 	prepareScreenshotPng: (bytes: Uint8Array, width: 1920) => Promise<Uint8Array>;
 	startWebCapture: (
 		url: string,
-	) => Promise<{ url: string; width: number; height: number; density: number }>;
+		profile?: WebCaptureProfile,
+	) => Promise<{
+		url: string;
+		width: number;
+		height: number;
+		density: number;
+		profile: WebCaptureProfile;
+	}>;
+	openWebRecapture: (request: WebCaptureRequest) => Promise<void>;
+	getWebCaptureRequest: () => Promise<WebCaptureRequest | null>;
 	captureWebPage: () => Promise<{
 		original_path: string;
 		sidecar_path: string;
@@ -293,7 +312,9 @@ export const tauriApi: TauriApi = {
 		new Uint8Array(
 			await invoke<number[]>("prepare_screenshot_png", { bytes: Array.from(bytes), width }),
 		),
-	startWebCapture: (url) => invoke("start_web_capture", { url }),
+	startWebCapture: (url, profile = "desktop") => invoke("start_web_capture", { url, profile }),
+	openWebRecapture: (request) => invoke("open_web_recapture", { request }),
+	getWebCaptureRequest: () => invoke("get_web_capture_request"),
 	captureWebPage: () => invoke("capture_web_page"),
 	cancelWebCapture: () => invoke("cancel_web_capture"),
 };

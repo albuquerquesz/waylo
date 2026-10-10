@@ -1,15 +1,20 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useScopedT } from "../../contexts/I18nContext";
-import { tauriApi } from "../../lib/tauriApi";
+import { tauriApi, type WebCaptureProfile } from "../../lib/tauriApi";
 
-type Phase = "idle" | "opening" | "ready" | "capturing" | "cancelling";
+import { WEB_CAPTURE_PROFILES } from "./webCaptureProfiles";
+
+type Phase = "initializing" | "idle" | "opening" | "ready" | "capturing" | "cancelling";
 
 export default function WebCaptureWindow() {
 	const t = useScopedT("editor");
 	const [url, setUrl] = useState("");
-	const [phase, setPhase] = useState<Phase>("idle");
+	const [phase, setPhase] = useState<Phase>("initializing");
 	const [error, setError] = useState("");
+	const [profile, setProfile] = useState<WebCaptureProfile>("desktop");
+	const [recapturing, setRecapturing] = useState(false);
+	const dimensions = WEB_CAPTURE_PROFILES[profile];
 	const epoch = useRef(0);
 	const alive = useRef(true);
 	useEffect(() => {
@@ -19,12 +24,12 @@ export default function WebCaptureWindow() {
 			epoch.current++;
 		};
 	}, []);
-	const open = async () => {
+	const open = useCallback(async (inputUrl: string, captureProfile: WebCaptureProfile) => {
 		const current = ++epoch.current;
 		setError("");
 		setPhase("opening");
 		try {
-			const preview = await tauriApi.startWebCapture(url.trim());
+			const preview = await tauriApi.startWebCapture(inputUrl.trim(), captureProfile);
 			if (!alive.current || current !== epoch.current) return;
 			setUrl(preview.url);
 			setPhase("ready");
@@ -33,7 +38,31 @@ export default function WebCaptureWindow() {
 			setError(String(failure));
 			setPhase("idle");
 		}
-	};
+	}, []);
+	useEffect(() => {
+		let active = true;
+		const initialEpoch = epoch.current;
+		void tauriApi
+			.getWebCaptureRequest()
+			.then((request) => {
+				if (!active || epoch.current !== initialEpoch) return;
+				if (request) {
+					setRecapturing(true);
+					setUrl(request.url);
+					setProfile(request.profile);
+					void open(request.url, request.profile);
+				} else setPhase("idle");
+			})
+			.catch((failure) => {
+				if (active && epoch.current === initialEpoch) {
+					setError(String(failure));
+					setPhase("idle");
+				}
+			});
+		return () => {
+			active = false;
+		};
+	}, [open]);
 	const capture = async () => {
 		const current = ++epoch.current;
 		setError("");
@@ -66,7 +95,7 @@ export default function WebCaptureWindow() {
 			? "ready"
 			: phase === "capturing"
 				? "capturing"
-				: phase === "opening"
+				: phase === "opening" || phase === "initializing"
 					? "opening"
 					: phase === "cancelling"
 						? "cancelling"
@@ -78,7 +107,7 @@ export default function WebCaptureWindow() {
 				className="mt-5 flex min-h-0 flex-1 flex-col gap-3"
 				onSubmit={(event) => {
 					event.preventDefault();
-					if (phase === "idle") void open();
+					if (phase === "idle") void open(url, profile);
 				}}
 			>
 				<label htmlFor="web-url" className="text-sm font-medium">
@@ -95,7 +124,15 @@ export default function WebCaptureWindow() {
 					onChange={(event) => setUrl(event.target.value)}
 					className="w-full rounded-md border border-foreground/15 bg-foreground/5 px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-blue-400 disabled:opacity-60"
 				/>
-				<p className="text-xs text-foreground/50">1280 × 832 · 2× · PNG 2560 × 1664</p>
+				<p className="text-xs text-foreground/50">
+					{profile === "iphone" ? "iPhone" : t("webCapture.desktop")} · {dimensions.width}{" "}
+					× {dimensions.height} · {dimensions.density}× · PNG{" "}
+					{dimensions.width * dimensions.density} ×{" "}
+					{dimensions.height * dimensions.density}
+				</p>
+				{recapturing && (
+					<p className="text-xs text-foreground/65">{t("webCapture.recaptureHelp")}</p>
+				)}
 				<p role="status" className="text-sm leading-relaxed text-foreground/65">
 					{t(`webCapture.${status}`)}
 				</p>
@@ -108,7 +145,7 @@ export default function WebCaptureWindow() {
 					</p>
 				)}
 				<div className="mt-auto flex flex-wrap justify-end gap-2 pt-3">
-					{phase === "ready" && (
+					{phase === "ready" && !recapturing && (
 						<button
 							type="button"
 							onClick={() => void cancel(false)}
