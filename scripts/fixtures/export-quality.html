@@ -65,7 +65,7 @@ async function encode(bitrate) {
   const output = document.createElement('canvas'); output.width = 1920; output.height = 1080;
   const pixels = output.getContext('2d', {willReadFrequently: true});
   let squared = 0, similarity = 0, decoded = 0, pending = Promise.resolve(), failure;
-  const decoder = new VideoDecoder({error: error => failure = error, output: frame => {
+  const decoder = new VideoDecoder({error: error => { failure = error; }, output: frame => {
     const index = Math.round(frame.timestamp * fps / 1_000_000);
     draw(index);
     const expected = context.getImageData(roi.x, roi.y, roi.width, roi.height).data;
@@ -73,7 +73,7 @@ async function encode(bitrate) {
     const result = score(pixels.getImageData(roi.x, roi.y, roi.width, roi.height).data, expected);
     squared += result.squared; similarity += result.ssim; decoded++;
   }});
-  const encoder = new VideoEncoder({error: error => failure = error, output: (chunk, metadata) => {
+  const encoder = new VideoEncoder({error: error => { failure = error; }, output: (chunk, metadata) => {
     if (metadata.decoderConfig) decoder.configure(metadata.decoderConfig);
     decoder.decode(chunk);
     pending = pending.then(() => muxer.addVideoChunk(chunk, metadata));
