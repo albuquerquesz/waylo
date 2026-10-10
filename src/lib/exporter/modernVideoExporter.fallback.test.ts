@@ -91,7 +91,18 @@ describe("ModernVideoExporter native fallback routing", () => {
 			},
 		);
 		const encode = vi.fn();
-		const exporter = Object.create(ModernVideoExporter.prototype) as any;
+		const exporter = Object.create(ModernVideoExporter.prototype) as {
+			encodeRenderedFrame: (
+				timestamp: number,
+				duration: number,
+				frameIndex: number,
+			) => Promise<void>;
+			encodeRenderedFrameNative: (
+				timestamp: number,
+				duration: number,
+				frameIndex: number,
+			) => Promise<void>;
+		};
 		Object.assign(exporter, {
 			renderer: { getEncodingCanvas: () => canvas },
 			encoder: { state: "configured", encodeQueueSize: 0, encode },

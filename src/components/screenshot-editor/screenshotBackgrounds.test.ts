@@ -26,12 +26,12 @@ it("deduplicates pending loads and caches decoded images", async () => {
 
 it("rejects unreadable images and allows retry", async () => {
 	let image: { onerror: () => void };
-	const constructor = vi.fn();
+	const imageConstructor = vi.fn();
 	vi.stubGlobal(
 		"Image",
 		class {
 			constructor() {
-				constructor();
+				imageConstructor();
 				image = this as unknown as typeof image;
 			}
 		},
@@ -44,5 +44,5 @@ it("rejects unreadable images and allows retry", async () => {
 	const retryRejection = expect(retry).rejects.toThrow();
 	image!.onerror();
 	await retryRejection;
-	expect(constructor).toHaveBeenCalledTimes(2);
+	expect(imageConstructor).toHaveBeenCalledTimes(2);
 });
