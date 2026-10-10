@@ -840,8 +840,33 @@ pub async fn start_web_capture(
     app: tauri::AppHandle,
     state: tauri::State<'_, crate::web_capture::WebCaptureState>,
     url: String,
+    profile: Option<crate::web_capture::CaptureProfile>,
 ) -> Result<crate::web_capture::WebCapturePreview, String> {
-    state.start(&app, &url).await
+    state.start(&app, &url, profile.unwrap_or_default()).await
+}
+
+#[tauri::command]
+pub async fn open_web_recapture(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, crate::web_capture::WebCaptureState>,
+    request: crate::web_capture::WebCaptureRequest,
+) -> Result<(), String> {
+    if app.get_webview_window("web-capture").is_some() {
+        return Err("Close the current web capture window before recapturing".into());
+    }
+    state.prepare_recapture(request).await?;
+    if let Err(error) = crate::web_capture::open_window(&app) {
+        state.cancel().await;
+        return Err(error);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn get_web_capture_request(
+    state: tauri::State<'_, crate::web_capture::WebCaptureState>,
+) -> Result<Option<crate::web_capture::WebCaptureRequest>, String> {
+    Ok(state.request().await)
 }
 
 #[tauri::command]

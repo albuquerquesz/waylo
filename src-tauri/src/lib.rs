@@ -183,6 +183,8 @@ pub fn run() {
             commands::export_screenshot_png,
             commands::prepare_screenshot_png,
             commands::start_web_capture,
+            commands::open_web_recapture,
+            commands::get_web_capture_request,
             commands::capture_web_page,
             commands::cancel_web_capture,
         ])

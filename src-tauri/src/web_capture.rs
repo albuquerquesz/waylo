@@ -1,12 +1,12 @@
-use chromiumoxide::cdp::browser_protocol::page::CaptureScreenshotFormat;
 use chromiumoxide::cdp::browser_protocol::emulation::SetScrollbarsHiddenParams;
+use chromiumoxide::cdp::browser_protocol::page::CaptureScreenshotFormat;
 use chromiumoxide::{
     browser::{Browser, BrowserConfig},
     handler::viewport::Viewport,
     page::{Page, ScreenshotParams},
 };
 use futures::StreamExt;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{
     future::Future,
     path::{Path, PathBuf},
@@ -25,6 +25,45 @@ use crate::screenshot::{self, ScreenshotCaptureResult};
 pub const WIDTH: u32 = 1280;
 pub const HEIGHT: u32 = 832;
 pub const DENSITY: f64 = 2.0;
+/// CSS viewport and pixel density are tied to the device artwork.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum CaptureProfile {
+    #[default]
+    Desktop,
+    Iphone,
+}
+
+impl CaptureProfile {
+    fn dimensions(self) -> (u32, u32, f64) {
+        match self {
+            Self::Desktop => (WIDTH, HEIGHT, DENSITY),
+            Self::Iphone => (402, 874, 3.0),
+        }
+    }
+
+    fn pixels(self) -> (u32, u32) {
+        let (width, height, density) = self.dimensions();
+        (width * density as u32, height * density as u32)
+    }
+
+    fn device(self) -> &'static str {
+        match self {
+            Self::Desktop => "macbook",
+            Self::Iphone => "iphone",
+        }
+    }
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WebCaptureRequest {
+    pub url: String,
+    pub profile: CaptureProfile,
+    pub frame: serde_json::Value,
+    pub export: Option<serde_json::Value>,
+}
+
 const TIMEOUT: Duration = Duration::from_secs(30);
 
 // Wait for the current viewport's resources, not unrelated analytics/network traffic.
@@ -46,6 +85,7 @@ pub struct WebCaptureState(Arc<Inner>);
 struct Inner {
     operation: Mutex<()>,
     session: Mutex<Option<Session>>,
+    request: Mutex<Option<WebCaptureRequest>>,
     cancel: watch::Sender<u64>,
 }
 
@@ -54,12 +94,15 @@ impl Default for Inner {
         Self {
             operation: Mutex::new(()),
             session: Mutex::new(None),
+            request: Mutex::new(None),
             cancel: watch::channel(0).0,
         }
     }
 }
 
 struct Session {
+    capture_profile: CaptureProfile,
+    request: Option<WebCaptureRequest>,
     browser: Browser,
     page: Page,
     handler: JoinHandle<()>,
@@ -83,6 +126,7 @@ impl Session {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WebCapturePreview {
+    profile: CaptureProfile,
     url: String,
     width: u32,
     height: u32,
@@ -125,13 +169,37 @@ async fn cancellable<T>(
 }
 
 impl WebCaptureState {
+    pub async fn prepare_recapture(&self, mut request: WebCaptureRequest) -> Result<(), String> {
+        request.url = validate_url(&request.url)?;
+        if !request.frame.is_object() {
+            return Err("Invalid screenshot frame".into());
+        }
+        let _operation = self
+            .0
+            .operation
+            .try_lock()
+            .map_err(|_| "A web capture operation is already active")?;
+        let mut pending = self.0.request.lock().await;
+        if pending.is_some() || self.0.session.lock().await.is_some() {
+            return Err("Close the current preview before opening another page".into());
+        }
+        *pending = Some(request);
+        Ok(())
+    }
+
+    pub async fn request(&self) -> Option<WebCaptureRequest> {
+        self.0.request.lock().await.clone()
+    }
+
     pub async fn start(
         &self,
         app: &tauri::AppHandle,
         value: &str,
+        capture_profile: CaptureProfile,
     ) -> Result<WebCapturePreview, String> {
         validate_url(value)?;
-        self.start_browser(browser_path(app)?, value, false).await
+        self.start_browser(browser_path(app)?, value, false, capture_profile)
+            .await
     }
 
     async fn start_browser(
@@ -139,6 +207,7 @@ impl WebCaptureState {
         executable: PathBuf,
         value: &str,
         headless: bool,
+        capture_profile: CaptureProfile,
     ) -> Result<WebCapturePreview, String> {
         let url = validate_url(value)?;
         let _operation = self
@@ -149,6 +218,15 @@ impl WebCaptureState {
         if self.0.session.lock().await.is_some() {
             return Err("Close the current preview before opening another page".into());
         }
+        let request = self.request().await;
+        if request
+            .as_ref()
+            .is_some_and(|request| request.profile != capture_profile)
+        {
+            return Err("The capture profile differs from the requested device".into());
+        }
+        let (width, height, density) = capture_profile.dimensions();
+        let mobile = capture_profile == CaptureProfile::Iphone;
         let mut cancel = self.0.cancel.subscribe();
         let profile = tempfile::Builder::new()
             .prefix("pico-web-")
@@ -157,11 +235,13 @@ impl WebCaptureState {
         let config = BrowserConfig::builder()
             .chrome_executable(executable)
             .user_data_dir(profile.path())
-            .window_size(WIDTH, HEIGHT + 100)
+            .window_size(width, height + 100)
             .viewport(Viewport {
-                width: WIDTH,
-                height: HEIGHT,
-                device_scale_factor: Some(DENSITY),
+                width,
+                height,
+                device_scale_factor: Some(density),
+                emulating_mobile: mobile,
+                has_touch: mobile,
                 ..Default::default()
             })
             .respect_https_errors()
@@ -209,6 +289,8 @@ impl WebCaptureState {
             }
         };
         let session = Session {
+            capture_profile,
+            request,
             browser,
             page,
             handler,
@@ -216,7 +298,7 @@ impl WebCaptureState {
         };
         let result = cancellable(&mut cancel, async {
             session.page.goto(&url).await.map_err(|e| e.to_string())?;
-            ready(&session.page).await
+            ready(&session.page, session.capture_profile).await
         })
         .await;
         let result = match result {
@@ -265,13 +347,13 @@ impl WebCaptureState {
                 style.textContent = '* { scrollbar-width: none !important; } ::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }';
                 document.documentElement.append(style);
             })()"#).await.map_err(|e| e.to_string())?;
-            let preview = ready(&session.page).await?;
+            let preview = ready(&session.page, session.capture_profile).await?;
             let png = session.page.screenshot(ScreenshotParams::builder().format(CaptureScreenshotFormat::Png).full_page(false).build()).await.map_err(|e| e.to_string())?;
             // Reject changes in browser zoom/metrics rather than silently exporting a different density.
-            if screenshot::png_dimensions(&png) != Some((WIDTH * 2, HEIGHT * 2)) {
+            if screenshot::png_dimensions(&png) != Some(session.capture_profile.pixels()) {
                 return Err("The browser returned unexpected capture dimensions. Reopen the page and try again.".into());
             }
-            save_capture(directory, &png, &preview.url)
+            save_capture(directory, &png, &preview.url, session.capture_profile, session.request.as_ref())
         }).await;
         session.close().await;
         if cancel.has_changed().unwrap_or(true) {
@@ -294,33 +376,36 @@ impl WebCaptureState {
         }
         // Cancellation completes only after a pending launch/capture has cleaned up.
         let _settled = self.0.operation.lock().await;
+        self.0.request.lock().await.take();
     }
 }
 
-async fn ready(page: &Page) -> Result<WebCapturePreview, String> {
+async fn ready(page: &Page, profile: CaptureProfile) -> Result<WebCapturePreview, String> {
     let result: serde_json::Value = page
         .evaluate(READY_SCRIPT)
         .await
         .map_err(|e| e.to_string())?
         .into_value()
         .map_err(|e| e.to_string())?;
-    if result["width"].as_u64() != Some(u64::from(WIDTH))
-        || result["height"].as_u64() != Some(u64::from(HEIGHT))
-        || result["density"].as_f64() != Some(DENSITY)
+    let (width, height, density) = profile.dimensions();
+    if result["width"].as_u64() != Some(u64::from(width))
+        || result["height"].as_u64() != Some(u64::from(height))
+        || result["density"].as_f64() != Some(density)
     {
         return Err(
             "The page viewport changed. Reopen the page to restore capture settings.".into(),
         );
     }
     Ok(WebCapturePreview {
+        profile,
         url: validate_url(
             result["url"]
                 .as_str()
                 .ok_or("The page has no capture URL")?,
         )?,
-        width: WIDTH,
-        height: HEIGHT,
-        density: DENSITY,
+        width,
+        height,
+        density,
     })
 }
 
@@ -328,6 +413,8 @@ fn save_capture(
     directory: &Path,
     png: &[u8],
     url: &str,
+    profile: CaptureProfile,
+    request: Option<&WebCaptureRequest>,
 ) -> Result<ScreenshotCaptureResult, String> {
     let stamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -336,14 +423,25 @@ fn save_capture(
     let name = format!("WebScreenshot-{stamp}");
     let original = directory.join(format!("{name}.png"));
     let sidecar = directory.join(format!("{name}.pico.json"));
-    let document = serde_json::json!({
+    let (width, height, density) = profile.dimensions();
+    let (pixel_width, pixel_height) = profile.pixels();
+    let mut frame = request.map(|request| request.frame.clone()).unwrap_or_else(|| serde_json::json!({
+        "padding": 48, "radius": 18, "shadow": 24, "background": { "kind": "solid", "color": "#202124" }
+    }));
+    frame["device"] = serde_json::json!({"model": profile.device(), "contentMode": "fill", "panX": 0, "panY": -1});
+    let export = request
+        .map(|request| request.export.clone())
+        .unwrap_or(Some(serde_json::json!({"width": 1920})));
+    let mut document = serde_json::json!({
         "version": 1,
-        "source": { "path": format!("{name}.png"), "width": WIDTH * 2, "height": HEIGHT * 2 },
-        "capture": { "kind": "web", "url": url, "viewport": { "width": WIDTH, "height": HEIGHT }, "density": DENSITY },
-        "export": { "width": 1920 },
-        "frame": { "padding": 48, "radius": 18, "shadow": 24, "background": { "kind": "solid", "color": "#202124" }, "device": { "model": "macbook", "contentMode": "fill", "panX": 0, "panY": -1 } },
+        "source": { "path": format!("{name}.png"), "width": pixel_width, "height": pixel_height },
+        "capture": { "kind": "web", "url": url, "viewport": { "width": width, "height": height }, "density": density, "profile": profile },
+        "frame": frame,
         "annotations": []
     });
+    if let Some(export) = export {
+        document["export"] = export;
+    }
     screenshot::atomic_write(&original, png).map_err(|e| e.to_string())?;
     if let Err(error) = screenshot::atomic_write(
         &sidecar,
@@ -355,8 +453,8 @@ fn save_capture(
     Ok(ScreenshotCaptureResult {
         original_path: original.to_string_lossy().into_owned(),
         sidecar_path: sidecar.to_string_lossy().into_owned(),
-        width: WIDTH * 2,
-        height: HEIGHT * 2,
+        width: pixel_width,
+        height: pixel_height,
         clipboard_copied: false,
     })
 }
@@ -428,11 +526,42 @@ mod tests {
             assert!(validate_url(url).is_err());
         }
     }
+    #[tokio::test]
+    async fn recapture_reservation_validates_input_and_survives_until_cancelled() {
+        let state = WebCaptureState::default();
+        let mut request = WebCaptureRequest {
+            url: "file:///etc/passwd".into(),
+            profile: CaptureProfile::Iphone,
+            frame: serde_json::json!({"padding": 48}),
+            export: None,
+        };
+        assert!(state.prepare_recapture(request.clone()).await.is_err());
+        request.url = "https://example.com/".into();
+        request.frame = serde_json::Value::Null;
+        assert!(state.prepare_recapture(request.clone()).await.is_err());
+        request.frame = serde_json::json!({"padding": 48});
+        state.prepare_recapture(request.clone()).await.unwrap();
+        assert_eq!(
+            state.request().await.unwrap().profile,
+            CaptureProfile::Iphone
+        );
+        assert!(state.prepare_recapture(request).await.is_err());
+        state.cancel().await;
+        assert!(state.request().await.is_none());
+    }
+
     #[test]
     fn persists_web_capture_defaults_without_touching_pixels() {
         let directory = tempfile::tempdir().unwrap();
         let bytes = b"original-pixels";
-        let result = save_capture(directory.path(), bytes, "https://example.com/").unwrap();
+        let result = save_capture(
+            directory.path(),
+            bytes,
+            "https://example.com/",
+            CaptureProfile::Desktop,
+            None,
+        )
+        .unwrap();
         assert_eq!(std::fs::read(&result.original_path).unwrap(), bytes);
         let document = screenshot::load_document(Path::new(&result.sidecar_path)).unwrap();
         assert_eq!(document["source"]["width"], 2560);
