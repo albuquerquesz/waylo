@@ -1,7 +1,7 @@
 Language: EN | [简中](README.zh-CN.md)
 
 <p align="center">
-  <img width="220" alt="Pico chick logo" src="docs/brand/pico-chick/logo.png" />
+  <img width="220" alt="Pico logo" src="docs/brand/pico/logo.png" />
 </p>
 
 <p align="center">
