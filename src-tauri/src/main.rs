@@ -1,3 +1,3 @@
 fn main() {
-    pico_lib::run()
+    waylo_lib::run()
 }

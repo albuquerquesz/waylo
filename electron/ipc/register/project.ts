@@ -357,10 +357,10 @@ export function registerProjectHandlers() {
 				const defaultName = `${safeName}.${PROJECT_FILE_EXTENSION}`;
 
 				const result = await dialog.showSaveDialog({
-					title: "Save Pico Project",
+					title: "Save Waylo Project",
 					defaultPath: path.join(projectsDir, defaultName),
 					filters: [
-						{ name: "Pico Project", extensions: [PROJECT_FILE_EXTENSION] },
+						{ name: "Waylo Project", extensions: [PROJECT_FILE_EXTENSION] },
 						{ name: "JSON", extensions: ["json"] },
 					],
 					properties: ["createDirectory", "showOverwriteConfirmation"],
@@ -510,11 +510,11 @@ export function registerProjectHandlers() {
 		try {
 			const projectsDir = await getProjectsDir();
 			const result = await dialog.showOpenDialog({
-				title: "Open Pico Project",
+				title: "Open Waylo Project",
 				defaultPath: projectsDir,
 				filters: [
 					{
-						name: "Pico Project",
+						name: "Waylo Project",
 						extensions: [PROJECT_FILE_EXTENSION],
 					},
 					{ name: "JSON", extensions: ["json"] },

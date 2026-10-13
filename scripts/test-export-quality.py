@@ -2,7 +2,7 @@
 """Compare the previous and current MP4 policy in WebKitGTK's real H.264 encoder.
 
 Requires Python GI, GTK3, WebKit2 4.1 and a desktop session. Saves both videos
-and pixel metrics under /tmp/pico-export-quality for visual inspection.
+and pixel metrics under /tmp/waylo-export-quality for visual inspection.
 """
 import base64
 import json
@@ -19,7 +19,7 @@ gi.require_version("WebKit2", "4.1")
 from gi.repository import GLib, Gtk, WebKit2
 
 root = Path(__file__).resolve().parent.parent
-artifacts = Path("/tmp/pico-export-quality")
+artifacts = Path("/tmp/waylo-export-quality")
 artifacts.mkdir(exist_ok=True)
 with socket.socket() as listener:
     listener.bind(("127.0.0.1", 0))
@@ -37,7 +37,7 @@ with tempfile.TemporaryFile() as log:
                 if server.poll() is not None or time.monotonic() >= deadline:
                     raise RuntimeError("Vite failed to start")
                 time.sleep(0.1)
-        window = Gtk.Window(title="Pico export quality regression")
+        window = Gtk.Window(title="Waylo export quality regression")
         window.set_default_size(700, 400)
         view = WebKit2.WebView()
         window.add(view)

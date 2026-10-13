@@ -15,7 +15,7 @@ MacBook and iPhone screenshots fill the full screen at native 1:1 pixels. The de
 
 See [`LICENSE-APPLE-DESIGN-RESOURCES.txt`](LICENSE-APPLE-DESIGN-RESOURCES.txt) (excerpt from the DMG). Full terms: open any bezel DMG and read `Apple Design Resources License.rtf`.
 
-**Product note:** Apple’s license targets mock-ups of UIs for software on Apple platforms. Pico also frames arbitrary desktop screenshots (including non-Apple OS content). Review compliance before wide public distribution.
+**Product note:** Apple’s license targets mock-ups of UIs for software on Apple platforms. Waylo also frames arbitrary desktop screenshots (including non-Apple OS content). Review compliance before wide public distribution.
 
 ## Refreshing assets
 

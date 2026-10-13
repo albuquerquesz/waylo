@@ -29,11 +29,11 @@ mod protocol {
 
 use protocol::vicinae_hotkey::{vicinae_hotkey_manager_v1, vicinae_hotkey_v1};
 
-const APP_ID: &str = "dev.pico.shortcuts";
+const APP_ID: &str = "dev.waylo.shortcuts";
 const PRINT_KEYSYM: u32 = 0xff61; // XKB_KEY_Print
 const R_KEYSYM: u32 = 0x72; // XKB_KEY_r, with Ctrl+Shift modifiers
-const RECORDING_TOGGLE_EVENT: &str = "pico://recording-toggle-pending";
-const SERVICE_LOCK_FILE_NAME: &str = "pico-resident-shortcuts.lock";
+const RECORDING_TOGGLE_EVENT: &str = "waylo://recording-toggle-pending";
+const SERVICE_LOCK_FILE_NAME: &str = "waylo-resident-shortcuts.lock";
 const LEGACY_LOCK_FILE_NAME: &str = "pico-screenshot-shortcuts.lock";
 const DESKTOP_FILE_NAME: &str = "dev.pico.screenshot-shortcuts.desktop";
 
@@ -54,17 +54,17 @@ struct ShortcutState {
 
 pub fn start_background_service(app: AppHandle) {
     let spawn_result = thread::Builder::new()
-        .name("pico-wayland-shortcuts".into())
+        .name("waylo-wayland-shortcuts".into())
         .spawn(move || {
             if let Err(error) = run_service(app) {
-                eprintln!("Pico shortcuts: {error}");
-                notify("Pico shortcuts unavailable", &error.to_string());
+                eprintln!("Waylo shortcuts: {error}");
+                notify("Waylo shortcuts unavailable", &error.to_string());
             }
         });
 
     if let Err(error) = spawn_result {
         notify(
-            "Pico shortcuts unavailable",
+            "Waylo shortcuts unavailable",
             &format!("Could not start the Wayland shortcut listener: {error}"),
         );
     }
@@ -97,8 +97,8 @@ fn run_service(app: AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     if !is_build_artifact(&executable) {
         if let Err(error) = install_autostart(&executable) {
             notify(
-                "Pico shortcuts",
-                &format!("Could not enable Pico at login: {error}"),
+                "Waylo shortcuts",
+                &format!("Could not enable Waylo at login: {error}"),
             );
         }
     }
@@ -136,7 +136,7 @@ impl Dispatch<wl_registry::WlRegistry, ()> for ShortcutState {
         );
 
         let actions: &[ShortcutAction] = if state.legacy_screenshot_daemon_running {
-            // A daemon from a previous Pico version may remain alive until logout.
+            // A daemon from a previous Waylo version may remain alive until logout.
             // Let it retain the screenshot bindings while this process adds recording.
             &[ShortcutAction::ToggleRecording]
         } else {
@@ -210,7 +210,7 @@ impl Dispatch<vicinae_hotkey_v1::VicinaeHotkeyV1, ShortcutAction> for ShortcutSt
     ) {
         match event {
             vicinae_hotkey_v1::Event::Bound => {
-                eprintln!("Pico registered the {} shortcut", shortcut_label(*action));
+                eprintln!("Waylo registered the {} shortcut", shortcut_label(*action));
             }
             vicinae_hotkey_v1::Event::Pressed { .. } => match action {
                 ShortcutAction::FullScreen | ShortcutAction::Area => {
@@ -221,7 +221,7 @@ impl Dispatch<vicinae_hotkey_v1::VicinaeHotkeyV1, ShortcutAction> for ShortcutSt
             vicinae_hotkey_v1::Event::Denied { reason, message } => {
                 hotkey.destroy();
                 eprintln!(
-                    "Pico could not register {}: {reason:?} {message}",
+                    "Waylo could not register {}: {reason:?} {message}",
                     shortcut_label(*action)
                 );
                 let detail = if message.is_empty() {
@@ -232,12 +232,12 @@ impl Dispatch<vicinae_hotkey_v1::VicinaeHotkeyV1, ShortcutAction> for ShortcutSt
                 } else {
                     format!("{}: {message} ({reason:?})", shortcut_label(*action))
                 };
-                notify("Pico shortcut unavailable", &detail);
+                notify("Waylo shortcut unavailable", &detail);
             }
             vicinae_hotkey_v1::Event::Revoked { reason, message } => {
                 hotkey.destroy();
                 eprintln!(
-                    "Hyprland revoked Pico's {} shortcut: {reason:?} {message}",
+                    "Hyprland revoked Waylo's {} shortcut: {reason:?} {message}",
                     shortcut_label(*action)
                 );
                 let detail = if message.is_empty() {
@@ -245,7 +245,7 @@ impl Dispatch<vicinae_hotkey_v1::VicinaeHotkeyV1, ShortcutAction> for ShortcutSt
                 } else {
                     format!("{}: {message} ({reason:?})", shortcut_label(*action))
                 };
-                notify("Pico shortcut revoked", &detail);
+                notify("Waylo shortcut revoked", &detail);
             }
             vicinae_hotkey_v1::Event::Released { .. } => {}
         }
@@ -279,8 +279,8 @@ pub fn launch_screenshot(executable: &Path, action: ShortcutAction) {
         .spawn()
     {
         notify(
-            "Pico screenshot failed to start",
-            &format!("Could not launch Pico: {error}"),
+            "Waylo screenshot failed to start",
+            &format!("Could not launch Waylo: {error}"),
         );
     }
 }
@@ -385,14 +385,14 @@ fn install_autostart_entry(autostart_dir: &Path, executable: &Path) -> io::Resul
     if executable_text.contains('=') || executable_text.chars().any(char::is_control) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "Pico's executable path cannot be represented in a desktop entry",
+            "Waylo's executable path cannot be represented in a desktop entry",
         ));
     }
 
     fs::create_dir_all(autostart_dir)?;
     let desktop_file = autostart_dir.join(DESKTOP_FILE_NAME);
     let contents = format!(
-        "[Desktop Entry]\nType=Application\nName=Pico\nComment=Start Pico in the background with its capture shortcuts\nExec={}\nTerminal=false\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\nX-Pico-Autostart=true\n",
+        "[Desktop Entry]\nType=Application\nName=Waylo\nComment=Start Waylo in the background with its capture shortcuts\nExec={}\nTerminal=false\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\nX-Waylo-Autostart=true\n",
         desktop_exec_argument(executable)
     );
 
@@ -405,7 +405,7 @@ fn install_autostart_entry(autostart_dir: &Path, executable: &Path) -> io::Resul
         Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
             let existing = fs::read_to_string(&desktop_file)?;
-            if !is_pico_managed_autostart(&existing) {
+            if !is_waylo_managed_autostart(&existing) {
                 return Ok(());
             }
             OpenOptions::new()
@@ -419,8 +419,14 @@ fn install_autostart_entry(autostart_dir: &Path, executable: &Path) -> io::Resul
     file.write_all(contents.as_bytes())
 }
 
-fn is_pico_managed_autostart(contents: &str) -> bool {
-    contents.contains("X-Pico-Autostart=true\n")
+fn is_waylo_managed_autostart(contents: &str) -> bool {
+    contents.contains("X-Waylo-Autostart=true\n")
+        || (contents.contains("Name=Waylo Screenshot Shortcuts\n")
+            && contents.contains("Comment=Enable Waylo screenshot shortcuts in Hyprland\n")
+            && contents
+                .lines()
+                .any(|line| line.starts_with("Exec=") && line.ends_with(" --shortcut-daemon")))
+        || contents.contains("X-Pico-Autostart=true\n")
         || (contents.contains("Name=Pico Screenshot Shortcuts\n")
             && contents.contains("Comment=Enable Pico screenshot shortcuts in Hyprland\n")
             && contents
@@ -441,7 +447,7 @@ fn desktop_exec_argument(path: &Path) -> String {
 
 fn notify(summary: &str, body: &str) {
     let _ = Command::new("notify-send")
-        .args(["--app-name=Pico", summary, body])
+        .args(["--app-name=Waylo", summary, body])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -451,7 +457,7 @@ fn notify(summary: &str, body: &str) {
 #[cfg(test)]
 mod tests {
     use super::{
-        binding_for, desktop_exec_argument, is_build_artifact, is_pico_managed_autostart,
+        binding_for, desktop_exec_argument, is_build_artifact, is_waylo_managed_autostart,
         ShortcutAction,
     };
     use std::path::Path;
@@ -472,8 +478,8 @@ mod tests {
     #[test]
     fn desktop_entry_escapes_paths_with_spaces_and_field_codes() {
         assert_eq!(
-            desktop_exec_argument(Path::new("/home/user/Pico % build/AppImage")),
-            "\"/home/user/Pico %% build/AppImage\""
+            desktop_exec_argument(Path::new("/home/user/Waylo % build/AppImage")),
+            "\"/home/user/Waylo %% build/AppImage\""
         );
     }
 
@@ -491,17 +497,20 @@ mod tests {
     #[test]
     fn auto_start_migrates_only_generated_entries() {
         let previous_entry = "[Desktop Entry]\nType=Application\nName=Pico Screenshot Shortcuts\nComment=Enable Pico screenshot shortcuts in Hyprland\nExec=\"/opt/Pico\" --shortcut-daemon\n";
-        assert!(is_pico_managed_autostart(previous_entry));
-        assert!(is_pico_managed_autostart(
+        assert!(is_waylo_managed_autostart(previous_entry));
+        assert!(is_waylo_managed_autostart(
             "[Desktop Entry]\nName=Pico\nX-Pico-Autostart=true\n"
         ));
-        assert!(!is_pico_managed_autostart("user-edited entry\n"));
+        assert!(is_waylo_managed_autostart(
+            "[Desktop Entry]\nName=Waylo\nX-Waylo-Autostart=true\n"
+        ));
+        assert!(!is_waylo_managed_autostart("user-edited entry\n"));
     }
 
     #[test]
     fn autostart_entry_is_created_and_existing_custom_content_is_preserved() {
         let temp_dir = std::env::temp_dir().join(format!(
-            "pico-autostart-test-{}-{}",
+            "waylo-autostart-test-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -511,14 +520,14 @@ mod tests {
         std::fs::create_dir_all(&temp_dir).unwrap();
         let desktop_file = temp_dir.join(super::DESKTOP_FILE_NAME);
 
-        super::install_autostart_entry(&temp_dir, Path::new("/opt/Pico AppImage")).unwrap();
+        super::install_autostart_entry(&temp_dir, Path::new("/opt/Waylo AppImage")).unwrap();
         let generated_entry = std::fs::read_to_string(&desktop_file).unwrap();
-        assert!(generated_entry.contains("Name=Pico\n"));
-        assert!(generated_entry.contains("Exec=\"/opt/Pico AppImage\"\n"));
+        assert!(generated_entry.contains("Name=Waylo\n"));
+        assert!(generated_entry.contains("Exec=\"/opt/Waylo AppImage\"\n"));
         assert!(!generated_entry.contains("--shortcut-daemon"));
 
         std::fs::write(&desktop_file, "user-edited entry\n").unwrap();
-        super::install_autostart_entry(&temp_dir, Path::new("/usr/bin/pico")).unwrap();
+        super::install_autostart_entry(&temp_dir, Path::new("/usr/bin/waylo")).unwrap();
         assert_eq!(
             std::fs::read_to_string(&desktop_file).unwrap(),
             "user-edited entry\n"
@@ -526,13 +535,13 @@ mod tests {
 
         std::fs::write(
             &desktop_file,
-            "[Desktop Entry]\nType=Application\nName=Pico Screenshot Shortcuts\nComment=Enable Pico screenshot shortcuts in Hyprland\nExec=\"/old/Pico\" --shortcut-daemon\n",
+            "[Desktop Entry]\nType=Application\nName=Waylo Screenshot Shortcuts\nComment=Enable Waylo screenshot shortcuts in Hyprland\nExec=\"/old/Waylo\" --shortcut-daemon\n",
         )
         .unwrap();
-        super::install_autostart_entry(&temp_dir, Path::new("/new/Pico")).unwrap();
+        super::install_autostart_entry(&temp_dir, Path::new("/new/Waylo")).unwrap();
         let migrated_entry = std::fs::read_to_string(&desktop_file).unwrap();
-        assert!(migrated_entry.contains("Name=Pico\n"));
-        assert!(migrated_entry.contains("Exec=\"/new/Pico\"\n"));
+        assert!(migrated_entry.contains("Name=Waylo\n"));
+        assert!(migrated_entry.contains("Exec=\"/new/Waylo\"\n"));
 
         std::fs::remove_file(desktop_file).unwrap();
         std::fs::remove_dir(temp_dir).unwrap();
@@ -540,7 +549,7 @@ mod tests {
 
     #[test]
     fn cargo_target_paths_do_not_get_registered_for_autostart() {
-        assert!(is_build_artifact(Path::new("/project/target/release/pico")));
-        assert!(!is_build_artifact(Path::new("/usr/bin/pico")));
+        assert!(is_build_artifact(Path::new("/project/target/release/waylo")));
+        assert!(!is_build_artifact(Path::new("/usr/bin/waylo")));
     }
 }

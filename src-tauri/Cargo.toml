@@ -1,18 +1,18 @@
 [package]
-name = "pico"
+name = "waylo"
 version = "1.4.0"
 description = "A creator-focused screen recorder and editor"
 authors = ["Open source contributors"]
 edition = "2021"
 license = "AGPL-3.0-only"
-default-run = "pico"
+default-run = "waylo"
 
 [lib]
-name = "pico_lib"
+name = "waylo_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [[bin]]
-name = "pico"
+name = "waylo"
 path = "src/main.rs"
 
 [build-dependencies]

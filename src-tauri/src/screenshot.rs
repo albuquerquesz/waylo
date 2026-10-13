@@ -28,7 +28,7 @@ pub fn screenshot_directory() -> Result<PathBuf, AppError> {
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join("Pictures")))
         .ok_or_else(|| AppError::Storage("could not resolve the Pictures directory".into()))?;
-    let directory = base.join("Pico").join("Screenshots");
+    let directory = base.join("Waylo").join("Screenshots");
     fs::create_dir_all(&directory).map_err(|error| AppError::Storage(error.to_string()))?;
     Ok(directory)
 }
@@ -41,7 +41,7 @@ pub fn capture(mode: ScreenshotMode) -> Result<ScreenshotCaptureResult, AppError
         .as_secs();
     let base = directory.join(format!("Screenshot-{stamp}"));
     let original = base.with_extension("png");
-    let sidecar = PathBuf::from(format!("{}.pico.json", base.display()));
+    let sidecar = PathBuf::from(format!("{}.waylo.json", base.display()));
     let png = capture_png(mode)?;
     let (width, height) = png_dimensions(&png)
         .ok_or_else(|| AppError::Capture("captured image is not a valid PNG".into()))?;

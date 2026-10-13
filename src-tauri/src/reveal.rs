@@ -60,8 +60,8 @@ mod tests {
     #[tokio::test]
     #[ignore = "opens file manager in live desktop session"]
     async fn desktop_reveals_existing_export() {
-        let path = std::env::var("PICO_REVEAL_TEST_FILE")
-            .expect("set PICO_REVEAL_TEST_FILE to an existing export");
+        let path = std::env::var("WAYLO_REVEAL_TEST_FILE")
+            .expect("set WAYLO_REVEAL_TEST_FILE to an existing export");
         super::reveal_in_folder(std::path::Path::new(&path))
             .await
             .unwrap();
@@ -70,8 +70,8 @@ mod tests {
     #[test]
     #[ignore = "opens file manager in live desktop session"]
     fn desktop_reveals_directory_with_fallback() {
-        let path = std::env::var("PICO_REVEAL_TEST_FILE")
-            .expect("set PICO_REVEAL_TEST_FILE to an existing export");
+        let path = std::env::var("WAYLO_REVEAL_TEST_FILE")
+            .expect("set WAYLO_REVEAL_TEST_FILE to an existing export");
         let (_, parent) = reveal_target(std::path::Path::new(&path)).unwrap();
         super::open_directory(&parent).unwrap();
     }

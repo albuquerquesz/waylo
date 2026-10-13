@@ -35,7 +35,7 @@ pub fn initialize(app: &AppHandle) -> tauri::Result<()> {
     let area_item = MenuItem::with_id(app, AREA_ID, "Screenshot de área", true, None::<&str>)?;
     let web_item = MenuItem::with_id(app, WEB_ID, "Capturar site", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
-    let quit_item = MenuItem::with_id(app, QUIT_ID, "Sair do Pico", true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, QUIT_ID, "Sair do Waylo", true, None::<&str>)?;
     let menu = Menu::with_items(
         app,
         &[
@@ -59,7 +59,7 @@ pub fn initialize(app: &AppHandle) -> tauri::Result<()> {
 
     let executable = screenshot_shortcuts::application_executable()?;
     let menu_state_for_events = menu_state.clone();
-    let mut builder = TrayIconBuilder::with_id("pico-tray")
+    let mut builder = TrayIconBuilder::with_id("waylo-tray")
         .menu(&menu)
         .on_menu_event(move |app, event| match event.id().as_ref() {
             OPEN_ID => show_recorder(app),
@@ -77,7 +77,7 @@ pub fn initialize(app: &AppHandle) -> tauri::Result<()> {
             AREA_ID => screenshot_shortcuts::launch_screenshot(&executable, ShortcutAction::Area),
             WEB_ID => {
                 if let Err(error) = crate::web_capture::open_window(app) {
-                    notify("Pico", &error);
+                    notify("Waylo", &error);
                 }
             }
             QUIT_ID => {
@@ -99,7 +99,7 @@ pub fn notify(summary: &str, body: &str) {
     use std::process::{Command, Stdio};
 
     let _ = Command::new("notify-send")
-        .args(["--app-name=Pico", summary, body])
+        .args(["--app-name=Waylo", summary, body])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -111,13 +111,13 @@ pub fn show_recorder(app: &AppHandle) {
         return;
     };
     if let Err(error) = window.show() {
-        eprintln!("Could not show Pico's recorder HUD: {error}");
+        eprintln!("Could not show Waylo's recorder HUD: {error}");
         return;
     }
     let _ = window.set_focusable(true);
     let _ = window.set_always_on_top(true);
     if let Err(error) = window.set_focus() {
-        eprintln!("Could not focus Pico's recorder HUD: {error}");
+        eprintln!("Could not focus Waylo's recorder HUD: {error}");
     }
 }
 
@@ -140,7 +140,7 @@ pub fn set_recording_status(
 ) -> Result<(), String> {
     let state = app
         .try_state::<TrayMenuState>()
-        .ok_or_else(|| "Pico's tray menu is not initialized".to_owned())?;
+        .ok_or_else(|| "Waylo's tray menu is not initialized".to_owned())?;
     let blocks_exit = recording || busy || finalizing;
     state.blocks_exit.store(blocks_exit, Ordering::Release);
     state

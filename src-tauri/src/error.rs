@@ -78,7 +78,7 @@ impl AppError {
             Self::UnsupportedEnvironment(_) => (
                 RuntimeErrorCode::UnsupportedEnvironment,
                 "This desktop session is not supported for Wayland capture.",
-                "Run Pico inside a Hyprland Wayland session.",
+                "Run Waylo inside a Hyprland Wayland session.",
                 false,
             ),
             Self::Portal(reason) if is_denial(reason) => (

@@ -38,7 +38,7 @@ pub fn run() {
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("pico=info")),
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("waylo=info")),
         )
         .with_target(false)
         .init();
@@ -64,7 +64,7 @@ pub fn run() {
     #[cfg(target_os = "linux")]
     if cli_mode.is_none() {
         builder = builder.plugin(tauri_plugin_single_instance::init(|_app, _args, _cwd| {
-            // Launching Pico again keeps the resident app in the tray. The HUD
+            // Launching Waylo again keeps the resident app in the tray. The HUD
             // opens only through an explicit recorder action.
         }));
     }
@@ -113,9 +113,9 @@ pub fn run() {
                     window.set_always_on_top(true)?;
                 }
                 if let Err(error) = tray::initialize(app.handle()) {
-                    eprintln!("Pico could not initialize its system tray: {error}");
+                    eprintln!("Waylo could not initialize its system tray: {error}");
                     tray::notify(
-                        "Pico tray unavailable",
+                        "Waylo tray unavailable",
                         &format!("Could not initialize the panel icon: {error}"),
                     );
                 }
@@ -197,6 +197,6 @@ pub fn run() {
                 );
             }
         }),
-        Err(error) => eprintln!("Pico failed to start: {error}"),
+        Err(error) => eprintln!("Waylo failed to start: {error}"),
     }
 }

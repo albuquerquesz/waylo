@@ -1,7 +1,7 @@
 {
 	"app": {
-		"name": "Pico",
-		"editorTitle": "Pico Editor",
+		"name": "Waylo",
+		"editorTitle": "Waylo Editor",
 		"subtitle": "Screen recording and editing",
 		"language": "Language",
 		"manageRecordings": "Open recordings folder"

@@ -110,14 +110,14 @@ function LaunchWindowContent() {
 					}
 				}
 			} catch (error) {
-				console.warn("Could not process Pico's global recording shortcut:", error);
+				console.warn("Could not process Waylo's global recording shortcut:", error);
 			} finally {
 				draining = false;
 				if (drainRequested && mounted) void drainPendingToggles();
 			}
 		};
 
-		void listen("pico://recording-toggle-pending", () => void drainPendingToggles())
+		void listen("waylo://recording-toggle-pending", () => void drainPendingToggles())
 			.then((removeListener) => {
 				if (!mounted) {
 					removeListener();
@@ -127,7 +127,7 @@ function LaunchWindowContent() {
 				void drainPendingToggles();
 			})
 			.catch((error) => {
-				console.warn("Could not subscribe to Pico's global recording shortcut:", error);
+				console.warn("Could not subscribe to Waylo's global recording shortcut:", error);
 			});
 
 		return () => {
@@ -140,7 +140,7 @@ function LaunchWindowContent() {
 		if (!isTauriRuntime()) return;
 		void tauriApi
 			.setTrayRecordingStatus(recording, starting || countdownActive, finalizing)
-			.catch((error) => console.warn("Could not update Pico's tray menu:", error));
+			.catch((error) => console.warn("Could not update Waylo's tray menu:", error));
 	}, [recording, starting, countdownActive, finalizing]);
 
 	const { elapsed, formatTime } = useRecordingTimer(recording, paused);

@@ -40,7 +40,7 @@ with tempfile.TemporaryFile() as server_log:
         else:
             raise TimeoutError("Vite startup timed out")
 
-        window = Gtk.Window(title="Pico cursor rendering regression")
+        window = Gtk.Window(title="Waylo cursor rendering regression")
         window.set_default_size(900, 600)
         view = WebKit2.WebView()
         window.add(view)
@@ -50,7 +50,7 @@ with tempfile.TemporaryFile() as server_log:
         def snapshot(webview, result, _data):
             try:
                 surface = webview.get_snapshot_finish(result)
-                surface.write_to_png("/tmp/pico-native-cursor-regression.png")
+                surface.write_to_png("/tmp/waylo-native-cursor-regression.png")
                 pixels = surface.get_data()
                 stride = surface.get_stride()
                 for index, frame in enumerate(outcome["results"]):

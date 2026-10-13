@@ -43,7 +43,7 @@ try {
 	/* Prepare the version pinned by the manifest. */
 }
 
-const cache = path.join(process.env.XDG_CACHE_HOME || path.join(homedir(), ".cache"), "pico-build");
+const cache = path.join(process.env.XDG_CACHE_HOME || path.join(homedir(), ".cache"), "waylo-build");
 await mkdir(cache, { recursive: true });
 const archive = path.join(cache, `chromium-${manifest.revision}.zip`);
 const checksum = async (file) => {

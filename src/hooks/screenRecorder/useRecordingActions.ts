@@ -217,7 +217,7 @@ export function useRecordingActions({
 			} catch (error) {
 				console.error("Failed to hand the recording off to the editor:", error);
 				notifyRecordingFinalizationFailure(
-					"The recording was saved, but Pico could not open it in the editor. Please try opening it from your recordings.",
+					"The recording was saved, but Waylo could not open it in the editor. Please try opening it from your recordings.",
 				);
 				return;
 			}

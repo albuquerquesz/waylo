@@ -638,6 +638,6 @@ mod tests {
     }
 
     fn tempfile_root() -> std::path::PathBuf {
-        std::env::temp_dir().join(format!("pico-test-{}", std::process::id()))
+        std::env::temp_dir().join(format!("waylo-test-{}", std::process::id()))
     }
 }

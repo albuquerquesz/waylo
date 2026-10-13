@@ -75,7 +75,7 @@ export default function App() {
 
 	useEffect(() => {
 		document.title =
-			windowType === "editor" ? t("app.editorTitle", "Pico Editor") : t("app.name", "Pico");
+			windowType === "editor" ? t("app.editorTitle", "Waylo Editor") : t("app.name", "Waylo");
 	}, [windowType, t]);
 
 	let content;
@@ -107,12 +107,12 @@ export default function App() {
 					<div className="flex items-center gap-4 rounded-2xl border border-foreground/10 bg-foreground/5 px-6 py-5 shadow-2xl shadow-black/30 backdrop-blur-xl">
 						<img
 							src={appIconSrc}
-							alt={t("app.name", "Pico")}
+							alt={t("app.name", "Waylo")}
 							className="h-12 w-12 rounded-xl"
 						/>
 						<div>
 							<h1 className="text-xl font-semibold tracking-tight">
-								{t("app.name", "Pico")}
+								{t("app.name", "Waylo")}
 							</h1>
 							<p className="text-sm text-foreground/65">
 								{t("app.subtitle", "Screen recording and editing")}

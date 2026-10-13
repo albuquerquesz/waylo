@@ -1,6 +1,6 @@
 {
 	"$schema": "https://schema.tauri.app/config/2",
-	"productName": "Pico",
+	"productName": "Waylo",
 	"version": "1.4.0",
 	"identifier": "dev.screenrecorder.desktop",
 	"build": {
@@ -15,7 +15,7 @@
 			{
 				"label": "main",
 				"url": "index.html?windowType=hud-overlay",
-				"title": "Pico",
+				"title": "Waylo",
 				"width": 860,
 				"height": 160,
 				"minWidth": 320,

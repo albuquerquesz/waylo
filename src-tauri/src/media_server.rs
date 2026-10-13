@@ -77,7 +77,7 @@ impl MediaServer {
         let thread_token = token.clone();
 
         thread::Builder::new()
-            .name("pico-media".to_owned())
+            .name("waylo-media".to_owned())
             .spawn(move || serve(listener, thread_token))
             .map_err(|error| MediaServerError::Io(error.to_string()))?;
 
@@ -146,7 +146,7 @@ fn serve(listener: TcpListener, token: String) {
             Ok(stream) => {
                 let connection_token = token.clone();
                 let _ = thread::Builder::new()
-                    .name("pico-media-client".to_owned())
+                    .name("waylo-media-client".to_owned())
                     .spawn(move || handle_connection(stream, &connection_token));
             }
             Err(error) => {

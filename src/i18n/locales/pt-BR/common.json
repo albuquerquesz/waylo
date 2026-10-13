@@ -1,7 +1,7 @@
 {
 	"app": {
-		"name": "Pico",
-		"editorTitle": "Editor do Pico",
+		"name": "Waylo",
+		"editorTitle": "Editor do Waylo",
 		"subtitle": "Gravação e edição de tela",
 		"language": "Idioma",
 		"manageRecordings": "Abrir pasta de gravações"

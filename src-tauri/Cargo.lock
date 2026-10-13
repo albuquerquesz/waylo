@@ -3040,7 +3040,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "pico"
+name = "waylo"
 version = "1.4.0"
 dependencies = [
  "ashpd",

@@ -136,7 +136,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
 
 export default function ScreenshotEditor() {
 	const imagePath = new URLSearchParams(window.location.search).get("imagePath") || "";
-	const sidecarPath = imagePath.replace(/\.png$/i, ".pico.json");
+	const sidecarPath = imagePath.replace(/\.png$/i, ".waylo.json");
 	const editedPath = imagePath.replace(/\.png$/i, "-edited.png");
 	const t = useScopedT("editor");
 	const { t: translate } = useI18n();
@@ -262,7 +262,9 @@ export default function ScreenshotEditor() {
 	useEffect(() => {
 		let active = true;
 		void Promise.all([
-			tauriApi.loadScreenshotDocument(sidecarPath),
+			tauriApi.loadScreenshotDocument(sidecarPath).catch(() =>
+				tauriApi.loadScreenshotDocument(imagePath.replace(/\.png$/i, ".pico.json")),
+			),
 			tauriApi.getLocalMediaUrl(imagePath),
 		])
 			.then(([loaded, media]) => {

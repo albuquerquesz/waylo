@@ -25,11 +25,11 @@ impl FixtureServer {
                     let request = String::from_utf8_lossy(&request[..length]);
                     if request.contains("GET /font.ttf ") {
                         std::thread::sleep(Duration::from_millis(200));
-                        let font = std::env::var("PICO_TEST_FONT").unwrap_or_else(|_| {
+                        let font = std::env::var("WAYLO_TEST_FONT").unwrap_or_else(|_| {
                             "/usr/share/fonts/liberation/LiberationSans-Regular.ttf".into()
                         });
                         let body =
-                            std::fs::read(font).expect("Set PICO_TEST_FONT to a local TTF file");
+                            std::fs::read(font).expect("Set WAYLO_TEST_FONT to a local TTF file");
                         let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: font/ttf\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
                         let _ = stream.write_all(&body);
                     } else if request.contains("GET /image.png ") {
@@ -93,7 +93,7 @@ async fn real_browser_captures_loaded_fonts_scrolled_viewport_and_cleans_up() {
     let fixture = FixtureServer::start();
     let state = WebCaptureState::default();
     let directory = tempfile::tempdir().unwrap();
-    let headless = std::env::var_os("PICO_TEST_HEADED").is_none();
+    let headless = std::env::var_os("WAYLO_TEST_HEADED").is_none();
     let preview = state
         .start_browser(
             executable(),
@@ -128,7 +128,7 @@ async fn real_browser_captures_loaded_fonts_scrolled_viewport_and_cleans_up() {
             .into_value()
             .unwrap();
         assert!(image_loaded);
-        if let Some(path) = std::env::var_os("PICO_TEST_ARTIFACTS") {
+        if let Some(path) = std::env::var_os("WAYLO_TEST_ARTIFACTS") {
             let path = PathBuf::from(path);
             std::fs::create_dir_all(&path).unwrap();
             let png = session
@@ -143,7 +143,7 @@ async fn real_browser_captures_loaded_fonts_scrolled_viewport_and_cleans_up() {
             let sample =
                 save_capture(&path, &png, &fixture.url, CaptureProfile::Desktop, None).unwrap();
             std::fs::write(path.join("source.png"), &png).unwrap();
-            std::fs::copy(sample.sidecar_path, path.join("source.pico.json")).unwrap();
+            std::fs::copy(sample.sidecar_path, path.join("source.waylo.json")).unwrap();
             use chromiumoxide::cdp::browser_protocol::emulation::SetDeviceMetricsOverrideParams;
             session
                 .page
@@ -260,7 +260,7 @@ async fn real_browser_responsive_recapture_preserves_original_and_effects() {
     let fixture = FixtureServer::start();
     let state = WebCaptureState::default();
     let directory = tempfile::tempdir().unwrap();
-    let headless = std::env::var_os("PICO_TEST_HEADED").is_none();
+    let headless = std::env::var_os("WAYLO_TEST_HEADED").is_none();
     state
         .start_browser(
             executable(),

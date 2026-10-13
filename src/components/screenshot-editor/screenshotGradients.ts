@@ -8,7 +8,7 @@ export type ScreenshotGradient = {
 	angle: number;
 };
 
-export const SCREENSHOT_CUSTOM_GRADIENTS_KEY = "pico.screenshot.customGradients";
+export const SCREENSHOT_CUSTOM_GRADIENTS_KEY = "waylo.screenshot.customGradients";
 
 export const BUILT_IN_GRADIENTS: ScreenshotGradient[] = [
 	{ id: "ocean", name: "Ocean", from: "#2563eb", to: "#9333ea", angle: 135 },

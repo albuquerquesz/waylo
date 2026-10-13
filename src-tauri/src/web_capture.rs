@@ -155,7 +155,7 @@ fn browser_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
             return Ok(development);
         }
     }
-    Err("The bundled capture browser is missing. Reinstall Pico.".into())
+    Err("The bundled capture browser is missing. Reinstall Waylo.".into())
 }
 
 async fn cancellable<T>(
@@ -229,7 +229,7 @@ impl WebCaptureState {
         let mobile = capture_profile == CaptureProfile::Iphone;
         let mut cancel = self.0.cancel.subscribe();
         let profile = tempfile::Builder::new()
-            .prefix("pico-web-")
+            .prefix("waylo-web-")
             .tempdir()
             .map_err(|e| e.to_string())?;
         let config = BrowserConfig::builder()
@@ -422,7 +422,7 @@ fn save_capture(
         .as_nanos();
     let name = format!("WebScreenshot-{stamp}");
     let original = directory.join(format!("{name}.png"));
-    let sidecar = directory.join(format!("{name}.pico.json"));
+    let sidecar = directory.join(format!("{name}.waylo.json"));
     let (width, height, density) = profile.dimensions();
     let (pixel_width, pixel_height) = profile.pixels();
     let mut frame = request.map(|request| request.frame.clone()).unwrap_or_else(|| serde_json::json!({
@@ -469,7 +469,7 @@ pub fn open_window(app: &tauri::AppHandle) -> Result<(), String> {
         "web-capture",
         tauri::WebviewUrl::App("index.html?windowType=web-capture".into()),
     )
-    .title("Pico • Capturar site")
+    .title("Waylo • Capturar site")
     .inner_size(560.0, 360.0)
     .min_inner_size(420.0, 320.0)
     .resizable(true)
@@ -494,7 +494,7 @@ pub fn open_editor(app: &tauri::AppHandle, result: &ScreenshotCaptureResult) -> 
             .into(),
         ),
     )
-    .title("Pico • Screenshot Editor")
+    .title("Waylo • Screenshot Editor")
     .inner_size(1200.0, 820.0)
     .resizable(true)
     .build()

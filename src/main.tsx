@@ -29,7 +29,7 @@ function UnsupportedRuntime() {
 			<div className="max-w-md rounded-2xl border border-foreground/10 bg-foreground/5 px-6 py-5 text-center shadow-2xl shadow-black/30 backdrop-blur-xl">
 				<h1 className="text-xl font-semibold tracking-tight">Hyprland is required</h1>
 				<p className="mt-2 text-sm text-foreground/65">
-					Pico runs exclusively as a Tauri desktop app inside a Hyprland
+					Waylo runs exclusively as a Tauri desktop app inside a Hyprland
 					Wayland session.
 				</p>
 			</div>
