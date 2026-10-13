@@ -31,7 +31,7 @@ use protocol::vicinae_hotkey::{vicinae_hotkey_manager_v1, vicinae_hotkey_v1};
 
 const APP_ID: &str = "dev.waylo.shortcuts";
 const PRINT_KEYSYM: u32 = 0xff61; // XKB_KEY_Print
-const R_KEYSYM: u32 = 0x72; // XKB_KEY_r, with Ctrl+Shift modifiers
+const R_KEYSYM: u32 = 0x72; // XKB_KEY_r
 const RECORDING_TOGGLE_EVENT: &str = "waylo://recording-toggle-pending";
 const SERVICE_LOCK_FILE_NAME: &str = "waylo-resident-shortcuts.lock";
 const LEGACY_LOCK_FILE_NAME: &str = "waylo-screenshot-shortcuts.lock";
@@ -176,7 +176,7 @@ fn binding_for(action: ShortcutAction) -> (u32, vicinae_hotkey_manager_v1::Modif
             ctrl | vicinae_hotkey_manager_v1::Modifiers::Shift,
         ),
         ShortcutAction::ToggleRecording => {
-            (R_KEYSYM, ctrl | vicinae_hotkey_manager_v1::Modifiers::Shift)
+            (R_KEYSYM, vicinae_hotkey_manager_v1::Modifiers::Alt)
         }
     }
 }
@@ -185,7 +185,7 @@ fn shortcut_label(action: ShortcutAction) -> &'static str {
     match action {
         ShortcutAction::FullScreen => "Ctrl+Print",
         ShortcutAction::Area => "Ctrl+Shift+Print",
-        ShortcutAction::ToggleRecording => "Ctrl+Shift+R",
+        ShortcutAction::ToggleRecording => "Alt+R",
     }
 }
 
@@ -460,12 +460,13 @@ mod tests {
     fn shortcuts_match_the_three_global_actions() {
         let ctrl = super::vicinae_hotkey_manager_v1::Modifiers::Ctrl;
         let shift = super::vicinae_hotkey_manager_v1::Modifiers::Shift;
+        let alt = super::vicinae_hotkey_manager_v1::Modifiers::Alt;
 
         assert_eq!(binding_for(ShortcutAction::FullScreen), (0xff61, ctrl));
         assert_eq!(binding_for(ShortcutAction::Area), (0xff61, ctrl | shift));
         assert_eq!(
             binding_for(ShortcutAction::ToggleRecording),
-            (0x72, ctrl | shift)
+            (0x72, alt)
         );
     }
 
