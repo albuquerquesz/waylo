@@ -235,7 +235,7 @@ The bundle is written to `src-tauri/target/release/bundle/appimage/`.
 4. Start recording.
 5. Stop recording to open the editor.
 
-Right-click the tray icon to open the recorder, start or stop recording, capture the full screen or a selected area, or quit Waylo. `Ctrl+Shift+R` toggles recording globally; the HUD appears while a recording is active. Hiding the HUD does not stop recording or quit Waylo.
+Right-click the tray icon to open the recorder, start or stop recording, capture the full screen or a selected area, or quit Waylo. `Alt+R` toggles recording globally; the HUD appears while a recording is active. Hiding the HUD does not stop recording or quit Waylo.
 
 ## Screenshot
 
@@ -248,7 +248,7 @@ waylo screenshot --area   # select an area
 
 Each capture is stored under `~/Pictures/Waylo/Screenshots`, copied to the Wayland clipboard when `wl-copy` is available, and opened in the Screenshot Editor. The original PNG remains untouched; annotations and frame settings autosave to a neighboring `.waylo.json` file, and the composed image is written as `Screenshot-*-edited.png`.
 
-On Hyprland 0.56 or newer, Waylo registers three global shortcuts when it starts: `Ctrl+Print` captures the full screen, `Ctrl+Shift+Print` selects an area, and `Ctrl+Shift+R` toggles recording. Waylo adds itself to XDG Autostart on first launch, so the tray and shortcuts return at login. No Hyprland bind is required. If the compositor rejects a shortcut because it is already in use, Waylo reports that and the CLI commands above remain available.
+On Hyprland 0.56 or newer, Waylo registers three global shortcuts when it starts: `Ctrl+Print` captures the full screen, `Ctrl+Shift+Print` selects an area, and `Alt+R` toggles recording. Waylo adds itself to XDG Autostart on first launch, so the tray and shortcuts return at login. No Hyprland bind is required. If the compositor rejects a shortcut because it is already in use, Waylo reports that and the CLI commands above remain available.
 
 Older Hyprland versions can still use manual binds:
 
