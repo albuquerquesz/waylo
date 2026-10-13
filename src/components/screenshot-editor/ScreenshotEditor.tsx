@@ -262,9 +262,7 @@ export default function ScreenshotEditor() {
 	useEffect(() => {
 		let active = true;
 		void Promise.all([
-			tauriApi.loadScreenshotDocument(sidecarPath).catch(() =>
-				tauriApi.loadScreenshotDocument(imagePath.replace(/\.png$/i, ".pico.json")),
-			),
+			tauriApi.loadScreenshotDocument(sidecarPath),
 			tauriApi.getLocalMediaUrl(imagePath),
 		])
 			.then(([loaded, media]) => {

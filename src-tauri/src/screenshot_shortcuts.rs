@@ -34,8 +34,8 @@ const PRINT_KEYSYM: u32 = 0xff61; // XKB_KEY_Print
 const R_KEYSYM: u32 = 0x72; // XKB_KEY_r, with Ctrl+Shift modifiers
 const RECORDING_TOGGLE_EVENT: &str = "waylo://recording-toggle-pending";
 const SERVICE_LOCK_FILE_NAME: &str = "waylo-resident-shortcuts.lock";
-const LEGACY_LOCK_FILE_NAME: &str = "pico-screenshot-shortcuts.lock";
-const DESKTOP_FILE_NAME: &str = "dev.pico.screenshot-shortcuts.desktop";
+const LEGACY_LOCK_FILE_NAME: &str = "waylo-screenshot-shortcuts.lock";
+const DESKTOP_FILE_NAME: &str = "dev.waylo.screenshot-shortcuts.desktop";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShortcutAction {
@@ -426,12 +426,6 @@ fn is_waylo_managed_autostart(contents: &str) -> bool {
             && contents
                 .lines()
                 .any(|line| line.starts_with("Exec=") && line.ends_with(" --shortcut-daemon")))
-        || contents.contains("X-Pico-Autostart=true\n")
-        || (contents.contains("Name=Pico Screenshot Shortcuts\n")
-            && contents.contains("Comment=Enable Pico screenshot shortcuts in Hyprland\n")
-            && contents
-                .lines()
-                .any(|line| line.starts_with("Exec=") && line.ends_with(" --shortcut-daemon")))
 }
 
 fn desktop_exec_argument(path: &Path) -> String {
@@ -496,11 +490,8 @@ mod tests {
 
     #[test]
     fn auto_start_migrates_only_generated_entries() {
-        let previous_entry = "[Desktop Entry]\nType=Application\nName=Pico Screenshot Shortcuts\nComment=Enable Pico screenshot shortcuts in Hyprland\nExec=\"/opt/Pico\" --shortcut-daemon\n";
+        let previous_entry = "[Desktop Entry]\nType=Application\nName=Waylo Screenshot Shortcuts\nComment=Enable Waylo screenshot shortcuts in Hyprland\nExec=\"/opt/Waylo\" --shortcut-daemon\n";
         assert!(is_waylo_managed_autostart(previous_entry));
-        assert!(is_waylo_managed_autostart(
-            "[Desktop Entry]\nName=Pico\nX-Pico-Autostart=true\n"
-        ));
         assert!(is_waylo_managed_autostart(
             "[Desktop Entry]\nName=Waylo\nX-Waylo-Autostart=true\n"
         ));
