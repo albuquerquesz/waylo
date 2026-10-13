@@ -49,17 +49,9 @@ Every edit autosaves. The original PNG stays untouched; the composed result land
 
 Waylo emphasizes activity with zoom suggestions, smooths cursor movement, adds motion effects, and places the final composition inside a styled frame with wallpapers, colors, gradients, blur, padding, and shadows.
 
-<p>
-  <img src="./docs/media/feature1.gif" width="450" alt="Waylo cursor and zoom demo">
-</p>
-
 ## Dynamic webcam bubble overlays
 
 Add webcam footage as an overlay bubble, position it with presets or custom coordinates, mirror it, control shadow and roundness, and make it react to zoom so it stays balanced during motion.
-
-<p>
-  <img src="./docs/media/feature2.gif" width="450" alt="Waylo webcam overlay demo">
-</p>
 
 ## Timeline editing built for demos
 
@@ -354,7 +346,5 @@ Waylo is licensed under the **AGPL 3.0**.
 ---
 
 # Credits
-
-Waylo is a fork of [Recordly](https://github.com/webadderallorg/Recordly) by [@webadderall](https://x.com/webadderall), refocused on Hyprland and extended with a resident tray, global shortcuts, and the Screenshot Editor. Recordly itself started as a fork of [OpenScreen](https://github.com/siddharthvaddem/openscreen).
 
 Maintained by [@albuquerquesz](https://github.com/albuquerquesz).
