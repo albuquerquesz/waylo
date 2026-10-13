@@ -1,5 +1,3 @@
-Language: EN | [简中](README.zh-CN.md)
-
 <p align="center">
   <img width="220" alt="Waylo logo" src="docs/brand/waylo/logo.png" />
 </p>
