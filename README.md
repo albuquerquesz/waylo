@@ -174,7 +174,7 @@ Web capture uses a separate temporary browser profile. Scroll, dismiss cookie ba
 
 Prebuilt AppImages are published at:
 
-https://github.com/albuquerquesz/pico/releases
+https://github.com/albuquerquesz/waylo/releases
 
 Make the AppImage executable and place it on your `PATH` (for example `~/.local/bin/waylo`) so the `waylo` CLI and the desktop entry both work.
 
@@ -201,8 +201,8 @@ Node.js, npm, and a Rust toolchain, plus the Tauri Linux build dependencies for 
 ### Steps
 
 ```bash
-git clone https://github.com/albuquerquesz/pico.git
-cd pico
+git clone https://github.com/albuquerquesz/waylo.git
+cd waylo
 npm install
 npm run desktop:dev
 ```
@@ -341,7 +341,7 @@ See `CONTRIBUTING.md` for guidelines.
 
 Bug reports and feature requests:
 
-https://github.com/albuquerquesz/pico/issues
+https://github.com/albuquerquesz/waylo/issues
 
 Pull requests are welcome.
 
