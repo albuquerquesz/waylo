@@ -1,5 +1,5 @@
 ---
-description: Commit app changes in parts and refresh the local Pico AppImage
+description: Commit app changes in parts and refresh the local Waylo AppImage
 alwaysApply: true
 ---
 
@@ -9,9 +9,9 @@ After changing code or assets that ship in the desktop app (`src/`, `src-tauri/`
 
 1. Split the work into small commits (implementation, asset/docs metadata, tests, docs). English conventional commits via HEREDOC. Do not push unless the user asks.
 2. Build: `NO_STRIP=1 APPIMAGE_EXTRACT_AND_RUN=1 npm run desktop:build`
-3. Backup `~/.local/bin/pico` to `~/.local/bin/pico.before-update-YYYYMMDD-HHMMSS.AppImage`.
-4. Install the new bundle: `install -m 755 src-tauri/target/release/bundle/appimage/Pico_*_amd64.AppImage ~/.local/bin/pico`
-5. Restart Pico. The running process keeps the old inode until it exits. Relaunch with the session Wayland env (`WAYLAND_DISPLAY`, `DISPLAY`, `XDG_RUNTIME_DIR`, `DBUS_SESSION_BUS_ADDRESS`).
+3. Backup `~/.local/bin/waylo` to `~/.local/bin/waylo.before-update-YYYYMMDD-HHMMSS.AppImage`.
+4. Install the new bundle: `install -m 755 src-tauri/target/release/bundle/appimage/Waylo_*_amd64.AppImage ~/.local/bin/waylo`
+5. Restart Waylo. The running process keeps the old inode until it exits. Relaunch with the session Wayland env (`WAYLAND_DISPLAY`, `DISPLAY`, `XDG_RUNTIME_DIR`, `DBUS_SESSION_BUS_ADDRESS`).
 
 Do not rebuild the AppImage for docs-only, test-only, or agent-rule edits. Still commit those in parts.
 

@@ -1,7 +1,7 @@
 Language: EN | [简中](README.zh-CN.md)
 
 <p align="center">
-  <img width="220" alt="Pico logo" src="docs/brand/pico/logo.png" />
+  <img width="220" alt="Waylo logo" src="docs/brand/waylo/logo.png" />
 </p>
 
 <p align="center">
@@ -11,19 +11,19 @@ Language: EN | [简中](README.zh-CN.md)
 
 ### Record, capture, and polish. Without leaving Hyprland.
 
-**Pico** is an open-source screen recorder and screenshot editor built only for **Linux with Hyprland and Wayland**. Record a demo, grab a screenshot, and ship it with auto-zooms, a styled frame, and annotations, all from one tray icon.
+**Waylo** is an open-source screen recorder and screenshot editor built only for **Linux with Hyprland and Wayland**. Record a demo, grab a screenshot, and ship it with auto-zooms, a styled frame, and annotations, all from one tray icon.
 
 **Accepting PRs.**
 
-<img width="1280" height="720" alt="Pico editor exporting a demo video" src="https://github.com/user-attachments/assets/e6d68606-5fc0-4f70-99cd-7521982dc13b" />
+<img width="1280" height="720" alt="Waylo editor exporting a demo video" src="https://github.com/user-attachments/assets/e6d68606-5fc0-4f70-99cd-7521982dc13b" />
 
 ---
 
-## What is Pico?
+## What is Waylo?
 
-Pico lives in your tray. One shortcut starts a recording; another captures a screenshot straight into an editor. When you stop, the footage opens in a timeline where you add zooms, smooth the cursor, drop it into a styled background, and export an MP4 or GIF. No motion designer, no second app.
+Waylo lives in your tray. One shortcut starts a recording; another captures a screenshot straight into an editor. When you stop, the footage opens in a timeline where you add zooms, smooth the cursor, drop it into a styled background, and export an MP4 or GIF. No motion designer, no second app.
 
-Pico runs exclusively on **Linux with Hyprland and Wayland**. Other desktop environments, X11 sessions, macOS, and Windows are unsupported.
+Waylo runs exclusively on **Linux with Hyprland and Wayland**. Other desktop environments, X11 sessions, macOS, and Windows are unsupported.
 
 Under the hood, the Tauri runtime uses the XDG ScreenCast portal, PipeWire, and GStreamer. It supports monitor, window, and `slurp` region capture, separate microphone and system-audio sidecars, pause/resume, and Hyprland cursor telemetry.
 
@@ -47,10 +47,10 @@ Every edit autosaves. The original PNG stays untouched; the composed result land
 
 ## Auto-zooms, cursor polish, and styled frames
 
-Pico emphasizes activity with zoom suggestions, smooths cursor movement, adds motion effects, and places the final composition inside a styled frame with wallpapers, colors, gradients, blur, padding, and shadows.
+Waylo emphasizes activity with zoom suggestions, smooths cursor movement, adds motion effects, and places the final composition inside a styled frame with wallpapers, colors, gradients, blur, padding, and shadows.
 
 <p>
-  <img src="./docs/media/feature1.gif" width="450" alt="Pico cursor and zoom demo">
+  <img src="./docs/media/feature1.gif" width="450" alt="Waylo cursor and zoom demo">
 </p>
 
 ## Dynamic webcam bubble overlays
@@ -58,7 +58,7 @@ Pico emphasizes activity with zoom suggestions, smooths cursor movement, adds mo
 Add webcam footage as an overlay bubble, position it with presets or custom coordinates, mirror it, control shadow and roundness, and make it react to zoom so it stays balanced during motion.
 
 <p>
-  <img src="./docs/media/feature2.gif" width="450" alt="Pico webcam overlay demo">
+  <img src="./docs/media/feature2.gif" width="450" alt="Waylo webcam overlay demo">
 </p>
 
 ## Timeline editing built for demos
@@ -66,7 +66,7 @@ Add webcam footage as an overlay bubble, position it with presets or custom coor
 Drag-and-drop timeline tools for zooms, trims, speed regions, annotations, extra audio regions, and crop-aware edits. Save and reopen work as `.project` files.
 
 <p>
-  <img width="450" alt="Pico timeline editor" src="https://github.com/user-attachments/assets/3692bd8f-7b8d-4a93-b696-d17c828487ea" />
+  <img width="450" alt="Waylo timeline editor" src="https://github.com/user-attachments/assets/3692bd8f-7b8d-4a93-b696-d17c828487ea" />
 </p>
 
 ---
@@ -84,16 +84,16 @@ Drag-and-drop timeline tools for zooms, trims, speed regions, annotations, extra
 
 ### Screenshots
 
-- Full-screen and area capture from the tray, global shortcuts, or the `pico screenshot` CLI
+- Full-screen and area capture from the tray, global shortcuts, or the `waylo screenshot` CLI
 - **Capturar site** in the tray opens an interactive bundled Chromium preview. Capture the visible section at 1280 × 832 CSS pixels with 2× density, after fonts and visible images load.
 - Web captures open in a MacBook mockup and default to a 1920 px PNG for publication. Choose **Original** to keep the full composition; copying, exporting, and autosave share the selected size.
 - Prefers `grim` on Hyprland, with the XDG Screenshot portal as fallback
 - Copies each capture to the Wayland clipboard
 - Screenshot Editor with annotations, gradients, 3D tilt, padding, and shadow
-- Autosave to a `.pico.json` sidecar plus a composed `-edited.png`
+- Autosave to a `.waylo.json` sidecar plus a composed `-edited.png`
 - Pixel-perfect source composition with supersampled effects
 
-Web capture uses a separate temporary browser profile. Scroll, dismiss cookie banners, and return to Pico to capture. Personal browser sessions are not imported. Only the visible viewport is captured; text size depends on the site's layout, while 2× density improves edge definition. See [web capture packaging and validation](docs/screenshot-web-capture.md).
+Web capture uses a separate temporary browser profile. Scroll, dismiss cookie banners, and return to Waylo to capture. Personal browser sessions are not imported. Only the visible viewport is captured; text size depends on the site's layout, while 2× density improves edge definition. See [web capture packaging and validation](docs/screenshot-web-capture.md).
 
 ### Timeline and Editing
 
@@ -155,15 +155,15 @@ Web capture uses a separate temporary browser profile. Scroll, dismiss cookie ba
 # Screenshots
 
 <p align="center">
-  <img src="https://i.postimg.cc/8CrQtGJf/Screenshot-2026-04-30-at-5-11-52-pm.png" width="700" alt="Pico recording interface">
+  <img src="https://i.postimg.cc/8CrQtGJf/Screenshot-2026-04-30-at-5-11-52-pm.png" width="700" alt="Waylo recording interface">
 </p>
 
 <p align="center">
-  <img src="https://i.postimg.cc/pLSMfrTM/Screenshot-2026-04-30-at-5-11-45-pm.png" width="700" alt="Pico editor">
+  <img src="https://i.postimg.cc/pLSMfrTM/Screenshot-2026-04-30-at-5-11-45-pm.png" width="700" alt="Waylo editor">
 </p>
 
 <p align="center">
-  <img src="https://i.postimg.cc/Zn9VY6bg/Screenshot-2026-03-18-at-6-32-59-pm.png" width="700" alt="Pico timeline">
+  <img src="https://i.postimg.cc/Zn9VY6bg/Screenshot-2026-03-18-at-6-32-59-pm.png" width="700" alt="Waylo timeline">
 </p>
 
 ---
@@ -176,11 +176,11 @@ Prebuilt AppImages are published at:
 
 https://github.com/albuquerquesz/pico/releases
 
-Make the AppImage executable and place it on your `PATH` (for example `~/.local/bin/pico`) so the `pico` CLI and the desktop entry both work.
+Make the AppImage executable and place it on your `PATH` (for example `~/.local/bin/waylo`) so the `waylo` CLI and the desktop entry both work.
 
 ## Arch Linux + Hyprland runtime dependencies
 
-The Wayland capture path intentionally uses system multimedia components. Install the portal, PipeWire session manager, GStreamer plugins, and the screenshot tools before launching Pico:
+The Wayland capture path intentionally uses system multimedia components. Install the portal, PipeWire session manager, GStreamer plugins, and the screenshot tools before launching Waylo:
 
 ```bash
 sudo pacman -S xdg-desktop-portal xdg-desktop-portal-hyprland \
@@ -229,32 +229,32 @@ The bundle is written to `src-tauri/target/release/bundle/appimage/`.
 
 ## Record
 
-1. Launch Pico. It starts in the background with a tray icon.
+1. Launch Waylo. It starts in the background with a tray icon.
 2. Right-click the icon and choose **Abrir gravador**.
 3. Select a screen or window and configure audio options.
 4. Start recording.
 5. Stop recording to open the editor.
 
-Right-click the tray icon to open the recorder, start or stop recording, capture the full screen or a selected area, or quit Pico. `Ctrl+Shift+R` toggles recording globally; the HUD appears while a recording is active. Hiding the HUD does not stop recording or quit Pico.
+Right-click the tray icon to open the recorder, start or stop recording, capture the full screen or a selected area, or quit Waylo. `Ctrl+Shift+R` toggles recording globally; the HUD appears while a recording is active. Hiding the HUD does not stop recording or quit Waylo.
 
 ## Screenshot
 
 Screenshots run independently of recording and never interrupt an active session:
 
 ```bash
-pico screenshot          # full screen
-pico screenshot --area   # select an area
+waylo screenshot          # full screen
+waylo screenshot --area   # select an area
 ```
 
-Each capture is stored under `~/Pictures/Pico/Screenshots`, copied to the Wayland clipboard when `wl-copy` is available, and opened in the Screenshot Editor. The original PNG remains untouched; annotations and frame settings autosave to a neighboring `.pico.json` file, and the composed image is written as `Screenshot-*-edited.png`.
+Each capture is stored under `~/Pictures/Waylo/Screenshots`, copied to the Wayland clipboard when `wl-copy` is available, and opened in the Screenshot Editor. The original PNG remains untouched; annotations and frame settings autosave to a neighboring `.waylo.json` file, and the composed image is written as `Screenshot-*-edited.png`.
 
-On Hyprland 0.56 or newer, Pico registers three global shortcuts when it starts: `Ctrl+Print` captures the full screen, `Ctrl+Shift+Print` selects an area, and `Ctrl+Shift+R` toggles recording. Pico adds itself to XDG Autostart on first launch, so the tray and shortcuts return at login. No Hyprland bind is required. If the compositor rejects a shortcut because it is already in use, Pico reports that and the CLI commands above remain available.
+On Hyprland 0.56 or newer, Waylo registers three global shortcuts when it starts: `Ctrl+Print` captures the full screen, `Ctrl+Shift+Print` selects an area, and `Ctrl+Shift+R` toggles recording. Waylo adds itself to XDG Autostart on first launch, so the tray and shortcuts return at login. No Hyprland bind is required. If the compositor rejects a shortcut because it is already in use, Waylo reports that and the CLI commands above remain available.
 
 Older Hyprland versions can still use manual binds:
 
 ```ini
-bind = $mainMod, S, exec, pico screenshot
-bind = $mainMod SHIFT, S, exec, pico screenshot --area
+bind = $mainMod, S, exec, waylo screenshot
+bind = $mainMod SHIFT, S, exec, waylo screenshot --area
 ```
 
 ## Edit
@@ -283,7 +283,7 @@ Adjust quality, GIF frame rate, GIF looping, and output size before export.
 
 ### Cursor capture
 
-Pico renders a polished cursor overlay on top of the recording. Cursor telemetry is sampled through `hyprctl` and persisted beside the recording.
+Waylo renders a polished cursor overlay on top of the recording. Cursor telemetry is sampled through `hyprctl` and persisted beside the recording.
 
 ### System audio
 
@@ -293,7 +293,7 @@ Requires PipeWire.
 
 # How It Works
 
-Pico combines a Hyprland capture layer with a renderer-driven editor and export pipeline.
+Waylo combines a Hyprland capture layer with a renderer-driven editor and export pipeline.
 
 **Capture**
 - Tauri coordinates the Hyprland desktop application
@@ -315,7 +315,7 @@ Pico combines a Hyprland capture layer with a renderer-driven editor and export 
 
 **Projects**
 - `.project` files store the source media path plus editor state so work can be reopened later
-- `.pico.json` sidecars store screenshot edits next to the original PNG
+- `.waylo.json` sidecars store screenshot edits next to the original PNG
 
 ---
 
@@ -349,12 +349,12 @@ Pull requests are welcome.
 
 # License
 
-Pico is licensed under the **AGPL 3.0**.
+Waylo is licensed under the **AGPL 3.0**.
 
 ---
 
 # Credits
 
-Pico is a fork of [Recordly](https://github.com/webadderallorg/Recordly) by [@webadderall](https://x.com/webadderall), refocused on Hyprland and extended with a resident tray, global shortcuts, and the Screenshot Editor. Recordly itself started as a fork of [OpenScreen](https://github.com/siddharthvaddem/openscreen).
+Waylo is a fork of [Recordly](https://github.com/webadderallorg/Recordly) by [@webadderall](https://x.com/webadderall), refocused on Hyprland and extended with a resident tray, global shortcuts, and the Screenshot Editor. Recordly itself started as a fork of [OpenScreen](https://github.com/siddharthvaddem/openscreen).
 
 Maintained by [@albuquerquesz](https://github.com/albuquerquesz).

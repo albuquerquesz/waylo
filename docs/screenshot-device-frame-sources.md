@@ -1,6 +1,6 @@
 # Screenshot device frame sources
 
-Pico’s screenshot editor wraps captures in official Apple Product Bezel PNGs (MacBook / iPhone).
+Waylo’s screenshot editor wraps captures in official Apple Product Bezel PNGs (MacBook / iPhone).
 
 ## 1. Apple Product Bezels (current)
 
@@ -14,7 +14,7 @@ Pico’s screenshot editor wraps captures in official Apple Product Bezel PNGs (
 
 **Canvas integration:** `DeviceTemplate` holds frame size, screen cutout rect, and `chromeSrc`. [`loadDeviceChrome`](../src/components/screenshot-editor/screenshotDevices.ts) loads the PNG. [`paintDeviceContent`](../src/components/screenshot-editor/screenshotCanvas.ts) draws native screenshot pixels at integer coordinates, clips them to the full device screen, then draws the bezel on top. Both devices use fill placement with bounded crop positions. The screenshot starts at the top and centered horizontally; Navigate drags the crop, with undo/redo and autosave after release. Legacy letterboxed documents migrate on load.
 
-**Reference behavior:** Inspection of [Shots](https://shots.so/) on 2026-10-03 confirmed a proportional cover fit, a device-screen mask, and initial top alignment. Pico follows that framing while sizing the device around the source pixels instead of enlarging the screenshot to a fixed screen resolution. The screenshot's visible interior remains pixel-identical in flat PNG exports; the bezel masks the notch and curved screen edges. Perspective still requires resampling.
+**Reference behavior:** Inspection of [Shots](https://shots.so/) on 2026-10-03 confirmed a proportional cover fit, a device-screen mask, and initial top alignment. Waylo follows that framing while sizing the device around the source pixels instead of enlarging the screenshot to a fixed screen resolution. The screenshot's visible interior remains pixel-identical in flat PNG exports; the bezel masks the notch and curved screen edges. Perspective still requires resampling.
 
 **Refresh:** See [`src/assets/device-frames/README.md`](../src/assets/device-frames/README.md) and [`scripts/measure-device-bezel.mjs`](../scripts/measure-device-bezel.mjs).
 
