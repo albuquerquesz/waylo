@@ -11,12 +11,6 @@
 
 **Waylo** is an open-source screen recorder and screenshot editor built only for **Linux with Hyprland and Wayland**. Record a demo, grab a screenshot, and ship it with auto-zooms, a styled frame, and annotations, all from one tray icon.
 
-**Accepting PRs.**
-
-<img width="1280" height="720" alt="Waylo editor exporting a demo video" src="https://github.com/user-attachments/assets/e6d68606-5fc0-4f70-99cd-7521982dc13b" />
-
----
-
 ## What is Waylo?
 
 Waylo lives in your tray. One shortcut starts a recording; another captures a screenshot straight into an editor. When you stop, the footage opens in a timeline where you add zooms, smooth the cursor, drop it into a styled background, and export an MP4 or GIF. No motion designer, no second app.
