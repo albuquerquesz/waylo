@@ -199,6 +199,51 @@ pub fn write_export(path: &Path, bytes: &[u8]) -> Result<(), AppError> {
     atomic_write(path, bytes)
 }
 
+pub fn copy_background_asset(
+    sidecar_path: &Path,
+    source_path: &Path,
+) -> Result<String, AppError> {
+    let sidecar_name = sidecar_path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or_else(|| AppError::Storage("invalid screenshot sidecar path".into()))?;
+    let stem = sidecar_name
+        .strip_suffix(".waylo.json")
+        .ok_or_else(|| AppError::Storage("invalid screenshot sidecar name".into()))?;
+    let source = source_path
+        .canonicalize()
+        .map_err(|error| AppError::Storage(error.to_string()))?;
+    if !source.is_file() {
+        return Err(AppError::Storage("background source is not a file".into()));
+    }
+    let extension = source
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .filter(|extension| {
+            matches!(
+                extension.to_ascii_lowercase().as_str(),
+                "png" | "jpg" | "jpeg" | "webp" | "avif"
+            )
+        })
+        .ok_or_else(|| AppError::Storage("unsupported background image format".into()))?;
+    let assets_name = format!("{stem}.assets");
+    let assets_dir = sidecar_path
+        .parent()
+        .unwrap_or_else(|| Path::new("."))
+        .join(&assets_name);
+    fs::create_dir_all(&assets_dir).map_err(|error| AppError::Storage(error.to_string()))?;
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|error| AppError::Storage(error.to_string()))?
+        .as_nanos();
+    let file_name = format!("background-{stamp}.{}", extension.to_ascii_lowercase());
+    let destination = assets_dir.join(&file_name);
+    let bytes = fs::read(source).map_err(|error| AppError::Storage(error.to_string()))?;
+    atomic_write(&destination, &bytes)?;
+    // Retain earlier versions so screenshot history can undo background changes.
+    Ok(format!("local:{assets_name}/{file_name}"))
+}
+
 pub fn open_editor(app: &tauri::AppHandle, image_path: &str) -> Result<(), AppError> {
     let url = format!(
         "index.html?windowType=screenshot-editor&imagePath={}",

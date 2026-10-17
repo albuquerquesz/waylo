@@ -815,6 +815,17 @@ pub fn save_screenshot_document(path: String, document: Value) -> Result<(), App
 }
 
 #[tauri::command]
+pub fn copy_screenshot_background(
+    sidecar_path: String,
+    source_path: String,
+) -> Result<String, AppError> {
+    screenshot::copy_background_asset(
+        Path::new(&sidecar_path),
+        Path::new(&source_path),
+    )
+}
+
+#[tauri::command]
 pub fn copy_screenshot_png(bytes: Vec<u8>) -> Result<(), AppError> {
     screenshot::copy_to_clipboard(&bytes)
 }

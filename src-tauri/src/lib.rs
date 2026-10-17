@@ -70,6 +70,7 @@ pub fn run() {
     }
 
     let result = builder
+        .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
         .manage(web_capture::WebCaptureState::default())
         .manage(hud_window::HudWindowState::default())
@@ -179,6 +180,7 @@ pub fn run() {
             hud_window::resize_hud_popover,
             commands::load_screenshot_document,
             commands::save_screenshot_document,
+            commands::copy_screenshot_background,
             commands::copy_screenshot_png,
             commands::export_screenshot_png,
             commands::prepare_screenshot_png,

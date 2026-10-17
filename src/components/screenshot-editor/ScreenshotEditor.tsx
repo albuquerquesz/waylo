@@ -24,7 +24,10 @@ import { tauriApi } from "../../lib/tauriApi";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { GradientPicker } from "./GradientPicker";
 import { ImageBackgroundPicker } from "./ImageBackgroundPicker";
-import { loadScreenshotBackgroundImage } from "./screenshotBackgrounds";
+import {
+	loadScreenshotBackgroundImage,
+	screenshotBackgroundLoadUrl,
+} from "./screenshotBackgrounds";
 import {
 	canvasSizeForDocument,
 	drawScreenshotDocument,
@@ -178,7 +181,14 @@ export default function ScreenshotEditor() {
 	useEffect(() => {
 		if (!backgroundSrc) return;
 		let active = true;
-		void loadScreenshotBackgroundImage(backgroundSrc)
+		let loadUrl: string;
+		try {
+			loadUrl = screenshotBackgroundLoadUrl(backgroundSrc, imagePath);
+		} catch (error) {
+			setMessage(String(error));
+			return;
+		}
+		void loadScreenshotBackgroundImage(backgroundSrc, loadUrl)
 			.then(() => {
 				if (active) setBackgroundEpoch((value) => value + 1);
 			})
@@ -188,7 +198,7 @@ export default function ScreenshotEditor() {
 		return () => {
 			active = false;
 		};
-	}, [backgroundSrc]);
+	}, [backgroundSrc, imagePath]);
 
 	const clearPreview = useCallback(() => {
 		if (previewFrameRef.current !== null) {
@@ -549,7 +559,11 @@ export default function ScreenshotEditor() {
 			exportCanvasRef.current = canvas;
 		}
 		if (document.frame.background.kind === "image") {
-			await loadScreenshotBackgroundImage(document.frame.background.src);
+			const src = document.frame.background.src;
+			await loadScreenshotBackgroundImage(
+				src,
+				screenshotBackgroundLoadUrl(src, imagePath),
+			);
 		}
 		// Publication starts from the native composition, without an intermediate downsample.
 		drawScreenshotDocument(
@@ -834,7 +848,12 @@ export default function ScreenshotEditor() {
 					/>
 				</label>
 				<GradientPicker background={document.frame.background} dispatch={dispatch} />
-				<ImageBackgroundPicker background={document.frame.background} dispatch={dispatch} />
+				<ImageBackgroundPicker
+					background={document.frame.background}
+					dispatch={dispatch}
+					imagePath={imagePath}
+					sidecarPath={sidecarPath}
+				/>
 				<label className="ml-2 flex items-center gap-2">
 					{t("screenshot.device")}
 					<select

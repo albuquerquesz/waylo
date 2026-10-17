@@ -223,6 +223,10 @@ export type TauriApi = {
 	loadScreenshotDocument: (path: string) => Promise<ScreenshotDocument>;
 	saveScreenshotDocument: (path: string, document: ScreenshotDocument) => Promise<void>;
 	copyScreenshotPng: (bytes: Uint8Array) => Promise<void>;
+	copyScreenshotBackground: (
+		sidecarPath: string,
+		sourcePath: string,
+	) => Promise<string>;
 	exportScreenshotPng: (bytes: Uint8Array, path: string) => Promise<string>;
 	prepareScreenshotPng: (bytes: Uint8Array, width: 1920) => Promise<Uint8Array>;
 	startWebCapture: (
@@ -306,6 +310,8 @@ export const tauriApi: TauriApi = {
 	saveScreenshotDocument: (path, document) =>
 		invoke("save_screenshot_document", { path, document }),
 	copyScreenshotPng: (bytes) => invoke("copy_screenshot_png", { bytes: Array.from(bytes) }),
+	copyScreenshotBackground: (sidecarPath, sourcePath) =>
+		invoke("copy_screenshot_background", { sidecarPath, sourcePath }),
 	exportScreenshotPng: (bytes, path) =>
 		invoke("export_screenshot_png", { bytes: Array.from(bytes), path }),
 	prepareScreenshotPng: async (bytes, width) =>

@@ -1,10 +1,14 @@
 import { ImageIcon, UploadSimpleIcon } from "@phosphor-icons/react";
-import { useRef, useState, type Dispatch } from "react";
+import { open } from "@tauri-apps/plugin-dialog";
+import { useState, type Dispatch } from "react";
 import { useScopedT } from "../../contexts/I18nContext";
-import type { ScreenshotDocument } from "../../lib/tauriApi";
+import { tauriApi, type ScreenshotDocument } from "../../lib/tauriApi";
 import { BUILT_IN_WALLPAPERS, isVideoWallpaperSource } from "../../lib/wallpapers";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
-import { loadScreenshotBackgroundImage } from "./screenshotBackgrounds";
+import {
+	loadScreenshotBackgroundImage,
+	screenshotBackgroundLoadUrl,
+} from "./screenshotBackgrounds";
 import type { ScreenshotHistoryAction } from "./screenshotHistory";
 
 const wallpapers = BUILT_IN_WALLPAPERS.filter((item) => !isVideoWallpaperSource(item.publicPath));
@@ -12,12 +16,15 @@ const wallpapers = BUILT_IN_WALLPAPERS.filter((item) => !isVideoWallpaperSource(
 export function ImageBackgroundPicker({
 	background,
 	dispatch,
+	imagePath,
+	sidecarPath,
 }: {
 	background: ScreenshotDocument["frame"]["background"];
 	dispatch: Dispatch<ScreenshotHistoryAction>;
+	imagePath: string;
+	sidecarPath: string;
 }) {
 	const t = useScopedT("settings");
-	const input = useRef<HTMLInputElement>(null);
 	const [error, setError] = useState("");
 	const [customImages, setCustomImages] = useState<string[]>([]);
 	const active = background.kind === "image" ? background.src : null;
@@ -27,7 +34,7 @@ export function ImageBackgroundPicker({
 			: customImages;
 	const apply = async (src: string) => {
 		try {
-			await loadScreenshotBackgroundImage(src);
+			await loadScreenshotBackgroundImage(src, screenshotBackgroundLoadUrl(src, imagePath));
 			dispatch({
 				type: "commit",
 				update: (current) => ({
@@ -49,7 +56,11 @@ export function ImageBackgroundPicker({
 			className={`h-10 overflow-hidden rounded ring-1 focus-visible:outline-2 focus-visible:outline-blue-400 ${active === src ? "ring-blue-400 ring-2" : "ring-white/20 hover:ring-white/50"}`}
 			onClick={() => void apply(src)}
 		>
-			<img src={src} alt="" className="h-full w-full object-cover" />
+			<img
+				src={screenshotBackgroundLoadUrl(src, imagePath)}
+				alt=""
+				className="h-full w-full object-cover"
+			/>
 		</button>
 	);
 	return (
@@ -68,34 +79,27 @@ export function ImageBackgroundPicker({
 				align="start"
 				className="w-72 border-white/15 bg-[hsl(var(--editor-header))] p-3 text-white shadow-xl"
 			>
-				<input
-					ref={input}
-					type="file"
-					accept="image/png,image/jpeg,image/webp,image/avif"
-					className="hidden"
-					onChange={(event) => {
-						const file = event.target.files?.[0];
-						event.target.value = "";
-						if (!file) return;
-						const reader = new FileReader();
-						reader.onload = () => {
-							const src = String(reader.result);
-							void loadScreenshotBackgroundImage(src)
-								.then(() => {
-									setCustomImages((previous) =>
-										previous.includes(src) ? previous : [...previous, src],
-									);
-									void apply(src);
-								})
-								.catch(() => setError(t("background.uploadError")));
-						};
-						reader.onerror = () => setError(t("background.uploadError"));
-						reader.readAsDataURL(file);
-					}}
-				/>
 				<button
 					type="button"
-					onClick={() => input.current?.click()}
+					onClick={() => {
+						void (async () => {
+							try {
+								const sourcePath = await open({
+									multiple: false,
+									filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp", "avif"] }],
+								});
+								if (!sourcePath || Array.isArray(sourcePath)) return;
+								const src = await tauriApi.copyScreenshotBackground(
+									sidecarPath,
+									sourcePath,
+								);
+								setCustomImages((items) => [src, ...items.filter((item) => item !== src)]);
+								await apply(src);
+							} catch {
+								setError(t("background.uploadError"));
+							}
+						})();
+					}}
 					className="mb-3 flex w-full items-center justify-center gap-2 rounded bg-white/10 px-2 py-1.5 text-xs hover:bg-white/15"
 				>
 					<UploadSimpleIcon size={14} />
