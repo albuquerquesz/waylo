@@ -24,7 +24,15 @@ export function createScreenshotHistory(document: ScreenshotDocument): Screensho
 }
 
 function sameDocument(left: ScreenshotDocument, right: ScreenshotDocument): boolean {
-	return left === right || JSON.stringify(left) === JSON.stringify(right);
+	if (left === right) return true;
+	// Frame-only edits keep the annotation array; skip serializing every pen point.
+	if (left.annotations === right.annotations) {
+		return (
+			JSON.stringify({ ...left, annotations: null }) ===
+			JSON.stringify({ ...right, annotations: null })
+		);
+	}
+	return JSON.stringify(left) === JSON.stringify(right);
 }
 
 function pushPast(past: ScreenshotDocument[], document: ScreenshotDocument): ScreenshotDocument[] {
