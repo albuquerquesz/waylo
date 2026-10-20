@@ -90,7 +90,19 @@ const TOOLS = [
 	{ id: "text", icon: TextTIcon },
 ] as const;
 
-const AUTOSAVE_DELAY_MS = 600;
+// The full-quality PNG render is heavy; wait for a pause in background/gradient picking.
+const AUTOSAVE_DELAY_MS = 1500;
+const AUTOSAVE_IDLE_TIMEOUT_MS = 2000;
+
+function waitForIdle(): Promise<void> {
+	return new Promise((resolve) => {
+		if (typeof window.requestIdleCallback === "function") {
+			window.requestIdleCallback(() => resolve(), { timeout: AUTOSAVE_IDLE_TIMEOUT_MS });
+		} else {
+			window.setTimeout(resolve, 0);
+		}
+	});
+}
 
 const COLORS = ["#ff3b30", "#ff9500", "#ffcc00", "#34c759", "#0a84ff", "#af52de", "#ffffff"];
 
@@ -328,6 +340,8 @@ export default function ScreenshotEditor() {
 		let cancelled = false;
 		const timer = window.setTimeout(async () => {
 			try {
+				await waitForIdle();
+				if (cancelled) return;
 				const bytes = await renderBytesRef.current();
 				if (cancelled) return;
 				await tauriApi.saveScreenshotDocument(sidecarPath, document);
