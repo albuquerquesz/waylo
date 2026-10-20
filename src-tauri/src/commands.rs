@@ -804,46 +804,84 @@ pub fn sample_hyprland_cursor() -> Result<CursorPosition, AppError> {
     crate::hyprland::sample_cursor()
 }
 
-#[tauri::command]
-pub fn load_screenshot_document(path: String) -> Result<Value, AppError> {
-    screenshot::load_document(Path::new(&path))
+async fn run_blocking<T: Send + 'static>(
+    task: impl FnOnce() -> Result<T, AppError> + Send + 'static,
+) -> Result<T, AppError> {
+    tauri::async_runtime::spawn_blocking(task)
+        .await
+        .map_err(|error| AppError::Io(error.to_string()))?
+}
+
+fn raw_png_body(request: &tauri::ipc::Request<'_>) -> Result<Vec<u8>, AppError> {
+    match request.body() {
+        tauri::ipc::InvokeBody::Raw(bytes) => Ok(bytes.clone()),
+        _ => Err(AppError::InvalidConfig("expected raw PNG bytes".into())),
+    }
+}
+
+fn request_header(request: &tauri::ipc::Request<'_>, name: &str) -> Result<String, AppError> {
+    let value = request
+        .headers()
+        .get(name)
+        .and_then(|value| value.to_str().ok())
+        .ok_or_else(|| AppError::InvalidConfig(format!("missing {name} header")))?;
+    urlencoding::decode(value)
+        .map(|value| value.into_owned())
+        .map_err(|error| AppError::InvalidConfig(error.to_string()))
 }
 
 #[tauri::command]
-pub fn save_screenshot_document(path: String, document: Value) -> Result<(), AppError> {
-    screenshot::save_document(Path::new(&path), &document)
+pub async fn load_screenshot_document(path: String) -> Result<Value, AppError> {
+    run_blocking(move || screenshot::load_document(Path::new(&path))).await
 }
 
 #[tauri::command]
-pub fn copy_screenshot_background(
+pub async fn save_screenshot_document(path: String, document: Value) -> Result<(), AppError> {
+    run_blocking(move || screenshot::save_document(Path::new(&path), &document)).await
+}
+
+#[tauri::command]
+pub async fn copy_screenshot_background(
     sidecar_path: String,
     source_path: String,
 ) -> Result<String, AppError> {
-    screenshot::copy_background_asset(
-        Path::new(&sidecar_path),
-        Path::new(&source_path),
-    )
+    run_blocking(move || {
+        screenshot::copy_background_asset(Path::new(&sidecar_path), Path::new(&source_path))
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn copy_screenshot_png(bytes: Vec<u8>) -> Result<(), AppError> {
-    screenshot::copy_to_clipboard(&bytes)
+pub async fn copy_screenshot_png(request: tauri::ipc::Request<'_>) -> Result<(), AppError> {
+    let bytes = raw_png_body(&request)?;
+    run_blocking(move || screenshot::copy_to_clipboard(&bytes)).await
 }
 
 #[tauri::command]
-pub fn export_screenshot_png(bytes: Vec<u8>, path: String) -> Result<String, AppError> {
-    let path = PathBuf::from(path);
-    screenshot::write_export(&path, &bytes)?;
-    Ok(path.to_string_lossy().into_owned())
+pub async fn export_screenshot_png(request: tauri::ipc::Request<'_>) -> Result<String, AppError> {
+    let bytes = raw_png_body(&request)?;
+    let path = PathBuf::from(request_header(&request, "x-waylo-path")?);
+    run_blocking(move || {
+        screenshot::write_export(&path, &bytes)?;
+        Ok(path.to_string_lossy().into_owned())
+    })
+    .await
 }
 
 #[tauri::command]
-pub async fn prepare_screenshot_png(bytes: Vec<u8>, width: Option<u32>) -> Result<Vec<u8>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+pub async fn prepare_screenshot_png(
+    request: tauri::ipc::Request<'_>,
+) -> Result<tauri::ipc::Response, String> {
+    let bytes = raw_png_body(&request).map_err(|e| e.to_string())?;
+    let width = request_header(&request, "x-waylo-width")
+        .ok()
+        .and_then(|value| value.parse::<u32>().ok());
+    let prepared = tauri::async_runtime::spawn_blocking(move || {
         crate::screenshot_publication::prepare_png(bytes, width)
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())??;
+    Ok(tauri::ipc::Response::new(prepared))
 }
 
 #[tauri::command]

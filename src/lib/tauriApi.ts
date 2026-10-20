@@ -309,14 +309,19 @@ export const tauriApi: TauriApi = {
 	loadScreenshotDocument: (path) => invoke("load_screenshot_document", { path }),
 	saveScreenshotDocument: (path, document) =>
 		invoke("save_screenshot_document", { path, document }),
-	copyScreenshotPng: (bytes) => invoke("copy_screenshot_png", { bytes: Array.from(bytes) }),
+	// PNG bytes travel as a raw IPC body; JSON number arrays stall the webview.
+	copyScreenshotPng: (bytes) => invoke("copy_screenshot_png", bytes),
 	copyScreenshotBackground: (sidecarPath, sourcePath) =>
 		invoke("copy_screenshot_background", { sidecarPath, sourcePath }),
 	exportScreenshotPng: (bytes, path) =>
-		invoke("export_screenshot_png", { bytes: Array.from(bytes), path }),
+		invoke("export_screenshot_png", bytes, {
+			headers: { "x-waylo-path": encodeURIComponent(path) },
+		}),
 	prepareScreenshotPng: async (bytes, width) =>
 		new Uint8Array(
-			await invoke<number[]>("prepare_screenshot_png", { bytes: Array.from(bytes), width }),
+			await invoke<ArrayBuffer>("prepare_screenshot_png", bytes, {
+				headers: { "x-waylo-width": String(width) },
+			}),
 		),
 	startWebCapture: (url, profile = "desktop") => invoke("start_web_capture", { url, profile }),
 	openWebRecapture: (request) => invoke("open_web_recapture", { request }),
