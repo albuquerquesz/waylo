@@ -25,6 +25,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { GradientPicker } from "./GradientPicker";
 import { ImageBackgroundPicker } from "./ImageBackgroundPicker";
 import {
+	getScreenshotBackgroundImage,
 	loadScreenshotBackgroundImage,
 	screenshotBackgroundLoadUrl,
 } from "./screenshotBackgrounds";
@@ -179,7 +180,8 @@ export default function ScreenshotEditor() {
 		document.frame.background.kind === "image" ? document.frame.background.src : null;
 
 	useEffect(() => {
-		if (!backgroundSrc) return;
+		// A cached background is already painted by the document redraw.
+		if (!backgroundSrc || getScreenshotBackgroundImage(backgroundSrc)) return;
 		let active = true;
 		let loadUrl: string;
 		try {
