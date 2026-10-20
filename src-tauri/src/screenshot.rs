@@ -238,8 +238,9 @@ pub fn copy_background_asset(
         .as_nanos();
     let file_name = format!("background-{stamp}.{}", extension.to_ascii_lowercase());
     let destination = assets_dir.join(&file_name);
-    let bytes = fs::read(source).map_err(|error| AppError::Storage(error.to_string()))?;
-    atomic_write(&destination, &bytes)?;
+    let temporary = destination.with_extension(format!("{}.tmp", extension.to_ascii_lowercase()));
+    fs::copy(&source, &temporary).map_err(|error| AppError::Storage(error.to_string()))?;
+    fs::rename(&temporary, &destination).map_err(|error| AppError::Storage(error.to_string()))?;
     // Retain earlier versions so screenshot history can undo background changes.
     Ok(format!("local:{assets_name}/{file_name}"))
 }
