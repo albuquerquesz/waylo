@@ -13,6 +13,15 @@ import type { ScreenshotHistoryAction } from "./screenshotHistory";
 
 const wallpapers = BUILT_IN_WALLPAPERS.filter((item) => !isVideoWallpaperSource(item.publicPath));
 
+// Tiles show pre-scaled thumbnails (scripts/build-wallpaper-thumbs.sh); decoding the
+// full-size wallpapers just for 40px previews stalls the popover.
+function tilePreviewUrl(src: string, imagePath: string) {
+	if (src.startsWith("/wallpapers/") && !src.includes("/thumbs/")) {
+		return src.replace(/^\/wallpapers\/(.+)\.[^.]+$/, "/wallpapers/thumbs/$1.webp");
+	}
+	return screenshotBackgroundLoadUrl(src, imagePath);
+}
+
 export function ImageBackgroundPicker({
 	background,
 	dispatch,
@@ -57,8 +66,10 @@ export function ImageBackgroundPicker({
 			onClick={() => void apply(src)}
 		>
 			<img
-				src={screenshotBackgroundLoadUrl(src, imagePath)}
+				src={tilePreviewUrl(src, imagePath)}
 				alt=""
+				loading="lazy"
+				decoding="async"
 				className="h-full w-full object-cover"
 			/>
 		</button>
