@@ -33,6 +33,7 @@ import {
 	canvasSizeForDocument,
 	drawScreenshotDocument,
 	drawScreenshotDraft,
+	releaseScreenshotScratchCanvases,
 	type ScreenshotPoint,
 } from "./screenshotCanvas";
 import {
@@ -310,10 +311,14 @@ export default function ScreenshotEditor() {
 					activeDevice,
 				)
 			: null;
-		drawScreenshotDocument(base, image, document);
-		if (preview.width !== base.width) preview.width = base.width;
-		if (preview.height !== base.height) preview.height = base.height;
-		if (gestureRef.current) schedulePreview();
+		// Coalesce bursts of slider and color-input previews into one redraw per frame.
+		const frame = window.requestAnimationFrame(() => {
+			drawScreenshotDocument(base, image, document);
+			if (preview.width !== base.width) preview.width = base.width;
+			if (preview.height !== base.height) preview.height = base.height;
+			if (gestureRef.current) schedulePreview();
+		});
+		return () => window.cancelAnimationFrame(frame);
 	}, [document, imageReady, schedulePreview, chromeEpoch, backgroundEpoch]);
 
 	const editing = history.transactionStart !== null;
@@ -574,9 +579,12 @@ export default function ScreenshotEditor() {
 			document,
 			document.export?.width === 1920 ? "publication" : "export",
 		);
+		releaseScreenshotScratchCanvases();
 		const blob = await new Promise<Blob | null>((resolve) =>
 			canvas.toBlob(resolve, "image/png"),
 		);
+		canvas.width = 0;
+		canvas.height = 0;
 		if (!blob) throw new Error("PNG export failed");
 		const bytes = new Uint8Array(await blob.arrayBuffer());
 		return document.export?.width === 1920 ? tauriApi.prepareScreenshotPng(bytes, 1920) : bytes;

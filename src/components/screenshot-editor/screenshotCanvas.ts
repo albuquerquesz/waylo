@@ -30,6 +30,15 @@ function scratchCanvas(existing: HTMLCanvasElement | null, width: number, height
 	return canvas;
 }
 
+// Export scratch canvases can reach 64 MP; drop their backing stores between renders.
+export function releaseScreenshotScratchCanvases() {
+	for (const canvas of [cardCanvas, effectCanvas, annotationCanvas]) {
+		if (!canvas) continue;
+		canvas.width = 0;
+		canvas.height = 0;
+	}
+}
+
 function exportSupersample(width: number, height: number): number {
 	let scale = EXPORT_SUPERSAMPLE;
 	while (
