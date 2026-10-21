@@ -90,19 +90,8 @@ const TOOLS = [
 	{ id: "text", icon: TextTIcon },
 ] as const;
 
-// The full-quality PNG render is heavy; wait for a pause in background/gradient picking.
-const AUTOSAVE_DELAY_MS = 1500;
-const AUTOSAVE_IDLE_TIMEOUT_MS = 2000;
-
-function waitForIdle(): Promise<void> {
-	return new Promise((resolve) => {
-		if (typeof window.requestIdleCallback === "function") {
-			window.requestIdleCallback(() => resolve(), { timeout: AUTOSAVE_IDLE_TIMEOUT_MS });
-		} else {
-			window.setTimeout(resolve, 0);
-		}
-	});
-}
+// Only the JSON sidecar autosaves; the full-quality PNG is written by Save and Copy.
+const AUTOSAVE_DELAY_MS = 600;
 
 const COLORS = ["#ff3b30", "#ff9500", "#ffcc00", "#34c759", "#0a84ff", "#af52de", "#ffffff"];
 
@@ -187,6 +176,9 @@ export default function ScreenshotEditor() {
 	tiltRef.current = tilt;
 	const inverseTiltRef = useRef<Homography | null>(null);
 	const lastSavedRef = useRef<ScreenshotDocument | null>(null);
+	const [renderedDocument, setRenderedDocument] = useState<ScreenshotDocument | null>(null);
+	const [busy, setBusy] = useState(false);
+	const busyRef = useRef(false);
 	const [chromeEpoch, setChromeEpoch] = useState(0);
 	const [backgroundEpoch, setBackgroundEpoch] = useState(0);
 	const backgroundSrc =
@@ -294,8 +286,11 @@ export default function ScreenshotEditor() {
 				if (!active) return;
 				cancelDrawing();
 				setImageReady(false);
-				lastSavedRef.current = loaded.capture?.kind === "web" ? null : loaded;
-				dispatch({ type: "load", document: normalizeScreenshotDocumentDevice(loaded) });
+				const normalized = normalizeScreenshotDocumentDevice(loaded);
+				const isWeb = loaded.capture?.kind === "web";
+				lastSavedRef.current = isWeb ? null : loaded;
+				setRenderedDocument(isWeb ? null : normalized);
+				dispatch({ type: "load", document: normalized });
 				setImageUrl(media.url);
 				setMessage("");
 			})
@@ -340,19 +335,10 @@ export default function ScreenshotEditor() {
 		let cancelled = false;
 		const timer = window.setTimeout(async () => {
 			try {
-				await waitForIdle();
-				if (cancelled) return;
-				const bytes = await renderBytesRef.current();
-				if (cancelled) return;
 				await tauriApi.saveScreenshotDocument(sidecarPath, document);
-				await tauriApi.exportScreenshotPng(bytes, editedPath);
 				lastSavedRef.current = document;
-				if (cancelled) {
-					// A newer edit or undo arrived while writing; save its state next.
-					setSaveEpoch((value) => value + 1);
-				} else {
-					setMessage(t("screenshot.saved"));
-				}
+				// A newer edit or undo arrived while writing; save its state next.
+				if (cancelled) setSaveEpoch((value) => value + 1);
 			} catch (error) {
 				if (!cancelled) setMessage(String(error));
 			}
@@ -361,7 +347,7 @@ export default function ScreenshotEditor() {
 			cancelled = true;
 			window.clearTimeout(timer);
 		};
-	}, [document, imageReady, editing, sidecarPath, editedPath, t, saveEpoch]);
+	}, [document, imageReady, editing, sidecarPath, saveEpoch]);
 
 	useEffect(() => {
 		const handleKeyDown = (event: KeyboardEvent) => {
@@ -374,7 +360,10 @@ export default function ScreenshotEditor() {
 			const primary = event.ctrlKey !== event.metaKey;
 			if (!primary) return;
 			const key = event.key.toLowerCase();
-			if (key === "z") {
+			if (key === "s") {
+				event.preventDefault();
+				void saveRef.current();
+			} else if (key === "z") {
 				event.preventDefault();
 				cancelDrawing();
 				dispatch({ type: event.shiftKey ? "redo" : "undo" });
@@ -581,10 +570,7 @@ export default function ScreenshotEditor() {
 		}
 		if (document.frame.background.kind === "image") {
 			const src = document.frame.background.src;
-			await loadScreenshotBackgroundImage(
-				src,
-				screenshotBackgroundLoadUrl(src, imagePath),
-			);
+			await loadScreenshotBackgroundImage(src, screenshotBackgroundLoadUrl(src, imagePath));
 		}
 		// Publication starts from the native composition, without an intermediate downsample.
 		drawScreenshotDocument(
@@ -603,25 +589,35 @@ export default function ScreenshotEditor() {
 		const bytes = new Uint8Array(await blob.arrayBuffer());
 		return document.export?.width === 1920 ? tauriApi.prepareScreenshotPng(bytes, 1920) : bytes;
 	};
-	const renderBytesRef = useRef(renderBytes);
-	renderBytesRef.current = renderBytes;
-
-	const copy = async () => {
+	// One full-quality render feeds the clipboard and the edited PNG on disk.
+	const renderAndPersist = async (
+		deliver: ((bytes: Uint8Array) => Promise<unknown>) | null,
+		doneMessage: string,
+	) => {
+		if (busyRef.current) return;
+		busyRef.current = true;
+		setBusy(true);
+		const rendered = document;
 		try {
-			await tauriApi.copyScreenshotPng(await renderBytes());
-			setMessage(t("screenshot.copied"));
+			const bytes = await renderBytes();
+			if (deliver) await deliver(bytes);
+			await tauriApi.saveScreenshotDocument(sidecarPath, rendered);
+			await tauriApi.exportScreenshotPng(bytes, editedPath);
+			lastSavedRef.current = rendered;
+			setRenderedDocument(rendered);
+			setMessage(doneMessage);
 		} catch (error) {
 			setMessage(String(error));
+		} finally {
+			busyRef.current = false;
+			setBusy(false);
 		}
 	};
-	const exportImage = async () => {
-		try {
-			await tauriApi.exportScreenshotPng(await renderBytes(), editedPath);
-			setMessage(t("screenshot.exported"));
-		} catch (error) {
-			setMessage(String(error));
-		}
-	};
+	const save = () => renderAndPersist(null, t("screenshot.saved"));
+	const saveRef = useRef(save);
+	saveRef.current = save;
+	const copy = () => renderAndPersist(tauriApi.copyScreenshotPng, t("screenshot.copied"));
+	const dirty = imageReady && document !== renderedDocument;
 
 	const activeToolLabel = t(`screenshot.tools.${tool}`);
 	const toolButtonClass =
@@ -791,17 +787,26 @@ export default function ScreenshotEditor() {
 					</span>
 					<button
 						type="button"
-						onClick={() => void copy()}
-						className="rounded-md bg-blue-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-400 focus-visible:outline-2 focus-visible:outline-blue-400"
+						disabled={busy}
+						onClick={() => void save()}
+						className="relative rounded-md bg-white/10 px-3 py-1.5 text-xs text-white/85 hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-blue-400 disabled:opacity-60"
+						title={`${translate("common.actions.save")} (Ctrl+S)`}
 					>
-						{t("screenshot.copy")}
+						{translate("common.actions.save")}
+						{dirty && (
+							<span
+								aria-hidden="true"
+								className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-blue-400"
+							/>
+						)}
 					</button>
 					<button
 						type="button"
-						onClick={() => void exportImage()}
-						className="rounded-md bg-white/10 px-3 py-1.5 text-xs text-white/85 hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-blue-400"
+						disabled={busy}
+						onClick={() => void copy()}
+						className="rounded-md bg-blue-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-400 focus-visible:outline-2 focus-visible:outline-blue-400 disabled:opacity-60"
 					>
-						{translate("common.actions.export")}
+						{t("screenshot.copy")}
 					</button>
 				</div>
 			</header>
