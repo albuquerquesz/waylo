@@ -1,23 +1,10 @@
-Language: EN | [简中](README.zh-CN.md)
-
 <p align="center">
   <img width="220" alt="Waylo logo" src="docs/brand/waylo/logo.png" />
-</p>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/Linux%20%7C%20Hyprland-111827?style=for-the-badge" alt="Linux Hyprland" />
-  <img src="https://img.shields.io/badge/open%20source-AGPL3.0-2563eb?style=for-the-badge" alt="AGPL 3.0 license" />
 </p>
 
 ### Record, capture, and polish. Without leaving Hyprland.
 
 **Waylo** is an open-source screen recorder and screenshot editor built only for **Linux with Hyprland and Wayland**. Record a demo, grab a screenshot, and ship it with auto-zooms, a styled frame, and annotations, all from one tray icon.
-
-**Accepting PRs.**
-
-<img width="1280" height="720" alt="Waylo editor exporting a demo video" src="https://github.com/user-attachments/assets/e6d68606-5fc0-4f70-99cd-7521982dc13b" />
-
----
 
 ## What is Waylo?
 
