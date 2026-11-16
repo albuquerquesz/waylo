@@ -169,7 +169,7 @@ impl AppError {
     }
 }
 
-fn is_denial(reason: &str) -> bool {
+pub(crate) fn is_denial(reason: &str) -> bool {
     let reason = reason.to_ascii_lowercase();
     [
         "denied",

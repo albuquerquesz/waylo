@@ -375,7 +375,15 @@ impl CaptureSession {
         }
 
         let media_report = match self.media.stop() {
-            Ok(report) => report,
+            Ok(report) => {
+                for warning in &report.warnings {
+                    self.manifest.diagnostics.push(MediaStore::diagnostic(
+                        warning.code.clone(),
+                        warning.message.clone(),
+                    ));
+                }
+                report
+            }
             Err(error) => {
                 if let Some(cursor_telemetry) = self.cursor_telemetry.take() {
                     if let Err(cursor_error) = cursor_telemetry.finish(None) {
@@ -430,6 +438,14 @@ impl CaptureSession {
             })
         });
         if let Some(failure) = media_failure {
+            tracing::error!(
+                session_id = %self.status.session_id,
+                code = %failure.code,
+                message = %failure.message,
+                encoded_ms = validation.duration_ms,
+                expected_ms = expected_duration_ms,
+                "recording stopped early; partial video preserved"
+            );
             self.mark_partial_failure(failure);
             return Err(AppError::FinalizationFailed(
                 "the recording stopped early; the partial video was preserved for recovery"
@@ -524,6 +540,12 @@ impl CaptureSession {
     }
 
     fn mark_stop_failed(&mut self, code: &str, error: &AppError) {
+        tracing::error!(
+            session_id = %self.status.session_id,
+            code,
+            %error,
+            "recording stop failed"
+        );
         self.status.state = RecordingState::Failed;
         let _ = transition_manifest_state(&mut self.manifest, SessionState::Failed);
         self.manifest.finished_at = Some(timestamp());
@@ -561,12 +583,51 @@ impl CaptureSession {
     }
 }
 
+const PORTAL_ATTEMPTS: u32 = 3;
+const PORTAL_RETRY_DELAY: Duration = Duration::from_millis(400);
+
 pub async fn negotiate_portal(config: &RecordingConfig) -> Result<PortalCapture, AppError> {
     if !is_supported_hyprland_session() {
         return Err(AppError::UnsupportedEnvironment(
             "Recordly requires a Hyprland Wayland session".to_owned(),
         ));
     }
+
+    let mut attempt = 1;
+    loop {
+        match negotiate_portal_once(config).await {
+            Ok(capture) => {
+                if attempt > 1 {
+                    tracing::info!(attempt, "portal negotiation succeeded after retry");
+                }
+                return Ok(capture);
+            }
+            Err(error) if attempt < PORTAL_ATTEMPTS && is_transient_portal_error(&error) => {
+                tracing::warn!(attempt, %error, "portal negotiation failed; retrying");
+                async_io_sleep(PORTAL_RETRY_DELAY * attempt).await;
+                attempt += 1;
+            }
+            Err(error) => {
+                tracing::error!(attempt, %error, "portal negotiation failed");
+                return Err(error);
+            }
+        }
+    }
+}
+
+/// A cancelled picker is the user's answer, not a fault worth retrying.
+fn is_transient_portal_error(error: &AppError) -> bool {
+    let AppError::Portal(message) = error else {
+        return false;
+    };
+    !crate::error::is_denial(message)
+}
+
+async fn async_io_sleep(duration: Duration) {
+    let _ = tauri::async_runtime::spawn_blocking(move || std::thread::sleep(duration)).await;
+}
+
+async fn negotiate_portal_once(config: &RecordingConfig) -> Result<PortalCapture, AppError> {
 
     let portal = Screencast::new()
         .await
@@ -1159,9 +1220,23 @@ fn _probe_command(command: &str, args: &[&str]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{
-        is_supported_hyprland_environment, monitor_matches_stream, normalize_cursor_position,
-        CursorCaptureGeometry, CursorTelemetryPoint,
+        is_supported_hyprland_environment, is_transient_portal_error, monitor_matches_stream,
+        normalize_cursor_position, CursorCaptureGeometry, CursorTelemetryPoint,
     };
+    use crate::error::AppError;
+
+    #[test]
+    fn retries_portal_faults_but_not_user_cancellation() {
+        assert!(is_transient_portal_error(&AppError::Portal(
+            "org.freedesktop.DBus.Error.NoReply".to_owned()
+        )));
+        assert!(!is_transient_portal_error(&AppError::Portal(
+            "request cancelled by the user".to_owned()
+        )));
+        assert!(!is_transient_portal_error(&AppError::Capture(
+            "pipeline failed".to_owned()
+        )));
+    }
     use crate::hyprland::{CursorPosition, MonitorGeometry};
 
     #[test]
