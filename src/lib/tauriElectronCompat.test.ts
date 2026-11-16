@@ -19,3 +19,78 @@ it("propagates reveal failure to existing UI error handling", async () => {
 		"exported file does not exist",
 	);
 });
+
+it("streams export chunks as raw Uint8Array payloads without JSON number-array conversion", async () => {
+	vi.mocked(invoke)
+		.mockResolvedValueOnce({
+			success: true,
+			streamId: "stream-42",
+			tempPath: "/tmp/stream-42.mp4.part",
+		})
+		.mockResolvedValueOnce({ success: true })
+		.mockResolvedValueOnce({
+			success: true,
+			tempPath: "/tmp/stream-42.mp4.part",
+			bytesWritten: 4,
+		})
+		.mockResolvedValueOnce({
+			success: true,
+			path: "/home/user/Videos/ScreenRecorder/export.mp4",
+		});
+
+	const api = createTauriElectronCompat();
+	const opened = await api.openExportStream({ extension: "mp4" });
+	expect(opened).toEqual({
+		success: true,
+		streamId: "stream-42",
+		tempPath: "/tmp/stream-42.mp4.part",
+	});
+	expect(invoke).toHaveBeenNthCalledWith(1, "open_export_stream", { extension: "mp4" });
+
+	const chunk = new Uint8Array([10, 20, 30, 40]);
+	await expect(api.writeExportStreamChunk("stream-42", 128, chunk)).resolves.toEqual({
+		success: true,
+	});
+	expect(invoke).toHaveBeenNthCalledWith(2, "write_export_stream_chunk", chunk, {
+		headers: {
+			"x-waylo-stream-id": "stream-42",
+			"x-waylo-position": "128",
+		},
+	});
+
+	await expect(api.closeExportStream("stream-42")).resolves.toEqual({
+		success: true,
+		tempPath: "/tmp/stream-42.mp4.part",
+		bytesWritten: 4,
+	});
+	expect(invoke).toHaveBeenNthCalledWith(3, "close_export_stream", {
+		streamId: "stream-42",
+		abort: undefined,
+	});
+
+	await expect(
+		api.finalizeExportedVideo({
+			tempPath: "/tmp/stream-42.mp4.part",
+			fileName: "export.mp4",
+			outputPath: null,
+		}),
+	).resolves.toEqual({
+		success: true,
+		path: "/home/user/Videos/ScreenRecorder/export.mp4",
+	});
+});
+
+it("sends raw Uint8Array body for saveExportedVideo instead of JSON number array", async () => {
+	vi.mocked(invoke).mockResolvedValue({
+		success: true,
+		path: "/home/user/Videos/ScreenRecorder/out.mp4",
+	});
+	const api = createTauriElectronCompat();
+	const raw = new Uint8Array([1, 2, 3]);
+	await api.saveExportedVideo(raw.buffer, "out.mp4");
+	expect(invoke).toHaveBeenCalledWith("save_exported_video", expect.any(Uint8Array), {
+		headers: {
+			"x-waylo-file-name": "out.mp4",
+		},
+	});
+});
