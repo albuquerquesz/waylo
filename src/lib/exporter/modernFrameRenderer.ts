@@ -993,9 +993,7 @@ export class FrameRenderer {
 		const canvas = document.createElement("canvas");
 		canvas.width = targetWidth;
 		canvas.height = targetHeight;
-		const context = configureHighQuality2DContext(
-			canvas.getContext("2d", { willReadFrequently: true }),
-		);
+		const context = configureHighQuality2DContext(canvas.getContext("2d"));
 		if (!context) {
 			return null;
 		}

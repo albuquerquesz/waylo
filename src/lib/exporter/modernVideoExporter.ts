@@ -723,6 +723,9 @@ export class ModernVideoExporter {
 						frameIndex++;
 						this.processedFrameCount = frameIndex;
 						this.reportProgress(frameIndex, totalFrames, "extracting");
+						if (frameIndex % 8 === 0 && !this.cancelled) {
+							await new Promise<void>((resolve) => setTimeout(resolve, 0));
+						}
 					},
 				);
 				this.decodeLoopTimeMs = this.getNowMs() - decodeLoopStartedAt;
