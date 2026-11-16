@@ -327,6 +327,11 @@ pub fn stop_runtime_recording(
 }
 
 #[tauri::command]
+pub fn get_log_file_path() -> Option<String> {
+    crate::logging::log_file_path().map(|path| path.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
 pub fn cancel_recording(state: tauri::State<'_, AppState>) -> Result<(), AppError> {
     state.cancel_session()
 }

@@ -5,6 +5,7 @@ mod cursor_buttons;
 mod error;
 mod hyprland;
 mod hud_window;
+mod logging;
 mod media;
 mod media_server;
 pub mod runtime;
@@ -35,13 +36,7 @@ pub fn run() {
     // appsrc/appsink and the recorder can find pipewiresrc/x264enc alike.
     media::configure_gstreamer_plugin_path();
 
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("waylo=info")),
-        )
-        .with_target(false)
-        .init();
+    logging::init(cli_mode.is_some());
 
     if cli_mode.is_none() {
         if let Ok(recordings_dir) = capture::recording_directory(None) {
@@ -163,6 +158,7 @@ pub fn run() {
             commands::resume_runtime_recording,
             commands::stop_recording,
             commands::stop_runtime_recording,
+            commands::get_log_file_path,
             commands::cancel_recording,
             commands::cancel_runtime_recording,
             commands::get_runtime_recording_session,
