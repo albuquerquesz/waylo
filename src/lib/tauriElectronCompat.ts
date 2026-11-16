@@ -5,7 +5,8 @@ import {
 	LogicalSize,
 } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
-import { getRuntimeErrorMessage } from "./runtime/runtimeErrors";
+import { getRuntimeErrorMessage, toRuntimeError } from "./runtime/runtimeErrors";
+import type { RecordingArtifact } from "./runtime/types";
 import {
 	isTauriRuntime,
 	type TauriAudioDevice,
@@ -60,6 +61,59 @@ let recordingPreferences = {
 const sourceListeners = new Set<(source: CompatSource | null) => void>();
 const HUD_WINDOW_SIZE = { width: 860, height: 160 };
 const EXPERIMENTAL_UPDATES_SETTING_KEY = "recordly.experimentalUpdates";
+
+let lastCaptureDiagnostics: NativeCaptureDiagnostics | null = null;
+let recoverableArtifact: RecordingArtifact | null = null;
+
+// Diagnostics the runtime records that explain why a recording ended early.
+const STOP_FAILURE_CODES = new Set([
+	"media_duration_mismatch",
+	"media_output_stalled",
+	"media_stalled",
+	"media_unexpected_eos",
+	"media_pipeline_error",
+	"media_clock_lost",
+	"finalization_failed",
+	"artifact_invalid",
+	"artifact_promotion_failed",
+]);
+
+/**
+ * Records why a stop failed and frees the failed native session, keeping any
+ * partial video so the recorder can still open it in the editor.
+ */
+async function captureStopFailure(error: unknown) {
+	const runtimeError = toRuntimeError(error);
+	const sessionId = waylandRuntime.getActiveSessionId();
+	const session = await waylandRuntime.getSession().catch(() => null);
+	const failures = (session?.diagnostics ?? []).filter((diagnostic) =>
+		STOP_FAILURE_CODES.has(diagnostic.code),
+	);
+	const failure = failures[failures.length - 1];
+	if (sessionId && session?.state === "failed") {
+		try {
+			recoverableArtifact = await waylandRuntime.releaseFailedRecording(sessionId);
+		} catch (releaseError) {
+			console.warn("Failed to release the failed recording session:", releaseError);
+		}
+	}
+	const logFilePath = await waylandRuntime.getLogFilePath().catch(() => null);
+	lastCaptureDiagnostics = {
+		backend: "wayland-portal",
+		phase: "stop",
+		timestamp: new Date().toISOString(),
+		sourceId: sessionId,
+		outputPath: recoverableArtifact?.videoPath ?? session?.artifact?.videoPath ?? null,
+		error: failure ? `${runtimeError.message} (${failure.message})` : runtimeError.message,
+		errorCode: failure?.code ?? runtimeError.code,
+		logFilePath,
+	};
+	console.error("[NativeCapture] stop failed", {
+		error: runtimeError,
+		diagnostics: session?.diagnostics,
+		recovered: Boolean(recoverableArtifact),
+	});
+}
 
 function getTauriAppSetting(key: string) {
 	try {
@@ -303,10 +357,13 @@ export function createTauriElectronCompat() {
 			}
 		},
 		stopNativeScreenRecording: async () => {
+			lastCaptureDiagnostics = null;
+			recoverableArtifact = null;
 			try {
 				const artifact = await waylandRuntime.stopRecording();
 				return { success: true, path: artifact.videoPath, artifact };
 			} catch (error) {
+				await captureStopFailure(error);
 				return { success: false, error: getRuntimeErrorMessage(error) };
 			}
 		},
@@ -326,14 +383,24 @@ export function createTauriElectronCompat() {
 				return { success: false, error: getRuntimeErrorMessage(error) };
 			}
 		},
-		recoverNativeScreenRecording: async () => ({ success: false }),
+		recoverNativeScreenRecording: async () => {
+			const artifact = recoverableArtifact;
+			recoverableArtifact = null;
+			if (!artifact) return { success: false };
+			return {
+				success: true,
+				path: artifact.videoPath,
+				message: lastCaptureDiagnostics?.error,
+			};
+		},
+		getLastNativeCaptureDiagnostics: async () => ({
+			success: true,
+			diagnostics: lastCaptureDiagnostics,
+		}),
 		deleteRecordingFile: async (path: string) => tauriApi.deleteRecordingFile(path),
 		pauseCursorCapture: async () => undefined,
 		resumeCursorCapture: async () => undefined,
-		setCurrentVideoPath: async (
-			path: string,
-			options?: { preserveProjectPath?: boolean },
-		) => {
+		setCurrentVideoPath: async (path: string, options?: { preserveProjectPath?: boolean }) => {
 			await tauriApi.setCurrentVideoPath(path, options);
 			return { success: true };
 		},

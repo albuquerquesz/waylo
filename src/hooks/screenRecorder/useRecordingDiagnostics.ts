@@ -1,11 +1,13 @@
-import { useCallback } from "react";
 import type { Dispatch, SetStateAction } from "react";
+import { useCallback } from "react";
 import { toast } from "sonner";
 
 type DiagnosticsContext = {
 	error?: string;
 	outputPath?: string | null;
 	fileSizeBytes?: number | null;
+	errorCode?: string;
+	logFilePath?: string | null;
 };
 
 export function useRecordingDiagnostics(setFinalizing: Dispatch<SetStateAction<boolean>>) {
@@ -59,6 +61,12 @@ export function useRecordingDiagnostics(setFinalizing: Dispatch<SetStateAction<b
 			}
 			if (diagnostics.outputPath && (diagnostics.fileSizeBytes ?? 0) > 0) {
 				details.push(`Saved file: ${diagnostics.outputPath}`);
+			}
+			if (diagnostics.errorCode) {
+				details.push(`Code: ${diagnostics.errorCode}`);
+			}
+			if (diagnostics.logFilePath) {
+				details.push(`Log: ${diagnostics.logFilePath}`);
 			}
 
 			return details.length > 0

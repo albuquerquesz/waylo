@@ -23,7 +23,7 @@ declare namespace NodeJS {
 
 // Used in Renderer process, expose in `preload.ts`
 interface NativeCaptureDiagnostics {
-	backend: "windows-wgc" | "mac-screencapturekit" | "browser-store" | "ffmpeg";
+	backend: "windows-wgc" | "mac-screencapturekit" | "browser-store" | "ffmpeg" | "wayland-portal";
 	phase: "availability" | "start" | "stop" | "mux";
 	timestamp: string;
 	sourceId?: string | null;
@@ -41,6 +41,8 @@ interface NativeCaptureDiagnostics {
 	fileSizeBytes?: number | null;
 	processOutput?: string;
 	error?: string;
+	errorCode?: string;
+	logFilePath?: string | null;
 }
 
 interface UpdateToastState {

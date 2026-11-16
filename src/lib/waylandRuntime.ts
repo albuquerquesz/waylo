@@ -80,6 +80,17 @@ export const waylandRuntime = {
 
 	getSession: () => runtimeInvoke<RecordingSession>("get_runtime_recording_session"),
 
+	/** Frees a session whose stop failed; resolves to the partial artifact if one survived. */
+	releaseFailedRecording: async (sessionId = requireActiveSessionId()) => {
+		const artifact = await runtimeInvoke<RecordingArtifact | null>("release_failed_recording", {
+			sessionId,
+		});
+		activeSessionId = null;
+		return artifact;
+	},
+
+	getLogFilePath: () => runtimeInvoke<string | null>("get_log_file_path"),
+
 	getRecoveryCandidates: () => runtimeInvoke<RecoveryCandidate[]>("scan_recording_recovery"),
 
 	recoverRecording: (sessionId: string) =>

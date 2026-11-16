@@ -1,5 +1,6 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import { useCallback } from "react";
+import { toast } from "sonner";
 import type { MicrophoneTrackSettingsSnapshot, NativeCaptureStopResult } from "./shared";
 import { getErrorMessage } from "./shared";
 import { useRecordingControls } from "./useRecordingControls";
@@ -194,6 +195,10 @@ export function useRecordingActions({
 						fallbackStartDelayMs,
 					);
 					if (recoveredPath) {
+						toast.warning(
+							"The recording stopped early. Waylo opened the part that was saved.",
+							{ description: result.error, duration: 12000 },
+						);
 						console.log(
 							`[PERF:RENDERER] Total Stop Sequence (RECOVERED) in ${(performance.now() - stopStart).toFixed(2)}ms`,
 						);
