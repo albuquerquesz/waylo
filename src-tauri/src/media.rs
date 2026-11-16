@@ -12,6 +12,11 @@ use tracing::warn;
 
 const PIPELINE_MONITOR_POLL: Duration = Duration::from_millis(250);
 const FIRST_FRAME_TIMEOUT: Duration = Duration::from_secs(10);
+// A captured surface without damage can legitimately stop sending frames, so
+// a source gap is only reported. The output side is kept alive by
+// imagefreeze, so an output gap means the recording timeline froze.
+const SOURCE_GAP_THRESHOLD: Duration = Duration::from_secs(3);
+const OUTPUT_STALL_THRESHOLD: Duration = Duration::from_secs(3);
 
 #[derive(Clone, Debug)]
 pub struct MediaFailure {
@@ -22,6 +27,8 @@ pub struct MediaFailure {
 #[derive(Clone, Debug, Default)]
 pub struct MediaStopReport {
     pub failure: Option<MediaFailure>,
+    /// Non-fatal events worth keeping in the session manifest.
+    pub warnings: Vec<MediaFailure>,
 }
 
 pub struct MediaCaptureOptions<'a> {
@@ -40,6 +47,11 @@ struct PipelineHealth {
     waiting_since: Mutex<Instant>,
     last_buffer: Mutex<Option<Instant>>,
     failure: Mutex<Option<MediaFailure>>,
+    started: Instant,
+    last_source_buffer: Mutex<Option<Instant>>,
+    source_gap_since: Mutex<Option<Instant>>,
+    output_stalled_since: Mutex<Option<Instant>>,
+    warnings: Mutex<Vec<MediaFailure>>,
 }
 
 impl PipelineHealth {
@@ -52,12 +64,101 @@ impl PipelineHealth {
             waiting_since: Mutex::new(Instant::now()),
             last_buffer: Mutex::new(None),
             failure: Mutex::new(None),
+            started: Instant::now(),
+            last_source_buffer: Mutex::new(None),
+            source_gap_since: Mutex::new(None),
+            output_stalled_since: Mutex::new(None),
+            warnings: Mutex::new(Vec::new()),
         })
     }
 
+    fn elapsed_ms(&self, at: Instant) -> u128 {
+        at.saturating_duration_since(self.started).as_millis()
+    }
+
+    fn warn_event(&self, code: &str, message: String) {
+        warn!(pipeline = %self.label, code, message = %message, "media pipeline event");
+        if let Ok(mut warnings) = self.warnings.lock() {
+            // Bound the manifest size if a source flaps for a long recording.
+            if warnings.len() < 64 {
+                warnings.push(MediaFailure {
+                    code: code.to_owned(),
+                    message,
+                });
+            }
+        }
+    }
+
+    fn warnings(&self) -> Vec<MediaFailure> {
+        self.warnings
+            .lock()
+            .map(|warnings| warnings.clone())
+            .unwrap_or_default()
+    }
+
     fn record_buffer(&self) {
+        let now = Instant::now();
         if let Ok(mut last_buffer) = self.last_buffer.lock() {
-            *last_buffer = Some(Instant::now());
+            *last_buffer = Some(now);
+        }
+        let stalled_since = self
+            .output_stalled_since
+            .lock()
+            .ok()
+            .and_then(|mut since| since.take());
+        if let Some(since) = stalled_since {
+            tracing::info!(
+                pipeline = %self.label,
+                stalled_ms = now.saturating_duration_since(since).as_millis() as u64,
+                "media pipeline output resumed"
+            );
+        }
+    }
+
+    fn record_source_buffer(&self) {
+        let now = Instant::now();
+        let previous = self
+            .last_source_buffer
+            .lock()
+            .ok()
+            .and_then(|mut last| last.replace(now));
+        let gap_since = self
+            .source_gap_since
+            .lock()
+            .ok()
+            .and_then(|mut since| since.take());
+        if let Some(since) = gap_since {
+            self.report_source_gap(previous.unwrap_or(since), now);
+        }
+    }
+
+    fn report_source_gap(&self, last_frame: Instant, until: Instant) {
+        self.warn_event(
+            "screen_source_gap",
+            format!(
+                "screen source sent no frames for {} ms starting at {} ms",
+                until.saturating_duration_since(last_frame).as_millis(),
+                self.elapsed_ms(last_frame)
+            ),
+        );
+    }
+
+    /// Closes any open gap so the stop report includes it.
+    fn flush_open_gaps(&self) {
+        let now = Instant::now();
+        let gap_since = self
+            .source_gap_since
+            .lock()
+            .ok()
+            .and_then(|mut since| since.take());
+        if let Some(since) = gap_since {
+            let last_frame = self
+                .last_source_buffer
+                .lock()
+                .ok()
+                .and_then(|last| *last)
+                .unwrap_or(since);
+            self.report_source_gap(last_frame, now);
         }
     }
 
@@ -69,6 +170,15 @@ impl PipelineHealth {
             }
             if let Ok(mut last_buffer) = self.last_buffer.lock() {
                 *last_buffer = None;
+            }
+            if let Ok(mut last) = self.last_source_buffer.lock() {
+                *last = None;
+            }
+            if let Ok(mut since) = self.source_gap_since.lock() {
+                *since = None;
+            }
+            if let Ok(mut since) = self.output_stalled_since.lock() {
+                *since = None;
             }
         }
     }
@@ -137,12 +247,11 @@ impl PipelineHealth {
         // the final duration check is more reliable than a wall-clock
         // watchdog. Only fail when the pipeline never produced its first
         // frame at all.
-        let has_buffer = self
-            .last_buffer
-            .lock()
-            .ok()
-            .and_then(|last_buffer| *last_buffer)
-            .is_some();
+        let last_buffer = self.last_buffer.lock().ok().and_then(|last| *last);
+        let has_buffer = last_buffer.is_some();
+        if let Some(last_buffer) = last_buffer {
+            self.check_for_gaps(last_buffer);
+        }
         if !has_buffer
             && self
                 .waiting_since
@@ -159,6 +268,42 @@ impl PipelineHealth {
             );
         }
     }
+
+    fn check_for_gaps(&self, last_output: Instant) {
+        let now = Instant::now();
+        if now.saturating_duration_since(last_output) >= OUTPUT_STALL_THRESHOLD {
+            if let Ok(mut since) = self.output_stalled_since.lock() {
+                if since.is_none() {
+                    *since = Some(now);
+                    drop(since);
+                    self.warn_event(
+                        "media_output_stalled",
+                        format!(
+                            "{} pipeline stopped producing frames at {} ms",
+                            self.label,
+                            self.elapsed_ms(last_output)
+                        ),
+                    );
+                }
+            }
+        }
+
+        let last_source = self.last_source_buffer.lock().ok().and_then(|last| *last);
+        if let Some(last_source) = last_source {
+            if now.saturating_duration_since(last_source) >= SOURCE_GAP_THRESHOLD {
+                if let Ok(mut since) = self.source_gap_since.lock() {
+                    if since.is_none() {
+                        *since = Some(now);
+                        tracing::info!(
+                            pipeline = %self.label,
+                            last_frame_ms = self.elapsed_ms(last_source) as u64,
+                            "screen source stopped sending frames"
+                        );
+                    }
+                }
+            }
+        }
+    }
 }
 
 struct PipelineMonitor {
@@ -168,6 +313,7 @@ struct PipelineMonitor {
 
 impl PipelineMonitor {
     fn start(pipeline: &gst::Pipeline, health: Arc<PipelineHealth>) -> Result<Self, AppError> {
+        let weak_pipeline = pipeline.downgrade();
         let bus = pipeline
             .bus()
             .ok_or_else(|| AppError::Media("media pipeline has no bus".to_owned()))?;
@@ -193,6 +339,32 @@ impl PipelineMonitor {
                             gst::MessageView::Eos(_) => {
                                 health.mark_eos();
                                 break;
+                            }
+                            gst::MessageView::ClockLost(_) => {
+                                // The standard recovery: a PAUSED -> PLAYING
+                                // cycle makes the pipeline select a new clock.
+                                health.warn_event(
+                                    "media_clock_lost",
+                                    format!("{} pipeline lost its clock", health.label),
+                                );
+                                if let Some(pipeline) = weak_pipeline.upgrade() {
+                                    let _ = pipeline.set_state(gst::State::Paused);
+                                    if let Err(error) = pipeline.set_state(gst::State::Playing) {
+                                        warn!(pipeline = %health.label, %error, "could not restart pipeline after clock loss");
+                                    }
+                                }
+                            }
+                            gst::MessageView::StateChanged(change)
+                                if change
+                                    .src()
+                                    .is_some_and(|src| src.type_() == gst::Pipeline::static_type()) =>
+                            {
+                                tracing::info!(
+                                    pipeline = %health.label,
+                                    from = ?change.old(),
+                                    to = ?change.current(),
+                                    "media pipeline state changed"
+                                );
                             }
                             gst::MessageView::Warning(warning) => {
                                 warn!(
@@ -345,8 +517,14 @@ impl MediaRecorder {
         let video_stop_gate = pipeline
             .by_name("video_stop_gate")
             .ok_or_else(|| AppError::Media("capture stop gate is missing".to_owned()))?;
+        // pipewiresrc can provide the pipeline clock. When the portal tears
+        // the stream down that clock stops advancing and the whole timeline
+        // (imagefreeze, encoder, cursor telemetry) freezes with it. The
+        // system clock keeps the recording running on a frozen frame instead.
+        pipeline.use_clock(Some(&gst::SystemClock::obtain()));
         let video_health = PipelineHealth::new("capture");
         attach_buffer_probe(&pipeline, "video_output_queue", &video_health)?;
+        attach_source_probe(&pipeline, "screen_source", &video_health)?;
         let timeline = CaptureTimeline::attach(&pipeline)?;
         set_pipeline_playing(&pipeline, "capture")?;
         let video_monitor = PipelineMonitor::start(&pipeline, Arc::clone(&video_health))?;
@@ -448,6 +626,7 @@ impl MediaRecorder {
         // Resume a paused pipeline before EOS so the encoder can flush normally.
         self.resume()?;
         self.video_health.request_stop();
+        self.video_health.flush_open_gaps();
         // The monitor owns the pipeline bus while recording. Stop it before
         // finalization so the EOS/Error message has one deterministic reader.
         if let Some(video_monitor) = self.video_monitor.take() {
@@ -496,6 +675,7 @@ impl MediaRecorder {
         }
         Ok(MediaStopReport {
             failure: self.video_health.failure(),
+            warnings: self.video_health.warnings(),
         })
     }
 }
@@ -782,6 +962,28 @@ fn attach_buffer_probe(
     Ok(())
 }
 
+fn attach_source_probe(
+    pipeline: &gst::Pipeline,
+    element_name: &str,
+    health: &Arc<PipelineHealth>,
+) -> Result<(), AppError> {
+    let element = pipeline
+        .by_name(element_name)
+        .ok_or_else(|| AppError::Media(format!("capture element {element_name} is missing")))?;
+    let pad = element.static_pad("src").ok_or_else(|| {
+        AppError::Media(format!("capture element {element_name} has no src pad"))
+    })?;
+    let health = Arc::clone(health);
+    pad.add_probe(gst::PadProbeType::BUFFER, move |_pad, info| {
+        if info.buffer().is_some() {
+            health.record_source_buffer();
+        }
+        gst::PadProbeReturn::Ok
+    })
+    .ok_or_else(|| AppError::Media(format!("could not monitor buffers on {element_name}")))?;
+    Ok(())
+}
+
 fn crop_fragment(source: &CaptureSource, selection: &PortalSelection) -> Result<String, AppError> {
     let CaptureSource::Region {
         x,
@@ -886,6 +1088,7 @@ fn escape_gst_string(value: &str) -> String {
 mod tests {
     use super::{
         even_dimensions_fragment, transition_pipelines, PipelineHealth, FIRST_FRAME_TIMEOUT,
+        OUTPUT_STALL_THRESHOLD, SOURCE_GAP_THRESHOLD,
     };
     use crate::capture::{CaptureSource, PortalSelection};
     use gstreamer as gst;
@@ -1134,5 +1337,53 @@ mod tests {
             after_resume >= while_paused + 5,
             "pipeline should produce frames again after resume"
         );
+    }
+
+    #[test]
+    fn reports_output_stall_once_without_failing_the_recording() {
+        let health = PipelineHealth::new("capture");
+        let stalled_at = Instant::now() - OUTPUT_STALL_THRESHOLD - Duration::from_millis(10);
+        *health.last_buffer.lock().unwrap() = Some(stalled_at);
+
+        health.check_for_stall();
+        health.check_for_stall();
+
+        let codes: Vec<_> = health.warnings().into_iter().map(|w| w.code).collect();
+        assert_eq!(codes, vec!["media_output_stalled"]);
+        assert!(health.failure().is_none());
+
+        health.record_buffer();
+        assert!(health.output_stalled_since.lock().unwrap().is_none());
+    }
+
+    #[test]
+    fn reports_screen_source_gap_when_frames_resume() {
+        let health = PipelineHealth::new("capture");
+        let now = Instant::now();
+        *health.last_buffer.lock().unwrap() = Some(now);
+        *health.last_source_buffer.lock().unwrap() =
+            Some(now - SOURCE_GAP_THRESHOLD - Duration::from_millis(10));
+
+        health.check_for_stall();
+        assert!(health.warnings().is_empty(), "gap is reported when it closes");
+
+        health.record_source_buffer();
+        let warnings = health.warnings();
+        assert_eq!(warnings.len(), 1);
+        assert_eq!(warnings[0].code, "screen_source_gap");
+    }
+
+    #[test]
+    fn flushes_an_open_source_gap_at_stop() {
+        let health = PipelineHealth::new("capture");
+        let now = Instant::now();
+        *health.last_buffer.lock().unwrap() = Some(now);
+        *health.last_source_buffer.lock().unwrap() =
+            Some(now - SOURCE_GAP_THRESHOLD - Duration::from_millis(10));
+        health.check_for_stall();
+
+        health.flush_open_gaps();
+
+        assert_eq!(health.warnings().len(), 1);
     }
 }
