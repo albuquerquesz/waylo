@@ -249,7 +249,18 @@ export default function VideoEditor() {
 		history: { handleUndo, handleRedo },
 		lifecycle: { handleUploadWebcam, handleClearWebcam },
 		autoCaption: autoCaptionController,
+		saveActions: { saveProject },
 	} = projectController;
+	const flushProjectBeforeExport = useCallback(
+		() =>
+			saveProject(false, {
+				silent: true,
+				remountPreviewAfterSave: false,
+				refreshLibraryAfterSave: false,
+				captureThumbnail: false,
+			}),
+		[saveProject],
+	);
 
 	const editing = useTimelineEditingController({
 		t,
@@ -325,6 +336,7 @@ export default function VideoEditor() {
 		experimentalNvidiaCudaExport,
 		nvidiaCudaExportAvailable,
 		remountPreview,
+		flushProjectBeforeExport,
 	});
 	const previewAspectRatioValue = getAspectRatioValue(
 		aspectRatio,

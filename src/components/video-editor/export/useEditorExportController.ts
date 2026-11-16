@@ -42,6 +42,7 @@ type Input = {
 	experimentalNvidiaCudaExport: boolean;
 	nvidiaCudaExportAvailable: boolean;
 	remountPreview: () => void;
+	flushProjectBeforeExport?: () => Promise<boolean>;
 };
 
 export function useEditorExportController(input: Input) {
@@ -64,6 +65,7 @@ export function useEditorExportController(input: Input) {
 		experimentalNvidiaCudaExport: input.experimentalNvidiaCudaExport,
 		nvidiaCudaExportAvailable: input.nvidiaCudaExportAvailable,
 		remountPreview: input.remountPreview,
+		flushProjectBeforeExport: input.flushProjectBeforeExport,
 	});
 	const dialogActions = useExportDialogActions({
 		videoPath: input.videoPath,

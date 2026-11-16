@@ -29,6 +29,20 @@ type UseProjectSaveActionsInput = {
 	remountPreview: () => void;
 };
 
+function deriveDefaultProjectName(sourcePath: string, fallbackName: string): string {
+	const segments = sourcePath.split(/[\\/]/).filter(Boolean);
+	const fileName = segments[segments.length - 1] ?? "";
+	const parentDir = segments[segments.length - 2] ?? "";
+	const strippedFile = fileName.replace(/\.[^.]+$/, "");
+	if (
+		(strippedFile === "capture" || strippedFile === "recording" || strippedFile === "video") &&
+		parentDir
+	) {
+		return parentDir;
+	}
+	return strippedFile || fallbackName || `project-${Date.now()}`;
+}
+
 export function useProjectSaveActions({
 	project,
 	currentSourcePath,
@@ -106,14 +120,41 @@ export function useProjectSaveActions({
 							setCurrentProjectPath(activeProject.path);
 						}
 					}
+					const thumbnail = captureThumbnail
+						? await captureProjectThumbnail()
+						: undefined;
+					if (!forceSaveAs && !targetPath && options?.silent) {
+						const autoName = deriveDefaultProjectName(
+							currentSourcePath,
+							projectDisplayName || fileNameBase,
+						);
+						const namedResult = await window.electronAPI.saveProjectFileNamed(
+							projectData,
+							autoName,
+							thumbnail,
+							"rename",
+						);
+						if (!namedResult.success || namedResult.canceled) {
+							return false;
+						}
+						if (namedResult.path) setCurrentProjectPath(namedResult.path);
+						setLastSavedSnapshot(
+							cloneStructured(
+								createProjectData(
+									projectData.videoPath,
+									projectData.editor,
+									namedResult.projectId ?? projectData.projectId ?? null,
+								),
+							),
+						);
+						if (refreshLibrary) await refreshProjectLibrary();
+						return true;
+					}
 					if (forceSaveAs || !targetPath) {
 						if (options?.silent) return false;
 						return await openProjectSaveDialog(projectDisplayName || fileNameBase);
 					}
 
-					const thumbnail = captureThumbnail
-						? await captureProjectThumbnail()
-						: undefined;
 					const result = await window.electronAPI.saveProjectFile(
 						projectData,
 						fileNameBase,
@@ -174,7 +215,7 @@ export function useProjectSaveActions({
 		[saveProject],
 	);
 	useEffect(() => {
-		if (!currentProjectPath || !hasUnsavedChanges) {
+		if (!currentSourcePath || !hasUnsavedChanges) {
 			clearPendingAutosave();
 			return;
 		}
@@ -183,12 +224,18 @@ export function useProjectSaveActions({
 			void saveProject(false, {
 				silent: true,
 				remountPreviewAfterSave: false,
-				refreshLibraryAfterSave: false,
+				refreshLibraryAfterSave: !currentProjectPath,
 				captureThumbnail: false,
 			});
 		}, PROJECT_AUTOSAVE_DELAY_MS);
 		return clearPendingAutosave;
-	}, [clearPendingAutosave, currentProjectPath, hasUnsavedChanges, saveProject]);
+	}, [
+		clearPendingAutosave,
+		currentProjectPath,
+		currentSourcePath,
+		hasUnsavedChanges,
+		saveProject,
+	]);
 	useEffect(() => clearPendingAutosave, [clearPendingAutosave]);
 
 	const saveProjectWithName = useCallback(

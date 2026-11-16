@@ -33,6 +33,15 @@ pub struct AppState {
     pub current_session: Arc<Mutex<Option<RecordingSessionData>>>,
     pub current_project_path: Arc<Mutex<Option<String>>>,
     pub pending_recording_toggles: Arc<AtomicU32>,
+    pub export_streams: Arc<Mutex<std::collections::HashMap<String, ExportStreamSession>>>,
+    pub owned_export_paths: Arc<Mutex<std::collections::HashSet<std::path::PathBuf>>>,
+}
+
+pub struct ExportStreamSession {
+    pub temp_path: std::path::PathBuf,
+    pub file: std::fs::File,
+    pub highest_watermark: u64,
+    pub aborted: bool,
 }
 
 impl AppState {
@@ -404,15 +413,38 @@ impl AppState {
             .current_session
             .lock()
             .map_err(|_| crate::error::AppError::InvalidState("session lock poisoned".into()))? =
-            Some(session);
+            Some(session.clone());
+        let project_path = self.current_project_path().ok().flatten();
+        write_persisted_editor_session(Some(session), project_path);
         Ok(())
     }
 
     pub fn current_session(&self) -> Result<Option<RecordingSessionData>, crate::error::AppError> {
-        self.current_session
+        let mut guard = self
+            .current_session
             .lock()
-            .map_err(|_| crate::error::AppError::InvalidState("session lock poisoned".into()))
-            .map(|session| session.clone())
+            .map_err(|_| crate::error::AppError::InvalidState("session lock poisoned".into()))?;
+        if guard.is_none() {
+            if let Some(persisted) = read_persisted_editor_session() {
+                if let Some(session) = persisted.current_session {
+                    if std::path::Path::new(&session.video_path).is_file() {
+                        *guard = Some(session);
+                    }
+                }
+            }
+        }
+        if guard.is_none() {
+            if let Some(video_path) = find_latest_completed_recording_video() {
+                *guard = Some(RecordingSessionData {
+                    video_path,
+                    webcam_path: None,
+                    time_offset_ms: None,
+                    hide_overlay_cursor_by_default: None,
+                    show_overlay_cursor_by_default: None,
+                });
+            }
+        }
+        Ok(guard.clone())
     }
 
     pub fn set_current_project_path(
@@ -423,18 +455,99 @@ impl AppState {
             .current_project_path
             .lock()
             .map_err(|_| crate::error::AppError::InvalidState("project lock poisoned".into()))? =
-            path;
+            path.clone();
+        let current_session = self
+            .current_session
+            .lock()
+            .ok()
+            .and_then(|guard| guard.clone());
+        write_persisted_editor_session(current_session, path);
         Ok(())
     }
 
     pub fn current_project_path(&self) -> Result<Option<String>, crate::error::AppError> {
-        self.current_project_path
+        let mut guard = self
+            .current_project_path
             .lock()
-            .map_err(|_| crate::error::AppError::InvalidState("project lock poisoned".into()))
-            .map(|path| path.clone())
+            .map_err(|_| crate::error::AppError::InvalidState("project lock poisoned".into()))?;
+        if guard.is_none() {
+            if let Some(persisted) = read_persisted_editor_session() {
+                if let Some(path) = persisted.current_project_path {
+                    if std::path::Path::new(&path).is_file() {
+                        *guard = Some(path);
+                    }
+                }
+            }
+        }
+        Ok(guard.clone())
     }
 }
 
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PersistedEditorSessionState {
+    #[serde(default)]
+    pub current_session: Option<RecordingSessionData>,
+    #[serde(default)]
+    pub current_project_path: Option<String>,
+}
+
+fn find_latest_completed_recording_video() -> Option<String> {
+    let root = crate::capture::recording_directory(None).ok()?;
+    let entries = std::fs::read_dir(root).ok()?;
+    let mut best: Option<(std::time::SystemTime, std::path::PathBuf)> = None;
+    for entry in entries.flatten() {
+        let dir = entry.path();
+        if !dir.is_dir() {
+            continue;
+        }
+        let candidate = dir.join("capture.mp4");
+        if !candidate.is_file() {
+            continue;
+        }
+        let modified = candidate
+            .metadata()
+            .and_then(|meta| meta.modified())
+            .unwrap_or(std::time::SystemTime::UNIX_EPOCH);
+        if best.as_ref().is_none_or(|(best_time, _)| modified > *best_time) {
+            best = Some((modified, candidate));
+        }
+    }
+    best.map(|(_, path)| path.to_string_lossy().into_owned())
+}
+fn active_editor_session_file_path() -> Option<std::path::PathBuf> {
+    crate::capture::recording_directory(None)
+        .ok()
+        .map(|dir| dir.join("Projects").join(".active-editor-session.json"))
+}
+
+fn read_persisted_editor_session() -> Option<PersistedEditorSessionState> {
+    let path = active_editor_session_file_path()?;
+    let bytes = std::fs::read(path).ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
+fn write_persisted_editor_session(
+    current_session: Option<RecordingSessionData>,
+    current_project_path: Option<String>,
+) {
+    let Some(path) = active_editor_session_file_path() else {
+        return;
+    };
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let payload = PersistedEditorSessionState {
+        current_session,
+        current_project_path,
+    };
+    if let Ok(serialized) = serde_json::to_vec_pretty(&payload) {
+        let tmp = path.with_file_name(format!(".active-editor-session.json.tmp-{}", std::process::id()));
+        if std::fs::write(&tmp, serialized).is_ok() {
+            let _ = std::fs::rename(&tmp, &path);
+        }
+    }
+}
 fn runtime_session_state(state: &RecordingState) -> SessionState {
     match state {
         RecordingState::Starting => SessionState::Starting,

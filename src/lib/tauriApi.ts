@@ -140,6 +140,15 @@ export type WebCaptureRequest = {
 	export?: ScreenshotDocument["export"];
 };
 
+export type TauriCaptionSidecar = {
+	format: "srt" | "vtt" | "both";
+	cues: Array<{
+		startMs: number;
+		endMs: number;
+		text: string;
+	}>;
+};
+
 export type TauriApi = {
 	getPlatform: () => Promise<string>;
 	focusHyprlandWindow: () => Promise<void>;
@@ -159,9 +168,15 @@ export type TauriApi = {
 	cancelRecording: () => Promise<void>;
 	sampleHyprlandCursor: () => Promise<{ x: number; y: number; sampledAtMs: number }>;
 	getRecordingsDirectory: () => Promise<string>;
-	setCurrentVideoPath: (path: string) => Promise<void>;
+	setCurrentVideoPath: (
+		path: string,
+		options?: { preserveProjectPath?: boolean },
+	) => Promise<void>;
 	getCurrentVideoPath: () => Promise<{ success: boolean; path?: string | null }>;
-	setCurrentRecordingSession: (session: TauriRecordingSession) => Promise<void>;
+	setCurrentRecordingSession: (
+		session: TauriRecordingSession,
+		options?: { preserveProjectPath?: boolean },
+	) => Promise<void>;
 	getCurrentRecordingSession: () => Promise<{
 		success: boolean;
 		session?: TauriRecordingSession | null;
@@ -181,19 +196,64 @@ export type TauriApi = {
 		success: boolean;
 		samples: TauriCursorTelemetryPoint[];
 	}>;
+	openExportStream: (options?: { extension?: string }) => Promise<{
+		success: boolean;
+		streamId?: string;
+		tempPath?: string;
+		error?: string;
+	}>;
+	writeExportStreamChunk: (
+		streamId: string,
+		position: number,
+		chunk: Uint8Array,
+	) => Promise<{
+		success: boolean;
+		error?: string;
+	}>;
+	closeExportStream: (
+		streamId: string,
+		options?: { abort?: boolean },
+	) => Promise<{
+		success: boolean;
+		tempPath?: string;
+		bytesWritten?: number;
+		error?: string;
+	}>;
+	finalizeExportedVideo: (payload: {
+		tempPath: string;
+		fileName: string;
+		outputPath?: string | null;
+		captionSidecar?: TauriCaptionSidecar;
+	}) => Promise<{
+		success: boolean;
+		path?: string;
+		canceled?: boolean;
+		message?: string;
+		error?: string;
+	}>;
+	discardExportedTemp: (tempPath: string) => Promise<{
+		success: boolean;
+		error?: string;
+	}>;
 	saveExportedVideo: (
 		bytes: Uint8Array,
 		fileName: string,
+		captionSidecar?: TauriCaptionSidecar,
 	) => Promise<{
 		success: boolean;
 		path?: string;
+		message?: string;
+		canceled?: boolean;
 	}>;
 	writeExportedVideoToPath: (
 		bytes: Uint8Array,
 		path: string,
+		captionSidecar?: TauriCaptionSidecar,
 	) => Promise<{
 		success: boolean;
 		path?: string;
+		message?: string;
+		canceled?: boolean;
 	}>;
 	saveProjectFile: (
 		project: unknown,
@@ -278,9 +338,17 @@ export const tauriApi: TauriApi = {
 	cancelRecording: () => invoke("cancel_recording"),
 	sampleHyprlandCursor: () => invoke("sample_hyprland_cursor"),
 	getRecordingsDirectory: () => invoke("get_recordings_directory"),
-	setCurrentVideoPath: (path) => invoke("set_current_video_path", { path }),
+	setCurrentVideoPath: (path, options) =>
+		invoke("set_current_video_path", {
+			path,
+			preserveProjectPath: options?.preserveProjectPath,
+		}),
 	getCurrentVideoPath: () => invoke("get_current_video_path"),
-	setCurrentRecordingSession: (session) => invoke("set_current_recording_session", { session }),
+	setCurrentRecordingSession: (session, options) =>
+		invoke("set_current_recording_session", {
+			session,
+			preserveProjectPath: options?.preserveProjectPath,
+		}),
 	getCurrentRecordingSession: () => invoke("get_current_recording_session"),
 	getVideoAudioFallbackPaths: (videoPath) =>
 		invoke("get_video_audio_fallback_paths", { videoPath }),
@@ -288,10 +356,46 @@ export const tauriApi: TauriApi = {
 	selectRegion: () => invoke("select_region"),
 	revealInFolder: (path) => invoke("reveal_in_folder", { path }),
 	getCursorTelemetry: (videoPath) => invoke("get_cursor_telemetry", { videoPath }),
-	saveExportedVideo: (bytes, fileName) =>
-		invoke("save_exported_video", { bytes: Array.from(bytes), fileName }),
-	writeExportedVideoToPath: (bytes, path) =>
-		invoke("write_exported_video_to_path", { bytes: Array.from(bytes), path }),
+	openExportStream: (options) =>
+		invoke("open_export_stream", { extension: options?.extension }),
+	writeExportStreamChunk: (streamId, position, chunk) =>
+		invoke("write_export_stream_chunk", chunk, {
+			headers: {
+				"x-waylo-stream-id": encodeURIComponent(streamId),
+				"x-waylo-position": String(position),
+			},
+		}),
+	closeExportStream: (streamId, options) =>
+		invoke("close_export_stream", { streamId, abort: options?.abort }),
+	finalizeExportedVideo: (payload) => invoke("finalize_exported_video", { payload }),
+	discardExportedTemp: (tempPath) => invoke("discard_exported_temp", { tempPath }),
+	// Exported video bytes travel as a raw IPC body; JSON number arrays exhaust webview RAM.
+	saveExportedVideo: (bytes, fileName, captionSidecar) =>
+		invoke("save_exported_video", bytes, {
+			headers: {
+				"x-waylo-file-name": encodeURIComponent(fileName),
+				...(captionSidecar
+					? {
+							"x-waylo-caption-sidecar": encodeURIComponent(
+								JSON.stringify(captionSidecar),
+							),
+						}
+					: {}),
+			},
+		}),
+	writeExportedVideoToPath: (bytes, path, captionSidecar) =>
+		invoke("write_exported_video_to_path", bytes, {
+			headers: {
+				"x-waylo-path": encodeURIComponent(path),
+				...(captionSidecar
+					? {
+							"x-waylo-caption-sidecar": encodeURIComponent(
+								JSON.stringify(captionSidecar),
+							),
+						}
+					: {}),
+			},
+		}),
 	saveProjectFile: (project, suggestedName, existingProjectPath) =>
 		invoke("save_project_file", { project, suggestedName, existingProjectPath }),
 	saveProjectFileNamed: (project, projectName, mode) =>

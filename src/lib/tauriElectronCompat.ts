@@ -329,13 +329,19 @@ export function createTauriElectronCompat() {
 		deleteRecordingFile: async (path: string) => tauriApi.deleteRecordingFile(path),
 		pauseCursorCapture: async () => undefined,
 		resumeCursorCapture: async () => undefined,
-		setCurrentVideoPath: async (path: string) => {
-			await tauriApi.setCurrentVideoPath(path);
+		setCurrentVideoPath: async (
+			path: string,
+			options?: { preserveProjectPath?: boolean },
+		) => {
+			await tauriApi.setCurrentVideoPath(path, options);
 			return { success: true };
 		},
 		getCurrentVideoPath: tauriApi.getCurrentVideoPath,
-		setCurrentRecordingSession: async (session: TauriRecordingSession) => {
-			await tauriApi.setCurrentRecordingSession(session);
+		setCurrentRecordingSession: async (
+			session: TauriRecordingSession,
+			options?: { preserveProjectPath?: boolean },
+		) => {
+			await tauriApi.setCurrentRecordingSession(session, options);
 			return { success: true };
 		},
 		getCurrentRecordingSession: tauriApi.getCurrentRecordingSession,
@@ -387,15 +393,40 @@ export function createTauriElectronCompat() {
 		},
 		revealInFolder: tauriApi.revealInFolder,
 		getCursorTelemetry: tauriApi.getCursorTelemetry,
-		saveExportedVideo: async (data: ArrayBuffer | Uint8Array, fileName: string) =>
-			tauriApi.saveExportedVideo(toBytes(data), fileName),
-		writeExportedVideoToPath: async (data: ArrayBuffer | Uint8Array, path: string) =>
-			tauriApi.writeExportedVideoToPath(toBytes(data), path),
-		finalizeExportedVideo: async () => ({
-			success: false,
-			message: "Native temporary export finalization is not available in Tauri yet",
-		}),
-		discardExportedTemp: async () => ({ success: true }),
+		openExportStream: tauriApi.openExportStream,
+		writeExportStreamChunk: (streamId: string, position: number, chunk: Uint8Array) =>
+			tauriApi.writeExportStreamChunk(streamId, position, toBytes(chunk)),
+		closeExportStream: tauriApi.closeExportStream,
+		saveExportedVideo: async (
+			data: ArrayBuffer | Uint8Array,
+			fileName: string,
+			captionSidecar?: import("./tauriApi").TauriCaptionSidecar,
+		) => tauriApi.saveExportedVideo(toBytes(data), fileName, captionSidecar),
+		writeExportedVideoToPath: async (
+			data: ArrayBuffer | Uint8Array,
+			path: string,
+			captionSidecar?: import("./tauriApi").TauriCaptionSidecar,
+		) => tauriApi.writeExportedVideoToPath(toBytes(data), path, captionSidecar),
+		finalizeExportedVideo: async (payload: {
+			tempPath: string;
+			fileName: string;
+			outputPath?: string | null;
+			captionSidecar?: import("./tauriApi").TauriCaptionSidecar;
+		}) => {
+			try {
+				return await tauriApi.finalizeExportedVideo(payload);
+			} catch (error) {
+				const message = getRuntimeErrorMessage(error);
+				return { success: false, message, error: message };
+			}
+		},
+		discardExportedTemp: async (tempPath: string) => {
+			try {
+				return await tauriApi.discardExportedTemp(tempPath);
+			} catch (error) {
+				return { success: false, error: getRuntimeErrorMessage(error) };
+			}
+		},
 		getAnnouncements: async () => null,
 		previewUpdateToast: async () => undefined,
 		getAssetBasePath: async () => null,

@@ -44,6 +44,7 @@ export function useExportRunner(input: ExportRunnerInput) {
 				experimentalNvidiaCudaExport,
 				nvidiaCudaExportAvailable,
 				remountPreview,
+				flushProjectBeforeExport,
 			} = inputRef.current;
 			const { shadowIntensity, padding } = appearance;
 			const { audioRegions, clipRegions, selectedClipId } = timeline;
@@ -105,6 +106,9 @@ export function useExportRunner(input: ExportRunnerInput) {
 			try {
 				if (wasPlaying) {
 					videoPlaybackRef.current?.pause();
+				}
+				if (flushProjectBeforeExport) {
+					await flushProjectBeforeExport().catch(() => false);
 				}
 
 				// Get preview CONTAINER dimensions for scaling

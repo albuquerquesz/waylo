@@ -36,6 +36,7 @@ export type ExportRunnerInput = {
 	experimentalNvidiaCudaExport: boolean;
 	nvidiaCudaExportAvailable: boolean;
 	remountPreview: () => void;
+	flushProjectBeforeExport?: () => Promise<boolean>;
 };
 
 export function showExportErrorToast(message: string) {

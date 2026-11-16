@@ -11,11 +11,13 @@ use crate::runtime::{
     SessionState, VideoValidation, MANIFEST_SCHEMA_VERSION,
 };
 use crate::screenshot;
-use crate::state::{AppState, RecordingSessionData};
-use serde::Serialize;
+use crate::state::{AppState, ExportStreamSession, RecordingSessionData};
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::fs;
+use std::fs::{self, OpenOptions};
+use std::io::{Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::Manager;
 
@@ -62,6 +64,66 @@ pub struct CursorTelemetry {
 pub struct SavedFile {
     pub success: bool,
     pub path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub canceled: Option<bool>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportStreamOpenResult {
+    pub success: bool,
+    pub stream_id: Option<String>,
+    pub temp_path: Option<String>,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportStreamWriteResult {
+    pub success: bool,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportStreamCloseResult {
+    pub success: bool,
+    pub temp_path: Option<String>,
+    pub bytes_written: Option<u64>,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportTempDiscardResult {
+    pub success: bool,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CaptionSidecarCue {
+    pub start_ms: f64,
+    pub end_ms: f64,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CaptionSidecarPayload {
+    pub format: String,
+    pub cues: Vec<CaptionSidecarCue>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FinalizeExportPayload {
+    pub temp_path: String,
+    pub file_name: String,
+    pub output_path: Option<String>,
+    pub caption_sidecar: Option<CaptionSidecarPayload>,
 }
 
 #[derive(Debug, Serialize)]
@@ -418,8 +480,11 @@ pub fn open_editor_window(
 pub fn set_current_video_path(
     state: tauri::State<'_, AppState>,
     path: String,
+    preserve_project_path: Option<bool>,
 ) -> Result<(), AppError> {
-    state.set_current_project_path(None)?;
+    if !preserve_project_path.unwrap_or(false) {
+        state.set_current_project_path(None)?;
+    }
     state.set_current_session(RecordingSessionData {
         video_path: path,
         webcam_path: None,
@@ -450,8 +515,11 @@ pub fn get_current_project_path(
 pub fn set_current_recording_session(
     state: tauri::State<'_, AppState>,
     session: RecordingSessionData,
+    preserve_project_path: Option<bool>,
 ) -> Result<(), AppError> {
-    state.set_current_project_path(None)?;
+    if !preserve_project_path.unwrap_or(false) {
+        state.set_current_project_path(None)?;
+    }
     state.set_current_session(session)
 }
 
@@ -601,10 +669,41 @@ pub fn save_project_file_named(
 pub fn load_current_project_file(
     state: tauri::State<'_, AppState>,
 ) -> Result<ProjectFileResult, AppError> {
-    let Some(path) = state.current_project_path()? else {
-        return Ok(canceled_project_result());
-    };
-    load_project_from_path(&state, PathBuf::from(path))
+    if let Some(path) = state.current_project_path()? {
+        let candidate = PathBuf::from(&path);
+        if candidate.is_file() {
+            return load_project_from_path(&state, candidate);
+        }
+    }
+    if let Some(session) = state.current_session()? {
+        if let Some(auto_path) = find_autosaved_project_for_video(&session.video_path) {
+            return load_project_from_path(&state, auto_path);
+        }
+    }
+    Ok(canceled_project_result())
+}
+
+fn find_autosaved_project_for_video(video_path: &str) -> Option<PathBuf> {
+    let video = Path::new(video_path);
+    if let Some(parent) = video.parent() {
+        let sidecar = parent.join(format!("project.{PROJECT_FILE_EXTENSION}"));
+        if sidecar.is_file() {
+            return Some(sidecar);
+        }
+    }
+    let stem = video.file_stem().and_then(|s| s.to_str())?;
+    let parent_name = video
+        .parent()
+        .and_then(|p| p.file_name())
+        .and_then(|s| s.to_str());
+    let projects_dir = projects_directory().ok()?;
+    for candidate_stem in [parent_name, Some(stem)].into_iter().flatten() {
+        let candidate = projects_dir.join(format!("{candidate_stem}.{PROJECT_FILE_EXTENSION}"));
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    None
 }
 
 #[tauri::command]
@@ -701,7 +800,31 @@ fn save_project_to_path(
     }
     let serialized = serde_json::to_vec_pretty(project)
         .map_err(|error| AppError::InvalidState(format!("could not serialize project: {error}")))?;
-    fs::write(&path, serialized)?;
+    let temporary = path.with_file_name(format!(
+        ".{}.tmp-{}",
+        path.file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("project"),
+        std::process::id()
+    ));
+    fs::write(&temporary, &serialized)?;
+    fs::rename(&temporary, &path)?;
+    if let Some(video_path) = project.get("videoPath").and_then(Value::as_str) {
+        if let Some(video_parent) = Path::new(video_path).parent() {
+            if video_parent.is_dir() {
+                let sidecar = video_parent.join(format!("project.{PROJECT_FILE_EXTENSION}"));
+                if sidecar != path {
+                    let sidecar_tmp = sidecar.with_file_name(format!(
+                        ".project.{PROJECT_FILE_EXTENSION}.tmp-{}",
+                        std::process::id()
+                    ));
+                    if fs::write(&sidecar_tmp, &serialized).is_ok() {
+                        let _ = fs::rename(&sidecar_tmp, &sidecar);
+                    }
+                }
+            }
+        }
+    }
     let path_string = path.to_string_lossy().into_owned();
     state.set_current_project_path(Some(path_string.clone()))?;
     Ok(ProjectFileResult {
@@ -764,29 +887,392 @@ fn unix_time_ms() -> u128 {
         .as_millis()
 }
 
+fn next_export_stream_id() -> String {
+    static STREAM_COUNTER: AtomicU64 = AtomicU64::new(0);
+    let count = STREAM_COUNTER.fetch_add(1, Ordering::Relaxed);
+    format!(
+        "waylo-export-stream-{}-{}-{}",
+        std::process::id(),
+        unix_time_ms(),
+        count
+    )
+}
+
+fn validate_export_extension(extension: &str) -> Result<&str, AppError> {
+    if extension.is_empty()
+        || extension.len() > 8
+        || !extension
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+    {
+        return Err(AppError::InvalidConfig(format!(
+            "invalid export stream extension: {extension}"
+        )));
+    }
+    Ok(extension)
+}
+
+fn export_temp_directory() -> Result<PathBuf, AppError> {
+    let dir = capture::recording_directory(None)?.join(".export-tmp");
+    fs::create_dir_all(&dir)?;
+    Ok(dir)
+}
+
+fn format_caption_timestamp(total_ms: f64, decimal_separator: char) -> String {
+    let ms = total_ms.max(0.0).round() as u64;
+    let hours = ms / 3_600_000;
+    let minutes = (ms % 3_600_000) / 60_000;
+    let seconds = (ms % 60_000) / 1000;
+    let millis = ms % 1000;
+    format!(
+        "{hours:02}:{minutes:02}:{seconds:02}{decimal_separator}{millis:03}"
+    )
+}
+
+fn write_caption_sidecars_best_effort(video_path: &Path, payload: Option<&CaptionSidecarPayload>) {
+    let Some(payload) = payload else {
+        return;
+    };
+    let valid_cues: Vec<&CaptionSidecarCue> = payload
+        .cues
+        .iter()
+        .filter(|cue| {
+            cue.start_ms.is_finite()
+                && cue.end_ms.is_finite()
+                && cue.end_ms > cue.start_ms
+                && !cue.text.trim().is_empty()
+        })
+        .collect();
+    if valid_cues.is_empty() {
+        return;
+    }
+    let Some(stem) = video_path.file_stem().and_then(|s| s.to_str()) else {
+        return;
+    };
+    let parent = video_path.parent().unwrap_or_else(|| Path::new("."));
+
+    if payload.format == "srt" || payload.format == "both" {
+        let srt = valid_cues
+            .iter()
+            .enumerate()
+            .map(|(idx, cue)| {
+                format!(
+                    "{}\n{} --> {}\n{}",
+                    idx + 1,
+                    format_caption_timestamp(cue.start_ms, ','),
+                    format_caption_timestamp(cue.end_ms, ','),
+                    cue.text.replace("\r\n", "\n").trim()
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n\n");
+        let _ = fs::write(parent.join(format!("{stem}.srt")), srt);
+    }
+
+    if payload.format == "vtt" || payload.format == "both" {
+        let body = valid_cues
+            .iter()
+            .map(|cue| {
+                format!(
+                    "{} --> {}\n{}",
+                    format_caption_timestamp(cue.start_ms, '.'),
+                    format_caption_timestamp(cue.end_ms, '.'),
+                    cue.text.replace("\r\n", "\n").trim()
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n\n");
+        let _ = fs::write(parent.join(format!("{stem}.vtt")), format!("WEBVTT\n\n{body}"));
+    }
+}
+
+fn move_file_across_filesystems(source: &Path, destination: &Path) -> Result<(), AppError> {
+    if let Some(parent) = destination.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    match fs::rename(source, destination) {
+        Ok(()) => Ok(()),
+        Err(_) => {
+            fs::copy(source, destination)?;
+            let _ = fs::remove_file(source);
+            Ok(())
+        }
+    }
+}
+
 #[tauri::command]
-pub fn save_exported_video(bytes: Vec<u8>, file_name: String) -> Result<SavedFile, AppError> {
-    let directory = capture::recording_directory(None)?;
-    let path = directory.join(safe_file_name(&file_name)?);
-    fs::create_dir_all(&directory)?;
-    fs::write(&path, bytes)?;
-    Ok(SavedFile {
+pub fn open_export_stream(
+    state: tauri::State<'_, AppState>,
+    extension: Option<String>,
+) -> Result<ExportStreamOpenResult, AppError> {
+    let ext = extension.unwrap_or_else(|| "mp4".to_owned());
+    if let Err(error) = validate_export_extension(&ext) {
+        return Ok(ExportStreamOpenResult {
+            success: false,
+            stream_id: None,
+            temp_path: None,
+            error: Some(error.to_string()),
+        });
+    }
+    let stream_id = next_export_stream_id();
+    let temp_dir = match export_temp_directory() {
+        Ok(dir) => dir,
+        Err(error) => {
+            return Ok(ExportStreamOpenResult {
+                success: false,
+                stream_id: None,
+                temp_path: None,
+                error: Some(error.to_string()),
+            });
+        }
+    };
+    let temp_path = temp_dir.join(format!("{stream_id}.{ext}.part"));
+    let file = match OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .read(true)
+        .open(&temp_path)
+    {
+        Ok(file) => file,
+        Err(error) => {
+            return Ok(ExportStreamOpenResult {
+                success: false,
+                stream_id: None,
+                temp_path: None,
+                error: Some(error.to_string()),
+            });
+        }
+    };
+    let temp_path_str = temp_path.to_string_lossy().into_owned();
+    if let Ok(mut owned) = state.owned_export_paths.lock() {
+        owned.insert(temp_path.clone());
+    }
+    if let Ok(mut streams) = state.export_streams.lock() {
+        streams.insert(
+            stream_id.clone(),
+            ExportStreamSession {
+                temp_path,
+                file,
+                highest_watermark: 0,
+                aborted: false,
+            },
+        );
+    }
+    Ok(ExportStreamOpenResult {
         success: true,
-        path: path.to_string_lossy().into_owned(),
+        stream_id: Some(stream_id),
+        temp_path: Some(temp_path_str),
+        error: None,
     })
 }
 
 #[tauri::command]
-pub fn write_exported_video_to_path(bytes: Vec<u8>, path: String) -> Result<SavedFile, AppError> {
-    let path = PathBuf::from(path);
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    fs::write(&path, bytes)?;
-    Ok(SavedFile {
-        success: true,
-        path: path.to_string_lossy().into_owned(),
+pub async fn write_export_stream_chunk(
+    state: tauri::State<'_, AppState>,
+    request: tauri::ipc::Request<'_>,
+) -> Result<ExportStreamWriteResult, AppError> {
+    let bytes = raw_binary_body(&request)?;
+    let stream_id = request_header(&request, "x-waylo-stream-id")?;
+    let position: u64 = request_header(&request, "x-waylo-position")?
+        .parse()
+        .map_err(|_| AppError::InvalidConfig("invalid stream position header".into()))?;
+    let streams = state.export_streams.clone();
+    run_blocking(move || {
+        let mut guard = streams
+            .lock()
+            .map_err(|_| AppError::InvalidState("export streams lock poisoned".into()))?;
+        let Some(session) = guard.get_mut(&stream_id) else {
+            return Ok(ExportStreamWriteResult {
+                success: false,
+                error: Some(format!("Export stream not found: {stream_id}")),
+            });
+        };
+        if session.aborted {
+            return Ok(ExportStreamWriteResult {
+                success: false,
+                error: Some("Export stream was aborted".into()),
+            });
+        }
+        session.file.seek(SeekFrom::Start(position))?;
+        session.file.write_all(&bytes)?;
+        let end = position.saturating_add(bytes.len() as u64);
+        if end > session.highest_watermark {
+            session.highest_watermark = end;
+        }
+        Ok(ExportStreamWriteResult {
+            success: true,
+            error: None,
+        })
     })
+    .await
+}
+
+#[tauri::command]
+pub async fn close_export_stream(
+    state: tauri::State<'_, AppState>,
+    stream_id: String,
+    abort: Option<bool>,
+) -> Result<ExportStreamCloseResult, AppError> {
+    let streams = state.export_streams.clone();
+    let owned_paths = state.owned_export_paths.clone();
+    let should_abort = abort.unwrap_or(false);
+    run_blocking(move || {
+        let session = {
+            let mut guard = streams
+                .lock()
+                .map_err(|_| AppError::InvalidState("export streams lock poisoned".into()))?;
+            guard.remove(&stream_id)
+        };
+        let Some(mut session) = session else {
+            return Ok(ExportStreamCloseResult {
+                success: false,
+                temp_path: None,
+                bytes_written: None,
+                error: Some(format!("Export stream not found: {stream_id}")),
+            });
+        };
+        if should_abort {
+            session.aborted = true;
+            if let Ok(mut owned) = owned_paths.lock() {
+                owned.remove(&session.temp_path);
+            }
+            let _ = fs::remove_file(&session.temp_path);
+            return Ok(ExportStreamCloseResult {
+                success: true,
+                temp_path: None,
+                bytes_written: Some(0),
+                error: None,
+            });
+        }
+        let _ = session.file.flush();
+        let _ = session.file.sync_data();
+        Ok(ExportStreamCloseResult {
+            success: true,
+            temp_path: Some(session.temp_path.to_string_lossy().into_owned()),
+            bytes_written: Some(session.highest_watermark),
+            error: None,
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn finalize_exported_video(
+    state: tauri::State<'_, AppState>,
+    payload: FinalizeExportPayload,
+) -> Result<SavedFile, AppError> {
+    let owned_paths = state.owned_export_paths.clone();
+    run_blocking(move || {
+        let temp_path = PathBuf::from(&payload.temp_path);
+        let is_owned = owned_paths
+            .lock()
+            .map(|owned| owned.contains(&temp_path))
+            .unwrap_or(false);
+        if !is_owned {
+            return Err(AppError::InvalidState(
+                "temp path is not an app-managed export temp".to_owned(),
+            ));
+        }
+        if !temp_path.is_file() {
+            return Err(AppError::InvalidState(format!(
+                "exported video temp file is missing: {}",
+                payload.temp_path
+            )));
+        }
+        let target_path = if let Some(output_path) = payload
+            .output_path
+            .as_deref()
+            .filter(|value| !value.trim().is_empty())
+        {
+            PathBuf::from(output_path)
+        } else {
+            let directory = capture::recording_directory(None)?;
+            directory.join(safe_file_name(&payload.file_name)?)
+        };
+        move_file_across_filesystems(&temp_path, &target_path)?;
+        if let Ok(mut owned) = owned_paths.lock() {
+            owned.remove(&temp_path);
+        }
+        write_caption_sidecars_best_effort(&target_path, payload.caption_sidecar.as_ref());
+        Ok(SavedFile {
+            success: true,
+            path: target_path.to_string_lossy().into_owned(),
+            message: Some("Video exported successfully".to_owned()),
+            canceled: Some(false),
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn discard_exported_temp(
+    state: tauri::State<'_, AppState>,
+    temp_path: String,
+) -> Result<ExportTempDiscardResult, AppError> {
+    let owned_paths = state.owned_export_paths.clone();
+    run_blocking(move || {
+        let candidate = PathBuf::from(&temp_path);
+        let is_owned = owned_paths
+            .lock()
+            .map(| mut owned| owned.remove(&candidate))
+            .unwrap_or(false);
+        if is_owned && candidate.is_file() {
+            let _ = fs::remove_file(&candidate);
+        }
+        Ok(ExportTempDiscardResult {
+            success: true,
+            error: None,
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn save_exported_video(request: tauri::ipc::Request<'_>) -> Result<SavedFile, AppError> {
+    let bytes = raw_binary_body(&request)?;
+    let file_name = request_header(&request, "x-waylo-file-name")?;
+    let sidecar = request_header(&request, "x-waylo-caption-sidecar")
+        .ok()
+        .and_then(|raw| serde_json::from_str::<CaptionSidecarPayload>(&raw).ok());
+    run_blocking(move || {
+        let directory = capture::recording_directory(None)?;
+        let path = directory.join(safe_file_name(&file_name)?);
+        fs::create_dir_all(&directory)?;
+        fs::write(&path, bytes)?;
+        write_caption_sidecars_best_effort(&path, sidecar.as_ref());
+        Ok(SavedFile {
+            success: true,
+            path: path.to_string_lossy().into_owned(),
+            message: Some("Video exported successfully".to_owned()),
+            canceled: Some(false),
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn write_exported_video_to_path(
+    request: tauri::ipc::Request<'_>,
+) -> Result<SavedFile, AppError> {
+    let bytes = raw_binary_body(&request)?;
+    let path = PathBuf::from(request_header(&request, "x-waylo-path")?);
+    let sidecar = request_header(&request, "x-waylo-caption-sidecar")
+        .ok()
+        .and_then(|raw| serde_json::from_str::<CaptionSidecarPayload>(&raw).ok());
+    run_blocking(move || {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(&path, bytes)?;
+        write_caption_sidecars_best_effort(&path, sidecar.as_ref());
+        Ok(SavedFile {
+            success: true,
+            path: path.to_string_lossy().into_owned(),
+            message: Some("Video exported successfully".to_owned()),
+            canceled: Some(false),
+        })
+    })
+    .await
 }
 
 fn safe_file_name(file_name: &str) -> Result<&str, AppError> {
@@ -812,11 +1298,15 @@ async fn run_blocking<T: Send + 'static>(
         .map_err(|error| AppError::Io(error.to_string()))?
 }
 
-fn raw_png_body(request: &tauri::ipc::Request<'_>) -> Result<Vec<u8>, AppError> {
+fn raw_binary_body(request: &tauri::ipc::Request<'_>) -> Result<Vec<u8>, AppError> {
     match request.body() {
         tauri::ipc::InvokeBody::Raw(bytes) => Ok(bytes.clone()),
-        _ => Err(AppError::InvalidConfig("expected raw PNG bytes".into())),
+        _ => Err(AppError::InvalidConfig("expected raw binary bytes".into())),
     }
+}
+
+fn raw_png_body(request: &tauri::ipc::Request<'_>) -> Result<Vec<u8>, AppError> {
+    raw_binary_body(request)
 }
 
 fn request_header(request: &tauri::ipc::Request<'_>, name: &str) -> Result<String, AppError> {
@@ -945,4 +1435,69 @@ pub struct RevealResult {
 pub async fn reveal_in_folder(path: String) -> Result<RevealResult, AppError> {
     crate::reveal::reveal_in_folder(Path::new(&path)).await?;
     Ok(RevealResult { success: true })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validates_export_extension_rules() {
+        assert!(validate_export_extension("mp4").is_ok());
+        assert!(validate_export_extension("gif").is_ok());
+        assert!(validate_export_extension("jpg").is_ok());
+        assert!(validate_export_extension("").is_err());
+        assert!(validate_export_extension("../mp4").is_err());
+        assert!(validate_export_extension("MP4").is_err());
+        assert!(validate_export_extension("toolongext").is_err());
+    }
+
+    #[test]
+    fn writes_caption_sidecars_alongside_exported_video() {
+        let dir = tempfile::tempdir().expect("tempdir should exist");
+        let video_path = dir.path().join("demo.mp4");
+        fs::write(&video_path, b"video").expect("video should write");
+        let payload = CaptionSidecarPayload {
+            format: "both".to_owned(),
+            cues: vec![CaptionSidecarCue {
+                start_ms: 0.0,
+                end_ms: 1500.0,
+                text: "Hello world".to_owned(),
+            }],
+        };
+        write_caption_sidecars_best_effort(&video_path, Some(&payload));
+        let srt = fs::read_to_string(dir.path().join("demo.srt")).expect("srt should exist");
+        let vtt = fs::read_to_string(dir.path().join("demo.vtt")).expect("vtt should exist");
+        assert!(srt.contains("00:00:00,000 --> 00:00:01,500"));
+        assert!(srt.contains("Hello world"));
+        assert!(vtt.starts_with("WEBVTT"));
+        assert!(vtt.contains("00:00:00.000 --> 00:00:01.500"));
+    }
+
+    #[test]
+    fn saves_project_and_sidecar_for_crash_recovery() {
+        let dir = tempfile::tempdir().expect("tempdir should exist");
+        let recording_dir = dir.path().join("recording-123");
+        fs::create_dir_all(&recording_dir).expect("recording dir should exist");
+        let video_path = recording_dir.join("capture.mp4");
+        fs::write(&video_path, b"mp4").expect("video should exist");
+
+        let state = AppState::default();
+        let project_path = dir.path().join("Projects").join("recording-123.project");
+        let mut project = serde_json::json!({
+            "version": 2,
+            "videoPath": video_path.to_string_lossy(),
+            "editor": { "shadowIntensity": 0.5 }
+        });
+
+        let saved = save_project_to_path(&state, &mut project, project_path.clone())
+            .expect("project should save");
+        assert!(saved.success);
+        assert!(project_path.is_file());
+        assert!(recording_dir.join("project.project").is_file());
+        assert_eq!(
+            find_autosaved_project_for_video(&video_path.to_string_lossy()),
+            Some(recording_dir.join("project.project"))
+        );
+    }
 }
