@@ -350,6 +350,44 @@ impl AppState {
         ))
     }
 
+    /// Releases a session whose stop failed so a new recording can start.
+    /// Returns the partial artifact when one was preserved.
+    pub fn release_failed_session(
+        &self,
+        session_id: &str,
+    ) -> Result<Option<RecordingArtifact>, crate::error::AppError> {
+        let mut recording = self
+            .recording
+            .lock()
+            .map_err(|_| crate::error::AppError::InvalidState("recording lock poisoned".into()))?;
+        let is_failed_match = recording.as_ref().is_some_and(|session| {
+            let status = session.status();
+            status.session_id == session_id && matches!(status.state, RecordingState::Failed)
+        });
+        if !is_failed_match {
+            return Err(crate::error::AppError::InvalidState(
+                "no failed recording session with this id".into(),
+            ));
+        }
+        let session = recording.take();
+        drop(recording);
+        let artifact = session
+            .as_ref()
+            .and_then(|session| session.artifact())
+            .filter(|artifact| std::path::Path::new(&artifact.video_path).is_file());
+        tracing::info!(
+            session_id,
+            partial = artifact.is_some(),
+            "released failed recording session"
+        );
+        if let Some(artifact) = artifact.as_ref() {
+            *self.last_artifact.lock().map_err(|_| {
+                crate::error::AppError::InvalidState("artifact lock poisoned".into())
+            })? = Some(artifact.clone());
+        }
+        Ok(artifact)
+    }
+
     pub fn last_artifact(&self) -> Result<Option<RecordingArtifact>, crate::error::AppError> {
         self.last_artifact
             .lock()

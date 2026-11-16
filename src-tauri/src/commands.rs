@@ -327,6 +327,14 @@ pub fn stop_runtime_recording(
 }
 
 #[tauri::command]
+pub fn release_failed_recording(
+    state: tauri::State<'_, AppState>,
+    session_id: String,
+) -> Result<Option<RecordingArtifact>, AppError> {
+    state.release_failed_session(&session_id)
+}
+
+#[tauri::command]
 pub fn get_log_file_path() -> Option<String> {
     crate::logging::log_file_path().map(|path| path.to_string_lossy().into_owned())
 }

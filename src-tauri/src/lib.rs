@@ -158,6 +158,7 @@ pub fn run() {
             commands::resume_runtime_recording,
             commands::stop_recording,
             commands::stop_runtime_recording,
+            commands::release_failed_recording,
             commands::get_log_file_path,
             commands::cancel_recording,
             commands::cancel_runtime_recording,
