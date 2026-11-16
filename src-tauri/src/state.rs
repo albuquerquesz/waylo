@@ -521,12 +521,19 @@ fn active_editor_session_file_path() -> Option<std::path::PathBuf> {
         .map(|dir| dir.join("Projects").join(".active-editor-session.json"))
 }
 
+#[cfg(not(test))]
 fn read_persisted_editor_session() -> Option<PersistedEditorSessionState> {
     let path = active_editor_session_file_path()?;
     let bytes = std::fs::read(path).ok()?;
     serde_json::from_slice(&bytes).ok()
 }
 
+#[cfg(test)]
+fn read_persisted_editor_session() -> Option<PersistedEditorSessionState> {
+    None
+}
+
+#[cfg(not(test))]
 fn write_persisted_editor_session(
     current_session: Option<RecordingSessionData>,
     current_project_path: Option<String>,
@@ -547,6 +554,13 @@ fn write_persisted_editor_session(
             let _ = std::fs::rename(&tmp, &path);
         }
     }
+}
+
+#[cfg(test)]
+fn write_persisted_editor_session(
+    _current_session: Option<RecordingSessionData>,
+    _current_project_path: Option<String>,
+) {
 }
 fn runtime_session_state(state: &RecordingState) -> SessionState {
     match state {

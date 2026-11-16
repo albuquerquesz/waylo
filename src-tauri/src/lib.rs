@@ -63,9 +63,14 @@ pub fn run() {
     let mut builder = tauri::Builder::default();
     #[cfg(target_os = "linux")]
     if cli_mode.is_none() {
-        builder = builder.plugin(tauri_plugin_single_instance::init(|_app, _args, _cwd| {
-            // Launching Waylo again keeps the resident app in the tray. The HUD
-            // opens only through an explicit recorder action.
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if args.iter().any(|arg| arg == "editor" || arg == "--editor") {
+                let _ = commands::open_editor_window(
+                    app.clone(),
+                    app.state::<AppState>(),
+                    None,
+                );
+            }
         }));
     }
 
@@ -121,6 +126,13 @@ pub fn run() {
                     );
                 }
                 screenshot_shortcuts::start_background_service(app.handle().clone());
+                if std::env::args().any(|arg| arg == "editor" || arg == "--editor") {
+                    let _ = commands::open_editor_window(
+                        app.handle().clone(),
+                        app.state::<AppState>(),
+                        None,
+                    );
+                }
             }
 
             #[cfg(not(target_os = "linux"))]

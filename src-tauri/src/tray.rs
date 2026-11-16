@@ -8,6 +8,7 @@ use tauri::{AppHandle, Manager, Wry};
 use crate::screenshot_shortcuts::{self, ShortcutAction};
 
 const OPEN_ID: &str = "open-recorder";
+const OPEN_EDITOR_ID: &str = "open-editor";
 const RECORD_ID: &str = "toggle-recording";
 const FULL_SCREEN_ID: &str = "screenshot-full-screen";
 const AREA_ID: &str = "screenshot-area";
@@ -24,6 +25,8 @@ pub struct TrayMenuState {
 
 pub fn initialize(app: &AppHandle) -> tauri::Result<()> {
     let open_item = MenuItem::with_id(app, OPEN_ID, "Abrir gravador", true, None::<&str>)?;
+    let open_editor_item =
+        MenuItem::with_id(app, OPEN_EDITOR_ID, "Abrir editor", true, None::<&str>)?;
     let recording_item = MenuItem::with_id(app, RECORD_ID, "Iniciar gravação", true, None::<&str>)?;
     let full_screen_item = MenuItem::with_id(
         app,
@@ -40,6 +43,7 @@ pub fn initialize(app: &AppHandle) -> tauri::Result<()> {
         app,
         &[
             &open_item,
+            &open_editor_item,
             &recording_item,
             &full_screen_item,
             &area_item,
@@ -63,6 +67,15 @@ pub fn initialize(app: &AppHandle) -> tauri::Result<()> {
         .menu(&menu)
         .on_menu_event(move |app, event| match event.id().as_ref() {
             OPEN_ID => show_recorder(app),
+            OPEN_EDITOR_ID => {
+                if let Err(error) = crate::commands::open_editor_window(
+                    app.clone(),
+                    app.state::<crate::state::AppState>(),
+                    None,
+                ) {
+                    notify("Waylo", &error.to_string());
+                }
+            }
             RECORD_ID => {
                 if !menu_state_for_events
                     .blocks_record_toggle

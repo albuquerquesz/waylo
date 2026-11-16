@@ -4,6 +4,7 @@ import {
 	LogicalPosition,
 	LogicalSize,
 } from "@tauri-apps/api/window";
+import { open } from "@tauri-apps/plugin-dialog";
 import { getRuntimeErrorMessage } from "./runtime/runtimeErrors";
 import {
 	isTauriRuntime,
@@ -370,7 +371,44 @@ export function createTauriElectronCompat() {
 		onMenuSaveProjectAs: () => () => undefined,
 		setHasUnsavedChanges: (_hasUnsavedChanges: boolean) => undefined,
 		onRequestSaveBeforeClose: (_callback: () => unknown) => () => undefined,
-		openVideoFilePicker: async () => ({ canceled: true, success: false }),
+		openVideoFilePicker: async (options?: { includeProjects?: boolean }) => {
+			try {
+				const selected = await open({
+					multiple: false,
+					filters: options?.includeProjects
+						? [
+								{
+									name: "Videos & Projects",
+									extensions: ["mp4", "mov", "webm", "mkv", "project"],
+								},
+							]
+						: [{ name: "Videos", extensions: ["mp4", "mov", "webm", "mkv"] }],
+				});
+				if (!selected || Array.isArray(selected)) {
+					return { canceled: true, success: false };
+				}
+				if (selected.toLowerCase().endsWith(".project")) {
+					const loaded = await tauriApi.openProjectFileAtPath(selected);
+					return {
+						success: loaded.success,
+						canceled: Boolean(loaded.canceled),
+						kind: "project" as const,
+						path: loaded.path ?? selected,
+						project: loaded.project,
+						message: loaded.message ?? undefined,
+					};
+				}
+				return {
+					success: true,
+					canceled: false,
+					kind: "media" as const,
+					path: selected,
+				};
+			} catch (error) {
+				const message = getRuntimeErrorMessage(error);
+				return { canceled: false, success: false, error: message, message };
+			}
+		},
 		openProjectFileAtPath: tauriApi.openProjectFileAtPath,
 		listProjectFiles: tauriApi.listProjectFiles,
 		loadCurrentProjectFile: tauriApi.loadCurrentProjectFile,
