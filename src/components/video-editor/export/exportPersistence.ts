@@ -12,7 +12,7 @@ export interface PendingExportSave {
 	};
 }
 
-const EXPORT_BLOB_STREAM_CHUNK_BYTES = 16 * 1024 * 1024;
+const EXPORT_BLOB_STREAM_CHUNK_BYTES = 4 * 1024 * 1024;
 
 export async function streamExportBlobToTempFile(
 	blob: Blob,

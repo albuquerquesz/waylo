@@ -16,7 +16,7 @@ import type { ExportConfig } from "./types";
  * low — large enough that a 35-minute 1080p export only produces a few hundred
  * writes across the renderer/main boundary.
  */
-const EXPORT_STREAM_CHUNK_BYTES = 16 * 1024 * 1024;
+const EXPORT_STREAM_CHUNK_BYTES = 4 * 1024 * 1024;
 
 type IpcStreamSink = {
 	readonly streamId: string;

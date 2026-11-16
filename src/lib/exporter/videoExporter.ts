@@ -1284,9 +1284,10 @@ export class VideoExporter {
 							this.encoderError = muxingError;
 						}
 						this.cancelled = true;
+					} finally {
+						this.encodeQueue = Math.max(0, this.encodeQueue - 1);
 					}
 				});
-				this.encodeQueue--;
 			},
 			error: (error) => {
 				console.error(

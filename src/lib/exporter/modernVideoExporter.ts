@@ -3408,10 +3408,11 @@ export class ModernVideoExporter {
 							this.encoderError = muxingError;
 						}
 						this.cancelled = true;
+					} finally {
+						this.encodeQueue = Math.max(0, this.encodeQueue - 1);
+						this.notifyEncodeCapacityAvailable();
 					}
 				});
-				this.encodeQueue--;
-				this.notifyEncodeCapacityAvailable();
 			},
 			error: (error) => {
 				console.error(

@@ -1236,7 +1236,7 @@ export class AudioProcessor {
 
 			if (totalFrames === 0) return null;
 
-			// Build AudioBuffer from accumulated chunks
+			// Build AudioBuffer from accumulated chunks and release each channel's chunk list immediately
 			const audioBuffer = new AudioBuffer({
 				length: totalFrames,
 				numberOfChannels: numChannels,
@@ -1245,10 +1245,15 @@ export class AudioProcessor {
 			for (let ch = 0; ch < numChannels; ch++) {
 				const channelData = audioBuffer.getChannelData(ch);
 				let writeOffset = 0;
-				for (const chunk of channelChunks[ch]) {
+				const chunks = channelChunks[ch];
+				for (let i = 0; i < chunks.length; i++) {
+					const chunk = chunks[i];
 					channelData.set(chunk, writeOffset);
 					writeOffset += chunk.length;
+					// Allow GC to reclaim individual chunk buffers as we copy
+					chunks[i] = undefined as unknown as Float32Array;
 				}
+				chunks.length = 0;
 			}
 
 			return audioBuffer;

@@ -3,11 +3,11 @@ import type { SpeedRegion, TrimRegion } from "@/components/video-editor/types";
 import { getEffectiveVideoStreamDurationSeconds } from "@/lib/mediaTiming";
 import { createFallbackDemuxerSource, resolveMediaResourceUrl } from "./localMediaSource";
 
-const DEFAULT_MAX_DECODE_QUEUE = 12;
-const DEFAULT_MAX_PENDING_FRAMES = 32;
+const DEFAULT_MAX_DECODE_QUEUE = 6;
+const DEFAULT_MAX_PENDING_FRAMES = 10;
 const STARTUP_STABILIZATION_SECONDS = 1.25;
-const STARTUP_MAX_DECODE_QUEUE = 12;
-const STARTUP_MAX_PENDING_FRAMES = 28;
+const STARTUP_MAX_DECODE_QUEUE = 6;
+const STARTUP_MAX_PENDING_FRAMES = 8;
 
 export interface DecodedVideoInfo {
 	width: number;

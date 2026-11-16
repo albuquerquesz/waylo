@@ -11,21 +11,21 @@ const LATENCY_MODE_PREFERENCES: Record<ExportEncodingMode, readonly WebCodecsLat
 };
 
 const TARGET_QUEUE_SECONDS: Record<ExportEncodingMode, number> = {
-	fast: 1.25,
-	balanced: 2,
-	quality: 2.4,
+	fast: 0.3,
+	balanced: 0.4,
+	quality: 0.5,
 };
 
 const MIN_QUEUE_LIMIT: Record<ExportEncodingMode, number> = {
-	fast: 36,
-	balanced: 72,
-	quality: 96,
+	fast: 12,
+	balanced: 16,
+	quality: 20,
 };
 
 const MAX_QUEUE_LIMIT: Record<ExportEncodingMode, number> = {
-	fast: 96,
-	balanced: 120,
-	quality: 180,
+	fast: 24,
+	balanced: 28,
+	quality: 32,
 };
 
 const KEYFRAME_INTERVAL_SECONDS: Record<ExportEncodingMode, number> = {
@@ -130,8 +130,8 @@ export function getExportBackpressureProfile(
 			return {
 				name: "breeze-conservative",
 				maxEncodeQueue,
-				maxDecodeQueue: 8,
-				maxPendingFrames: 16,
+				maxDecodeQueue: 4,
+				maxPendingFrames: 8,
 				maxInFlightNativeWrites: 2,
 			};
 		}
@@ -140,18 +140,18 @@ export function getExportBackpressureProfile(
 			return {
 				name: "breeze-balanced-plus",
 				maxEncodeQueue,
-				maxDecodeQueue: 14,
-				maxPendingFrames: 40,
-				maxInFlightNativeWrites: 8,
+				maxDecodeQueue: 8,
+				maxPendingFrames: 12,
+				maxInFlightNativeWrites: 4,
 			};
 		}
 
 		return {
 			name: "breeze-balanced",
 			maxEncodeQueue,
-			maxDecodeQueue: 12,
-			maxPendingFrames: 28,
-			maxInFlightNativeWrites: 4,
+			maxDecodeQueue: 6,
+			maxPendingFrames: 10,
+			maxInFlightNativeWrites: 3,
 		};
 	}
 
@@ -159,8 +159,8 @@ export function getExportBackpressureProfile(
 		return {
 			name: "webcodecs-conservative",
 			maxEncodeQueue,
-			maxDecodeQueue: 8,
-			maxPendingFrames: 20,
+			maxDecodeQueue: 4,
+			maxPendingFrames: 8,
 			maxInFlightNativeWrites: 1,
 		};
 	}
@@ -169,8 +169,8 @@ export function getExportBackpressureProfile(
 		return {
 			name: "webcodecs-balanced-plus",
 			maxEncodeQueue,
-			maxDecodeQueue: 12,
-			maxPendingFrames: 32,
+			maxDecodeQueue: 8,
+			maxPendingFrames: 12,
 			maxInFlightNativeWrites: 1,
 		};
 	}
@@ -178,8 +178,8 @@ export function getExportBackpressureProfile(
 	return {
 		name: "webcodecs-balanced",
 		maxEncodeQueue,
-		maxDecodeQueue: 10,
-		maxPendingFrames: 24,
+		maxDecodeQueue: 6,
+		maxPendingFrames: 10,
 		maxInFlightNativeWrites: 1,
 	};
 }
