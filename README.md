@@ -2,9 +2,11 @@
   <img width="220" alt="Waylo logo" src="docs/brand/waylo/logo.png" />
 </p>
 
-### Record, capture, and polish. Without leaving Hyprland.
+### A Recordly fork for Arch Linux + Hyprland.
 
-**Waylo** is an open-source screen recorder and screenshot editor built only for **Linux with Hyprland and Wayland**. Record a demo, grab a screenshot, and ship it with auto-zooms, a styled frame, and annotations, all from one tray icon.
+**Waylo** is an independent, open-source fork of **[Recordly](https://github.com/webadderallorg/Recordly)** tailored for **Arch Linux + Hyprland on Wayland**. Record a demo, grab a screenshot, and ship it with auto-zooms, a styled frame, and annotations, all from one tray icon.
+
+Waylo is not an official Recordly release and is not affiliated with or endorsed by the Recordly project.
 
 ## What is Waylo?
 
@@ -333,5 +335,7 @@ Waylo is licensed under the **AGPL 3.0**.
 ---
 
 # Credits
+
+Waylo is derived from [Recordly](https://github.com/webadderallorg/Recordly), by webadderall. Recordly started as a fork of OpenScreen, by Siddharth Vaddem (2025). See [LICENSE.md](LICENSE.md) for licensing and original attribution.
 
 Maintained by [@albuquerquesz](https://github.com/albuquerquesz).
