@@ -37,6 +37,7 @@ import {
 	type BlurRegion,
 	type BlurSettings,
 	type BlurShape,
+	blurControlSettings,
 	normalizeBlurRegion,
 	parseBlurSettings,
 	releaseBlurTiles,
@@ -988,13 +989,19 @@ export default function ScreenshotEditor() {
 			setBusy(false);
 		}
 	};
-	// Defaults for new regions persist as UI state; they never enter the document by themselves.
+	// With a region selected the controls edit only that region, through the history so a slider
+	// drag is one undo step. With nothing selected they set the defaults for new regions, which
+	// persist as UI state and never enter the document or the undo history.
 	const changeBlurSettings = (patch: Partial<BlurSettings>, mode: "preview" | "commit") => {
+		if (selectedBlurId) {
+			dispatch({ type: mode, update: updateBlurAnnotation(selectedBlurId, patch) });
+			return;
+		}
 		const next = parseBlurSettings(JSON.stringify({ ...blurSettings, ...patch }));
 		setBlurSettings(next);
 		saveBlurSettings(next);
-		dispatch({ type: mode, update: updateBlurAnnotation(null, patch) });
 	};
+	const shownBlur = blurControlSettings(selectedBlur, blurSettings);
 	const save = () => renderAndPersist(null, t("screenshot.saved"));
 	const saveRef = useRef(save);
 	saveRef.current = save;
@@ -1245,7 +1252,7 @@ export default function ScreenshotEditor() {
 					</div>
 				</div>
 			</section>
-			{tool === "blur" && (
+			{(tool === "blur" || selectedBlur) && (
 				<div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-white/10 bg-[hsl(var(--editor-panel))] px-4 py-2 text-xs text-white/65">
 					<label className="flex items-center gap-2">
 						{t("screenshot.blurLevel")}
@@ -1254,7 +1261,7 @@ export default function ScreenshotEditor() {
 							min={BLUR_STRENGTH_MIN}
 							max={BLUR_STRENGTH_MAX}
 							step="1"
-							value={blurSettings.strength}
+							value={shownBlur.strength}
 							aria-label={t("screenshot.blurLevel")}
 							onPointerDown={() => dispatch({ type: "begin" })}
 							onChange={(event) =>
@@ -1269,14 +1276,12 @@ export default function ScreenshotEditor() {
 							onKeyUp={() => dispatch({ type: "finish" })}
 							className="w-32 accent-blue-500"
 						/>
-						<span className="w-6 tabular-nums text-white/80">
-							{blurSettings.strength}
-						</span>
+						<span className="w-6 tabular-nums text-white/80">{shownBlur.strength}</span>
 					</label>
 					{(
 						[
-							["screenshot.blurMode", BLUR_MODES, blurSettings.mode, "mode"],
-							["screenshot.blurShape", BLUR_SHAPES, blurSettings.shape, "shape"],
+							["screenshot.blurMode", BLUR_MODES, shownBlur.mode, "mode"],
+							["screenshot.blurShape", BLUR_SHAPES, shownBlur.shape, "shape"],
 						] as const
 					).map(([labelKey, options, current, field]) => (
 						<div
@@ -1308,7 +1313,7 @@ export default function ScreenshotEditor() {
 					>
 						{t("screenshot.blurAddRegion")}
 					</button>
-					{blurSettings.strength < BLUR_LOW_STRENGTH_BELOW && (
+					{shownBlur.strength < BLUR_LOW_STRENGTH_BELOW && (
 						<span role="status" className="text-amber-300/90">
 							{t("screenshot.blurLowLevelHint")}
 						</span>

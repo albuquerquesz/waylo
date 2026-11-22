@@ -416,6 +416,22 @@ export function parseBlurSettings(raw: string | null | undefined): BlurSettings 
 }
 
 /**
+ * Values the level, style and shape controls show: those of the selected region when there is
+ * one, otherwise the defaults for new regions. Missing or invalid fields fall back per field.
+ */
+export function blurControlSettings(
+	selected: BlurAnnotationLike | null,
+	defaults: BlurSettings,
+): BlurSettings {
+	if (!selected) return defaults;
+	return {
+		strength: clampBlurStrength(selected.strength),
+		mode: isBlurMode(selected.mode) ? selected.mode : defaults.mode,
+		shape: isBlurShape(selected.shape) ? selected.shape : defaults.shape,
+	};
+}
+
+/**
  * Document update that changes the level, mode or shape of one new-style blur region.
  * Legacy blur (no mode), other annotations and unknown ids leave the document untouched,
  * so it is safe inside history begin/preview/finish transactions.
