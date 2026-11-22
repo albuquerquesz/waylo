@@ -38,6 +38,8 @@ import {
 	type BlurShape,
 	normalizeBlurRegion,
 	parseBlurSettings,
+	releaseBlurTiles,
+	releaseBlurTilesFor,
 	updateBlurAnnotation,
 } from "./screenshotBlur";
 import {
@@ -374,6 +376,8 @@ export default function ScreenshotEditor() {
 			cancelDrawing();
 		};
 	}, [imagePath, sidecarPath, cancelDrawing]);
+
+	useEffect(() => releaseBlurTiles, []);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: epochs redraw asynchronously loaded canvas assets.
 	useEffect(() => {
@@ -1148,7 +1152,11 @@ export default function ScreenshotEditor() {
 					ref={imageRef}
 					crossOrigin="anonymous"
 					src={imageUrl}
-					onLoad={() => setImageReady(true)}
+					onLoad={(event) => {
+						// Tiles of a previous capture must not outlive its pixels.
+						releaseBlurTilesFor(event.currentTarget);
+						setImageReady(true);
+					}}
 					onError={() => setMessage(t("screenshot.loadError"))}
 					alt=""
 					className="hidden"

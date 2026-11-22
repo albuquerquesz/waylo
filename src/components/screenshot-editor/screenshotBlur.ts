@@ -74,25 +74,57 @@ export function normalizeBlurRegion(
 	return { x: left, y: top, width, height };
 }
 
-export type CellGrid = { columns: number; rows: number; data: Uint8ClampedArray };
+/**
+ * Cell boundaries along one axis of a region. Cells sit on the IMAGE grid (multiples of
+ * `size` in source pixels), so the boundaries are expressed in region-local pixels and the
+ * first and last cells are partial whenever the region does not start or end on the grid.
+ */
+export function axisBounds(origin: number, length: number, size: number): number[] {
+	const bounds = [0];
+	let next = (Math.floor(origin / size) + 1) * size - origin;
+	while (next < length) {
+		bounds.push(next);
+		next += size;
+	}
+	bounds.push(length);
+	return bounds;
+}
 
-/** Average RGBA color of every `cell` x `cell` block (edge blocks may be smaller). */
+export type CellGrid = {
+	columns: number;
+	rows: number;
+	data: Uint8ClampedArray;
+	/** Region-local cell boundaries, `columns + 1` and `rows + 1` entries. */
+	xBounds: number[];
+	yBounds: number[];
+};
+
+/**
+ * Average RGBA color of every grid cell. `originX`/`originY` are the position of the buffer in
+ * the source image: cells are anchored to the image grid, not to the buffer, so the pattern does
+ * not shift when a region moves or resizes. A cell cut by the buffer edge averages only the
+ * buffer pixels it covers, so no pixel outside the region contributes to the result.
+ */
 export function cellAverages(
 	data: Uint8ClampedArray,
 	width: number,
 	height: number,
 	cell: number,
+	originX = 0,
+	originY = 0,
 ): CellGrid {
 	const size = clampBlurStrength(cell);
-	const columns = Math.ceil(width / size);
-	const rows = Math.ceil(height / size);
+	const xBounds = axisBounds(originX, width, size);
+	const yBounds = axisBounds(originY, height, size);
+	const columns = xBounds.length - 1;
+	const rows = yBounds.length - 1;
 	const out = new Uint8ClampedArray(columns * rows * 4);
 	for (let row = 0; row < rows; row++) {
-		const y0 = row * size;
-		const y1 = Math.min(height, y0 + size);
+		const y0 = yBounds[row];
+		const y1 = yBounds[row + 1];
 		for (let column = 0; column < columns; column++) {
-			const x0 = column * size;
-			const x1 = Math.min(width, x0 + size);
+			const x0 = xBounds[column];
+			const x1 = xBounds[column + 1];
 			let r = 0;
 			let g = 0;
 			let b = 0;
@@ -115,7 +147,7 @@ export function cellAverages(
 			out[target + 3] = Math.round(a / count);
 		}
 	}
-	return { columns, rows, data: out };
+	return { columns, rows, data: out, xBounds, yBounds };
 }
 
 /** Mosaic: each cell filled with its average color. */
@@ -124,18 +156,50 @@ export function pixelateBuffer(
 	width: number,
 	height: number,
 	cell: number,
+	originX = 0,
+	originY = 0,
 ): Uint8ClampedArray<ArrayBuffer> {
-	const size = clampBlurStrength(cell);
-	const grid = cellAverages(data, width, height, size);
+	const grid = cellAverages(data, width, height, cell, originX, originY);
 	const out = new Uint8ClampedArray(width * height * 4);
-	for (let y = 0; y < height; y++) {
-		const row = Math.floor(y / size);
-		for (let x = 0; x < width; x++) {
-			const source = (row * grid.columns + Math.floor(x / size)) * 4;
-			out.set(grid.data.subarray(source, source + 4), (y * width + x) * 4);
+	const columnOf = new Int32Array(width);
+	for (let column = 0; column < grid.columns; column++) {
+		columnOf.fill(column, grid.xBounds[column], grid.xBounds[column + 1]);
+	}
+	for (let row = 0; row < grid.rows; row++) {
+		for (let y = grid.yBounds[row]; y < grid.yBounds[row + 1]; y++) {
+			for (let x = 0; x < width; x++) {
+				const source = (row * grid.columns + columnOf[x]) * 4;
+				out.set(grid.data.subarray(source, source + 4), (y * width + x) * 4);
+			}
 		}
 	}
 	return out;
+}
+
+/** Per pixel pair of neighbouring cells and the weight between their centers along one axis. */
+function axisInterpolation(bounds: number[], length: number) {
+	const cells = bounds.length - 1;
+	const first = new Int32Array(length);
+	const second = new Int32Array(length);
+	const weight = new Float32Array(length);
+	let cell = 0;
+	for (let i = 0; i < length; i++) {
+		const position = i + 0.5;
+		// Centers are the midpoints of the (possibly partial) cells.
+		while (cell < cells - 1 && position >= (bounds[cell + 1] + bounds[cell + 2]) / 2) {
+			cell++;
+		}
+		const centerA = (bounds[cell] + bounds[cell + 1]) / 2;
+		if (position <= centerA || cell === cells - 1) {
+			first[i] = second[i] = cell;
+			continue;
+		}
+		const centerB = (bounds[cell + 1] + bounds[cell + 2]) / 2;
+		first[i] = cell;
+		second[i] = cell + 1;
+		weight[i] = (position - centerA) / (centerB - centerA);
+	}
+	return { first, second, weight };
 }
 
 /** Smooth blur: cell averages upscaled with bilinear interpolation between cell centers. */
@@ -144,22 +208,21 @@ export function softBuffer(
 	width: number,
 	height: number,
 	cell: number,
+	originX = 0,
+	originY = 0,
 ): Uint8ClampedArray<ArrayBuffer> {
-	const size = clampBlurStrength(cell);
-	const grid = cellAverages(data, width, height, size);
+	const grid = cellAverages(data, width, height, cell, originX, originY);
 	const out = new Uint8ClampedArray(width * height * 4);
-	const maxColumn = grid.columns - 1;
-	const maxRow = grid.rows - 1;
+	const horizontal = axisInterpolation(grid.xBounds, width);
+	const vertical = axisInterpolation(grid.yBounds, height);
 	for (let y = 0; y < height; y++) {
-		const v = Math.min(maxRow, Math.max(0, (y + 0.5) / size - 0.5));
-		const row0 = Math.floor(v);
-		const row1 = Math.min(maxRow, row0 + 1);
-		const fy = v - row0;
+		const row0 = vertical.first[y];
+		const row1 = vertical.second[y];
+		const fy = vertical.weight[y];
 		for (let x = 0; x < width; x++) {
-			const u = Math.min(maxColumn, Math.max(0, (x + 0.5) / size - 0.5));
-			const column0 = Math.floor(u);
-			const column1 = Math.min(maxColumn, column0 + 1);
-			const fx = u - column0;
+			const column0 = horizontal.first[x];
+			const column1 = horizontal.second[x];
+			const fx = horizontal.weight[x];
 			const target = (y * width + x) * 4;
 			for (let channel = 0; channel < 4; channel++) {
 				const top =
@@ -181,23 +244,35 @@ export function blurBuffer(
 	height: number,
 	mode: BlurMode,
 	strength: number,
+	originX = 0,
+	originY = 0,
 ): Uint8ClampedArray<ArrayBuffer> {
 	return mode === "soft"
-		? softBuffer(data, width, height, strength)
-		: pixelateBuffer(data, width, height, strength);
+		? softBuffer(data, width, height, strength, originX, originY)
+		: pixelateBuffer(data, width, height, strength, originX, originY);
 }
 
 export type BlurTile = { canvas: HTMLCanvasElement; region: BlurRegion };
 
-const MAX_TILES_PER_IMAGE = 32;
+/** Cache bounds per image: tile count and total backing pixels (RGBA, 4 bytes each). */
+export const BLUR_TILE_CACHE_MAX_TILES = 32;
+export const BLUR_TILE_CACHE_MAX_PIXELS = 16_000_000;
 
-let tileCache = new WeakMap<object, Map<string, BlurTile>>();
+type TileCacheEntry = { source: string; tiles: Map<string, BlurTile>; pixels: number };
+
+let tileCache = new WeakMap<object, TileCacheEntry>();
 const liveTiles = new Set<HTMLCanvasElement>();
 
 function releaseTileCanvas(canvas: HTMLCanvasElement) {
 	canvas.width = 0;
 	canvas.height = 0;
 	liveTiles.delete(canvas);
+}
+
+function clearEntry(entry: TileCacheEntry) {
+	for (const tile of entry.tiles.values()) releaseTileCanvas(tile.canvas);
+	entry.tiles.clear();
+	entry.pixels = 0;
 }
 
 /** Drops every cached tile and its backing store (called with the scratch canvases). */
@@ -208,6 +283,13 @@ export function releaseBlurTiles() {
 	}
 	liveTiles.clear();
 	tileCache = new WeakMap();
+}
+
+/** Drops the tiles of one image, for example when its source changes. */
+export function releaseBlurTilesFor(image: object) {
+	const entry = tileCache.get(image);
+	if (entry) clearEntry(entry);
+	tileCache.delete(image);
 }
 
 function buildTile(
@@ -238,7 +320,15 @@ function buildTile(
 			region.height,
 		);
 		const source = ctx.getImageData(0, 0, region.width, region.height);
-		const blurred = blurBuffer(source.data, region.width, region.height, mode, strength);
+		const blurred = blurBuffer(
+			source.data,
+			region.width,
+			region.height,
+			mode,
+			strength,
+			region.x,
+			region.y,
+		);
 		ctx.putImageData(new ImageData(blurred, region.width, region.height), 0, 0);
 	} catch {
 		// Unreadable pixels (tainted canvas): cover the region instead of leaking it.
@@ -262,26 +352,40 @@ export function getBlurTile(
 	const mode = isBlurMode(annotation.mode) ? annotation.mode : BLUR_MODE_DEFAULT;
 	const strength = clampBlurStrength(annotation.strength);
 	const key = `${region.x},${region.y},${region.width},${region.height},${mode},${strength}`;
-	let tiles = tileCache.get(image);
-	if (!tiles) {
-		tiles = new Map();
-		tileCache.set(image, tiles);
+	// The same <img> element is reused when the source changes; never serve tiles of another image.
+	const source = image.currentSrc || image.src || "";
+	let entry = tileCache.get(image);
+	if (entry && entry.source !== source) {
+		clearEntry(entry);
+		entry = undefined;
 	}
-	const cached = tiles.get(key);
+	if (!entry) {
+		entry = { source, tiles: new Map(), pixels: 0 };
+		tileCache.set(image, entry);
+	}
+	const cached = entry.tiles.get(key);
 	if (cached) {
 		// Refresh insertion order so the least recently used tile is evicted first.
-		tiles.delete(key);
-		tiles.set(key, cached);
+		entry.tiles.delete(key);
+		entry.tiles.set(key, cached);
 		return cached;
 	}
 	const tile = buildTile(image, region, mode, strength);
 	if (!tile) return null;
-	tiles.set(key, tile);
-	while (tiles.size > MAX_TILES_PER_IMAGE) {
-		const oldest = tiles.keys().next().value as string;
-		const evicted = tiles.get(oldest);
-		tiles.delete(oldest);
-		if (evicted) releaseTileCanvas(evicted.canvas);
+	entry.tiles.set(key, tile);
+	entry.pixels += region.width * region.height;
+	// Evict least recently used tiles, but always keep the one just built.
+	while (
+		entry.tiles.size > 1 &&
+		(entry.tiles.size > BLUR_TILE_CACHE_MAX_TILES || entry.pixels > BLUR_TILE_CACHE_MAX_PIXELS)
+	) {
+		const oldest = entry.tiles.keys().next().value as string;
+		const evicted = entry.tiles.get(oldest);
+		entry.tiles.delete(oldest);
+		if (evicted) {
+			entry.pixels -= evicted.region.width * evicted.region.height;
+			releaseTileCanvas(evicted.canvas);
+		}
 	}
 	return tile;
 }
