@@ -50,12 +50,14 @@ import {
 	type BlurHandle,
 	type BlurSelectionView,
 	blurRegionOf,
+	centeredBlurRegion,
 	cursorForBlurHandle,
 	drawBlurSelection,
 	findTiledBlur,
 	hitTestBlurHandle,
 	hitTestBlurRegions,
 	moveBlurRegion,
+	removeBlurRegion,
 	resizeBlurRegion,
 	setBlurRegion,
 } from "./screenshotBlurSelection";
@@ -232,6 +234,26 @@ function isEditableTarget(target: EventTarget | null): boolean {
 	);
 }
 
+/** Keys that belong to focused form controls (sliders, selects, text fields) are never stolen. */
+function isFormControlTarget(target: EventTarget | null): boolean {
+	return (
+		isEditableTarget(target) ||
+		target instanceof HTMLInputElement ||
+		target instanceof HTMLSelectElement ||
+		target instanceof HTMLTextAreaElement
+	);
+}
+
+const NUDGE_KEYS: Record<string, [number, number]> = {
+	ArrowLeft: [-1, 0],
+	ArrowRight: [1, 0],
+	ArrowUp: [0, -1],
+	ArrowDown: [0, 1],
+};
+const BLUR_NEW_REGION_MIN = 48;
+const NUDGE_STEP = 1;
+const NUDGE_STEP_LARGE = 10;
+
 export default function ScreenshotEditor() {
 	const imagePath = new URLSearchParams(window.location.search).get("imagePath") || "";
 	const sidecarPath = imagePath.replace(/\.png$/i, ".waylo.json");
@@ -272,6 +294,8 @@ export default function ScreenshotEditor() {
 	const blurEditRef = useRef<BlurEditGesture | null>(null);
 	const selectionRef = useRef<{ region: BlurRegion; shape: BlurShape | undefined } | null>(null);
 	const displayScaleRef = useRef(1);
+	const blurKeyRef = useRef<((event: KeyboardEvent) => void) | null>(null);
+	const nudgingRef = useRef(false);
 	const [isPanning, setIsPanning] = useState(false);
 	const previewFrameRef = useRef<number | null>(null);
 	const paddingRef = useRef(document.frame.padding);
@@ -487,6 +511,7 @@ export default function ScreenshotEditor() {
 				return;
 			}
 			if (isEditableTarget(event.target) || event.altKey) return;
+			blurKeyRef.current?.(event);
 			const primary = event.ctrlKey !== event.metaKey;
 			if (!primary) return;
 			const key = event.key.toLowerCase();
@@ -503,9 +528,101 @@ export default function ScreenshotEditor() {
 				dispatch({ type: "redo" });
 			}
 		};
+		// A burst of arrow key repeats is one undo step: it ends when the key is released.
+		const endNudge = () => {
+			if (!nudgingRef.current) return;
+			nudgingRef.current = false;
+			dispatch({ type: "finish" });
+		};
+		const handleKeyUp = (event: KeyboardEvent) => {
+			if (event.key in NUDGE_KEYS) endNudge();
+		};
 		window.addEventListener("keydown", handleKeyDown);
-		return () => window.removeEventListener("keydown", handleKeyDown);
+		window.addEventListener("keyup", handleKeyUp);
+		window.addEventListener("blur", endNudge);
+		return () => {
+			window.removeEventListener("keydown", handleKeyDown);
+			window.removeEventListener("keyup", handleKeyUp);
+			window.removeEventListener("blur", endNudge);
+		};
 	}, [cancelDrawing]);
+
+	const selectBlur = (id: string | null) => {
+		if (id === selectedBlurId) return;
+		setSelectedBlurState(id);
+		const selectedText = t("screenshot.blurRegionSelected");
+		// The selection message goes away with the selection; other messages stay.
+		setMessage((current) => (id ? selectedText : current === selectedText ? "" : current));
+	};
+
+	// Keyboard actions on the selected region; refreshed every render so it sees current state.
+	blurKeyRef.current = (event) => {
+		if (isFormControlTarget(event.target) || event.ctrlKey || event.metaKey) return;
+		if (gestureRef.current || panGestureRef.current || blurEditRef.current) return;
+		const image = imageRef.current;
+		const target = selectedBlur;
+		if (!target || !image || !imageReady) return;
+		if (event.key === "Escape") {
+			event.preventDefault();
+			selectBlur(null);
+		} else if (event.key === "Delete" || event.key === "Backspace") {
+			event.preventDefault();
+			dispatch({ type: "commit", update: removeBlurRegion(target.id) });
+			setSelectedBlurState(null);
+			setMessage(t("screenshot.blurRegionDeleted"));
+		} else if (event.key in NUDGE_KEYS) {
+			event.preventDefault();
+			const [x, y] = NUDGE_KEYS[event.key];
+			const step = event.shiftKey ? NUDGE_STEP_LARGE : NUDGE_STEP;
+			nudgingRef.current = true;
+			dispatch({ type: "begin" });
+			dispatch({
+				type: "preview",
+				update: (current) => {
+					const region = findTiledBlur(current.annotations, target.id);
+					if (!region) return current;
+					return setBlurRegion(
+						target.id,
+						moveBlurRegion(
+							blurRegionOf(region),
+							x * step,
+							y * step,
+							image.naturalWidth,
+							image.naturalHeight,
+						),
+					)(current);
+				},
+			});
+		}
+	};
+
+	const addBlurRegion = () => {
+		const image = imageRef.current;
+		if (!image || !imageReady) return;
+		cancelDrawing();
+		const region = centeredBlurRegion(image.naturalWidth, image.naturalHeight, {
+			width: Math.max(BLUR_NEW_REGION_MIN, Math.round(image.naturalWidth * 0.3)),
+			height: Math.max(BLUR_NEW_REGION_MIN, Math.round(image.naturalHeight * 0.2)),
+		});
+		if (!region) return;
+		const annotation: ScreenshotAnnotation = {
+			id: crypto.randomUUID(),
+			type: "blur",
+			...region,
+			mode: blurSettings.mode,
+			strength: blurSettings.strength,
+			shape: blurSettings.shape,
+		};
+		dispatch({
+			type: "commit",
+			update: (current) => ({
+				...current,
+				annotations: [...current.annotations, annotation],
+			}),
+		});
+		setSelectedBlurState(annotation.id);
+		setMessage(t("screenshot.blurRegionAdded"));
+	};
 
 	const canvasPointFromEvent = (event: ReactPointerEvent<HTMLCanvasElement>) => {
 		const canvas = event.currentTarget;
@@ -601,10 +718,10 @@ export default function ScreenshotEditor() {
 				? { annotation: findTiledBlur(document.annotations, hit.id), point: hit.point }
 				: null;
 		if (!target?.annotation) {
-			setSelectedBlurState(null);
+			selectBlur(null);
 			return false;
 		}
-		setSelectedBlurState(target.annotation.id);
+		selectBlur(target.annotation.id);
 		blurEditRef.current = {
 			pointerId: event.pointerId,
 			id: target.annotation.id,
@@ -1183,6 +1300,14 @@ export default function ScreenshotEditor() {
 							))}
 						</div>
 					))}
+					<button
+						type="button"
+						onClick={addBlurRegion}
+						disabled={!imageReady}
+						className="rounded-md bg-white/5 px-2.5 py-1.5 text-white/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 disabled:opacity-40"
+					>
+						{t("screenshot.blurAddRegion")}
+					</button>
 					{blurSettings.strength < BLUR_LOW_STRENGTH_BELOW && (
 						<span role="status" className="text-amber-300/90">
 							{t("screenshot.blurLowLevelHint")}
@@ -1307,7 +1432,10 @@ export default function ScreenshotEditor() {
 			</div>
 			<footer className="flex min-h-10 shrink-0 items-center gap-3 border-t border-white/10 px-4 py-1 text-xs text-white/50">
 				<span className="min-w-0 flex-1 truncate">
-					{message && `${message} · `}
+					<span role="status" aria-live="polite">
+						{message}
+					</span>
+					{message && " · "}
 					{tool === "select" && device
 						? t("screenshot.repositionHint")
 						: `${t("screenshot.tool")}: ${activeToolLabel}`}

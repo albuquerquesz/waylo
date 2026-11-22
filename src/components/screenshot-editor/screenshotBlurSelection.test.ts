@@ -14,6 +14,7 @@ import {
 	resizeBlurRegion,
 	setBlurRegion,
 } from "./screenshotBlurSelection";
+import { createScreenshotHistory, screenshotHistoryReducer } from "./screenshotHistory";
 import { computeDeviceLayout } from "./screenshotDevices";
 import {
 	applyHomography,
@@ -305,5 +306,56 @@ describe("blurImagePointToCanvas", () => {
 		});
 		expect(back.x + layout.deviceX).toBeCloseTo(point.x, 6);
 		expect(back.y + layout.deviceY).toBeCloseTo(point.y, 6);
+	});
+});
+
+describe("keyboard edits through the history", () => {
+	const start = () => createScreenshotHistory(documentWith([blur("a", 50, 40, 40, 30)]));
+
+	it("counts a burst of arrow key repeats as one undo step", () => {
+		let history = screenshotHistoryReducer(start(), { type: "begin" });
+		for (let repeat = 0; repeat < 5; repeat++) {
+			history = screenshotHistoryReducer(history, { type: "begin" });
+			history = screenshotHistoryReducer(history, {
+				type: "preview",
+				update: (current) =>
+					setBlurRegion(
+						"a",
+						moveBlurRegion(blurRegionOf(current.annotations[0]), 1, 0, 200, 100),
+					)(current),
+			});
+		}
+		history = screenshotHistoryReducer(history, { type: "finish" });
+		expect(history.current.annotations[0].x).toBe(55);
+		expect(history.past).toHaveLength(1);
+		const undone = screenshotHistoryReducer(history, { type: "undo" });
+		expect(undone.current.annotations[0].x).toBe(50);
+	});
+
+	it("deletes a region in one step and brings it back with undo", () => {
+		const deleted = screenshotHistoryReducer(start(), {
+			type: "commit",
+			update: removeBlurRegion("a"),
+		});
+		expect(deleted.current.annotations).toHaveLength(0);
+		const restored = screenshotHistoryReducer(deleted, { type: "undo" });
+		expect(restored.current.annotations.map((item) => item.id)).toEqual(["a"]);
+	});
+
+	it("does not create an undo step for a nudge against the image edge", () => {
+		let history = screenshotHistoryReducer(
+			createScreenshotHistory(documentWith([blur("a", 0, 0, 40, 30)])),
+			{ type: "begin" },
+		);
+		history = screenshotHistoryReducer(history, {
+			type: "preview",
+			update: (current) =>
+				setBlurRegion(
+					"a",
+					moveBlurRegion(blurRegionOf(current.annotations[0]), -1, -1, 200, 100),
+				)(current),
+		});
+		history = screenshotHistoryReducer(history, { type: "finish" });
+		expect(history.past).toHaveLength(0);
 	});
 });
