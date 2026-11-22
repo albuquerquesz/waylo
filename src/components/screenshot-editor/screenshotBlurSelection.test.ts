@@ -11,6 +11,7 @@ import {
 	hitTestBlurRegions,
 	moveBlurRegion,
 	removeBlurRegion,
+	resizeBlurRegion,
 	setBlurRegion,
 } from "./screenshotBlurSelection";
 import { computeDeviceLayout } from "./screenshotDevices";
@@ -144,6 +145,66 @@ describe("moveBlurRegion", () => {
 			width: 40,
 			height: 30,
 		});
+	});
+});
+
+describe("resizeBlurRegion", () => {
+	const region = { x: 40, y: 30, width: 60, height: 40 };
+	const resize = (
+		handle: Parameters<typeof resizeBlurRegion>[1],
+		dx: number,
+		dy: number,
+		keep = false,
+	) => resizeBlurRegion(region, handle, dx, dy, 200, 100, keep);
+
+	it("moves only the dragged edges and keeps the opposite ones fixed", () => {
+		expect(resize("e", 20, 15)).toEqual({ x: 40, y: 30, width: 80, height: 40 });
+		expect(resize("nw", -10, -5)).toEqual({ x: 30, y: 25, width: 70, height: 45 });
+		expect(resize("s", 3, 10)).toEqual({ x: 40, y: 30, width: 60, height: 50 });
+	});
+
+	it("keeps the region inside the image", () => {
+		expect(resize("se", 500, 500)).toEqual({ x: 40, y: 30, width: 160, height: 70 });
+		expect(resize("nw", -500, -500)).toEqual({ x: 0, y: 0, width: 100, height: 70 });
+	});
+
+	it("flips when the handle crosses the opposite edge", () => {
+		expect(resize("e", -80, 0)).toEqual({ x: 20, y: 30, width: 20, height: 40 });
+		expect(resize("n", 0, 60)).toEqual({ x: 40, y: 70, width: 60, height: 20 });
+	});
+
+	it("never goes below the minimum size", () => {
+		expect(resize("e", -60, 0)).toEqual({ x: 40, y: 30, width: 2, height: 40 });
+		expect(resize("e", -59, 0).width).toBe(2);
+		expect(resize("w", 59, 0)).toEqual({ x: 98, y: 30, width: 2, height: 40 });
+		expect(
+			resizeBlurRegion({ x: 0, y: 0, width: 10, height: 10 }, "w", 100, 0, 11, 10),
+		).toMatchObject({ width: 2 });
+	});
+
+	it("keeps the aspect ratio from a corner when asked", () => {
+		const out = resize("se", 30, 5, true);
+		expect(out.x).toBe(40);
+		expect(out.y).toBe(30);
+		expect(out.width / out.height).toBeCloseTo(60 / 40, 1);
+		expect(out.width).toBe(90);
+	});
+
+	it("keeps the aspect ratio inside the image when a corner drag runs out of room", () => {
+		const out = resize("se", 500, 500, true);
+		expect(out.x + out.width).toBeLessThanOrEqual(200);
+		expect(out.y + out.height).toBeLessThanOrEqual(100);
+		expect(out.width / out.height).toBeCloseTo(1.5, 1);
+	});
+
+	it("scales the other axis around the center for an edge handle with aspect lock", () => {
+		const out = resize("e", 30, 0, true);
+		expect(out).toEqual({ x: 40, y: 20, width: 90, height: 60 });
+	});
+
+	it("falls back to the start region when the image cannot hold a region", () => {
+		const tiny = { x: 0, y: 0, width: 2, height: 2 };
+		expect(resizeBlurRegion(tiny, "e", 5, 0, 2, 2)).toEqual(tiny);
 	});
 });
 

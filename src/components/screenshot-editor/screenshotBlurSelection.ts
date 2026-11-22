@@ -6,6 +6,7 @@
 
 import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
 import {
+	BLUR_MIN_REGION_SIZE,
 	type BlurRegion,
 	type BlurShape,
 	isTiledBlur,
@@ -170,6 +171,131 @@ export function moveBlurRegion(
 	return (
 		normalizeBlurRegion(
 			{ x, y, width: region.width, height: region.height },
+			imageWidth,
+			imageHeight,
+		) ?? region
+	);
+}
+
+/**
+ * Places the dragged edge of one axis: inside the image, at least BLUR_MIN_REGION_SIZE away from
+ * the fixed edge, and on whichever side of it the pointer is (dragging across flips the region).
+ * Returns null when the axis is too short to hold a region.
+ */
+function placeEdge(anchor: number, moving: number, limit: number): number | null {
+	const min = BLUR_MIN_REGION_SIZE;
+	let edge = Math.min(limit, Math.max(0, Math.round(moving)));
+	if (Math.abs(edge - anchor) < min) edge = anchor + (edge >= anchor ? min : -min);
+	if (edge > limit) edge = anchor - min;
+	if (edge < 0) edge = anchor + min;
+	return edge >= 0 && edge <= limit && Math.abs(edge - anchor) >= min ? edge : null;
+}
+
+/**
+ * Resizes a region by dragging `handle` by (deltaX, deltaY) source pixels from where the drag
+ * started. The opposite edges stay fixed, dragging past them flips the region, the result stays
+ * inside the image and never gets smaller than BLUR_MIN_REGION_SIZE. With `keepAspect` the
+ * region keeps the aspect ratio it had when the drag started.
+ */
+export function resizeBlurRegion(
+	region: BlurRegion,
+	handle: BlurHandle,
+	deltaX: number,
+	deltaY: number,
+	imageWidth: number,
+	imageHeight: number,
+	keepAspect = false,
+): BlurRegion {
+	const left = region.x;
+	const right = region.x + region.width;
+	const top = region.y;
+	const bottom = region.y + region.height;
+	const movesWest = handle.includes("w");
+	const movesEast = handle.includes("e");
+	const movesNorth = handle.includes("n");
+	const movesSouth = handle.includes("s");
+	const anchorX = movesWest ? right : left;
+	const anchorY = movesNorth ? bottom : top;
+	let edgeX: number | null = anchorX === left ? right : left;
+	let edgeY: number | null = anchorY === top ? bottom : top;
+	let otherLeft = left;
+	let otherRight = right;
+	let otherTop = top;
+	let otherBottom = bottom;
+
+	if (keepAspect && (movesWest || movesEast) && (movesNorth || movesSouth)) {
+		// Corner: scale both sides together from the fixed corner.
+		const rawWidth = (movesWest ? left : right) + deltaX - anchorX;
+		const rawHeight = (movesNorth ? top : bottom) + deltaY - anchorY;
+		const signX = rawWidth === 0 ? (movesWest ? -1 : 1) : Math.sign(rawWidth);
+		const signY = rawHeight === 0 ? (movesNorth ? -1 : 1) : Math.sign(rawHeight);
+		const room = Math.min(
+			(signX > 0 ? imageWidth - anchorX : anchorX) / region.width,
+			(signY > 0 ? imageHeight - anchorY : anchorY) / region.height,
+		);
+		const wanted = Math.max(
+			Math.abs(rawWidth) / region.width,
+			Math.abs(rawHeight) / region.height,
+		);
+		const floor = Math.max(
+			BLUR_MIN_REGION_SIZE / region.width,
+			BLUR_MIN_REGION_SIZE / region.height,
+		);
+		const scale = Math.max(floor, Math.min(wanted, room));
+		edgeX = placeEdge(anchorX, anchorX + signX * region.width * scale, imageWidth);
+		edgeY = placeEdge(anchorY, anchorY + signY * region.height * scale, imageHeight);
+	} else {
+		if (movesWest || movesEast) {
+			edgeX = placeEdge(anchorX, (movesWest ? left : right) + deltaX, imageWidth);
+		}
+		if (movesNorth || movesSouth) {
+			edgeY = placeEdge(anchorY, (movesNorth ? top : bottom) + deltaY, imageHeight);
+		}
+		if (keepAspect && edgeX !== null && edgeY !== null) {
+			// Edge handle: the untouched axis scales around its center.
+			const horizontal = movesWest || movesEast;
+			const ratio = region.width / region.height;
+			if (horizontal) {
+				const centerY = region.y + region.height / 2;
+				const wanted = Math.abs(edgeX - anchorX) / ratio;
+				const height = Math.max(
+					BLUR_MIN_REGION_SIZE,
+					Math.min(wanted, 2 * Math.min(centerY, imageHeight - centerY)),
+				);
+				const scale = height / region.height;
+				edgeX = placeEdge(
+					anchorX,
+					anchorX + Math.sign(edgeX - anchorX) * region.width * scale,
+					imageWidth,
+				);
+				otherTop = Math.round(centerY - height / 2);
+				otherBottom = Math.round(centerY + height / 2);
+			} else {
+				const centerX = region.x + region.width / 2;
+				const wanted = Math.abs(edgeY - anchorY) * ratio;
+				const width = Math.max(
+					BLUR_MIN_REGION_SIZE,
+					Math.min(wanted, 2 * Math.min(centerX, imageWidth - centerX)),
+				);
+				const scale = width / region.width;
+				edgeY = placeEdge(
+					anchorY,
+					anchorY + Math.sign(edgeY - anchorY) * region.height * scale,
+					imageHeight,
+				);
+				otherLeft = Math.round(centerX - width / 2);
+				otherRight = Math.round(centerX + width / 2);
+			}
+		}
+	}
+	if (edgeX === null || edgeY === null) return region;
+	const xs = movesWest || movesEast ? [anchorX, edgeX] : [otherLeft, otherRight];
+	const ys = movesNorth || movesSouth ? [anchorY, edgeY] : [otherTop, otherBottom];
+	const x = Math.min(...xs);
+	const y = Math.min(...ys);
+	return (
+		normalizeBlurRegion(
+			{ x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y },
 			imageWidth,
 			imageHeight,
 		) ?? region

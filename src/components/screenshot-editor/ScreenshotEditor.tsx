@@ -45,13 +45,18 @@ import {
 } from "./screenshotBlur";
 import {
 	BLUR_HANDLE_DRAW_PX,
+	BLUR_HANDLE_HIT_PX,
 	BLUR_HIT_TOLERANCE_PX,
+	type BlurHandle,
 	type BlurSelectionView,
 	blurRegionOf,
+	cursorForBlurHandle,
 	drawBlurSelection,
 	findTiledBlur,
+	hitTestBlurHandle,
 	hitTestBlurRegions,
 	moveBlurRegion,
+	resizeBlurRegion,
 	setBlurRegion,
 } from "./screenshotBlurSelection";
 import {
@@ -103,6 +108,9 @@ type BlurEditGesture = {
 	id: string;
 	start: ScreenshotPoint;
 	region: BlurRegion;
+	shape: BlurShape | undefined;
+	/** Set when a resize handle was pressed; otherwise the gesture moves the region. */
+	handle?: BlurHandle;
 };
 
 type PanGesture = {
@@ -546,6 +554,19 @@ export default function ScreenshotEditor() {
 		return scale > 0 ? 1 / scale : 1;
 	};
 
+	/** Resize handle of the selected region under the pointer (handles may sit just outside it). */
+	const blurHandleFromEvent = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+		const current = findTiledBlur(document.annotations, selectedBlurId);
+		if (!current) return null;
+		const point = pointFromEvent(event);
+		const handle = hitTestBlurHandle(
+			blurRegionOf(current),
+			point,
+			BLUR_HANDLE_HIT_PX * sourcePerScreenPixel(),
+		);
+		return handle ? { handle, point, annotation: current } : null;
+	};
+
 	/** Existing new-style region under the pointer, or null (also null outside a device screen). */
 	const blurHitFromEvent = (event: ReactPointerEvent<HTMLCanvasElement>) => {
 		const layout = layoutRef.current;
@@ -570,21 +591,27 @@ export default function ScreenshotEditor() {
 		return id ? { id, point } : null;
 	};
 
-	// Returns true when the press started a move of an existing blur region.
+	// Returns true when the press started a resize or a move of an existing blur region.
 	const beginBlurEdit = (event: ReactPointerEvent<HTMLCanvasElement>): boolean => {
-		const hit = blurHitFromEvent(event);
-		if (!hit) {
+		const grabbed = blurHandleFromEvent(event);
+		const hit = grabbed ? null : blurHitFromEvent(event);
+		const target = grabbed
+			? { annotation: grabbed.annotation, point: grabbed.point }
+			: hit
+				? { annotation: findTiledBlur(document.annotations, hit.id), point: hit.point }
+				: null;
+		if (!target?.annotation) {
 			setSelectedBlurState(null);
 			return false;
 		}
-		const annotation = findTiledBlur(document.annotations, hit.id);
-		if (!annotation) return false;
-		setSelectedBlurState(hit.id);
+		setSelectedBlurState(target.annotation.id);
 		blurEditRef.current = {
 			pointerId: event.pointerId,
-			id: hit.id,
-			start: hit.point,
-			region: blurRegionOf(annotation),
+			id: target.annotation.id,
+			start: target.point,
+			region: blurRegionOf(target.annotation),
+			shape: target.annotation.shape,
+			handle: grabbed?.handle,
 		};
 		dispatch({ type: "begin" });
 		event.currentTarget.setPointerCapture(event.pointerId);
@@ -595,20 +622,31 @@ export default function ScreenshotEditor() {
 		const image = imageRef.current;
 		if (!image) return;
 		const point = pointFromEvent(event);
-		const region = moveBlurRegion(
-			edit.region,
-			point.x - edit.start.x,
-			point.y - edit.start.y,
-			image.naturalWidth,
-			image.naturalHeight,
-		);
+		const deltaX = point.x - edit.start.x;
+		const deltaY = point.y - edit.start.y;
+		const region = edit.handle
+			? resizeBlurRegion(
+					edit.region,
+					edit.handle,
+					deltaX,
+					deltaY,
+					image.naturalWidth,
+					image.naturalHeight,
+					event.shiftKey && edit.shape === "ellipse",
+				)
+			: moveBlurRegion(edit.region, deltaX, deltaY, image.naturalWidth, image.naturalHeight);
 		dispatch({ type: "preview", update: setBlurRegion(edit.id, region) });
 	};
 
 	const updateHoverCursor = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-		const next =
-			tool === "select" || tool === "blur" ? (blurHitFromEvent(event) ? "move" : "") : "";
-		setHoverCursor(next);
+		if (tool !== "select" && tool !== "blur") {
+			setHoverCursor("");
+			return;
+		}
+		const grabbed = blurHandleFromEvent(event);
+		setHoverCursor(
+			grabbed ? cursorForBlurHandle(grabbed.handle) : blurHitFromEvent(event) ? "move" : "",
+		);
 	};
 
 	const pointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
