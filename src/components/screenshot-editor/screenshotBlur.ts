@@ -8,6 +8,8 @@
  * Nothing here relies on `ctx.filter`, so preview and export produce the same pixels.
  */
 
+import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
+
 export type BlurMode = "pixelate" | "soft";
 export type BlurShape = "rect" | "ellipse";
 
@@ -282,4 +284,53 @@ export function getBlurTile(
 		if (evicted) releaseTileCanvas(evicted.canvas);
 	}
 	return tile;
+}
+
+/** Level, style and shape applied to new blur regions. UI state, never saved in the document. */
+export type BlurSettings = { strength: number; mode: BlurMode; shape: BlurShape };
+
+export const DEFAULT_BLUR_SETTINGS: BlurSettings = {
+	strength: BLUR_STRENGTH_DEFAULT,
+	mode: BLUR_MODE_DEFAULT,
+	shape: BLUR_SHAPE_DEFAULT,
+};
+
+/** Reads persisted settings, falling back per field so stale or corrupt data is harmless. */
+export function parseBlurSettings(raw: string | null | undefined): BlurSettings {
+	let value: Partial<Record<keyof BlurSettings, unknown>> = {};
+	try {
+		const parsed = raw ? JSON.parse(raw) : null;
+		if (parsed && typeof parsed === "object") value = parsed;
+	} catch {
+		/* use defaults */
+	}
+	return {
+		strength: clampBlurStrength(value.strength),
+		mode: isBlurMode(value.mode) ? value.mode : DEFAULT_BLUR_SETTINGS.mode,
+		shape: isBlurShape(value.shape) ? value.shape : DEFAULT_BLUR_SETTINGS.shape,
+	};
+}
+
+/**
+ * Document update that changes the level, mode or shape of one new-style blur region.
+ * Legacy blur (no mode), other annotations and unknown ids leave the document untouched,
+ * so it is safe inside history begin/preview/finish transactions.
+ */
+export function updateBlurAnnotation(id: string | null, patch: Partial<BlurSettings>) {
+	return (document: ScreenshotDocument): ScreenshotDocument => {
+		const index = id ? document.annotations.findIndex((item) => item.id === id) : -1;
+		const target = index >= 0 ? document.annotations[index] : null;
+		if (!target || !isTiledBlur(target)) return document;
+		const next: ScreenshotAnnotation = {
+			...target,
+			...(patch.mode && isBlurMode(patch.mode) ? { mode: patch.mode } : {}),
+			...(patch.shape && isBlurShape(patch.shape) ? { shape: patch.shape } : {}),
+			...(patch.strength !== undefined
+				? { strength: clampBlurStrength(patch.strength) }
+				: {}),
+		};
+		const annotations = [...document.annotations];
+		annotations[index] = next;
+		return { ...document, annotations };
+	};
 }

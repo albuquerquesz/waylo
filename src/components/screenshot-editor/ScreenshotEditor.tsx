@@ -30,6 +30,17 @@ import {
 	screenshotBackgroundLoadUrl,
 } from "./screenshotBackgrounds";
 import {
+	BLUR_LOW_STRENGTH_BELOW,
+	BLUR_STRENGTH_MAX,
+	BLUR_STRENGTH_MIN,
+	type BlurMode,
+	type BlurSettings,
+	type BlurShape,
+	normalizeBlurRegion,
+	parseBlurSettings,
+	updateBlurAnnotation,
+} from "./screenshotBlur";
+import {
 	canvasSizeForDocument,
 	drawScreenshotDocument,
 	drawScreenshotDraft,
@@ -69,6 +80,7 @@ type DrawingGesture = {
 	end: ScreenshotPoint;
 	points: ScreenshotPoint[];
 	color: string;
+	blur: BlurSettings;
 };
 
 type PanGesture = {
@@ -115,7 +127,57 @@ function withDevice(device: ScreenshotDevice | null) {
 	});
 }
 
-function gestureAnnotation(gesture: DrawingGesture, id: string): ScreenshotAnnotation {
+const BLUR_SETTINGS_KEY = "waylo.screenshot.blurSettings";
+const BLUR_MODES: Array<{ id: BlurMode; labelKey: string }> = [
+	{ id: "pixelate", labelKey: "screenshot.blurModePixelate" },
+	{ id: "soft", labelKey: "screenshot.blurModeSoft" },
+];
+const BLUR_SHAPES: Array<{ id: BlurShape; labelKey: string }> = [
+	{ id: "rect", labelKey: "screenshot.blurShapeRect" },
+	{ id: "ellipse", labelKey: "screenshot.blurShapeEllipse" },
+];
+
+function loadBlurSettings(): BlurSettings {
+	try {
+		return parseBlurSettings(window.localStorage.getItem(BLUR_SETTINGS_KEY));
+	} catch {
+		return parseBlurSettings(null);
+	}
+}
+
+function saveBlurSettings(settings: BlurSettings) {
+	try {
+		window.localStorage.setItem(BLUR_SETTINGS_KEY, JSON.stringify(settings));
+	} catch {
+		/* the last used level is a convenience only */
+	}
+}
+
+function gestureAnnotation(
+	gesture: DrawingGesture,
+	id: string,
+	imageSize?: { width: number; height: number },
+): ScreenshotAnnotation {
+	if (gesture.type === "blur") {
+		const area = {
+			x: gesture.start.x,
+			y: gesture.start.y,
+			width: gesture.end.x - gesture.start.x,
+			height: gesture.end.y - gesture.start.y,
+		};
+		// New regions are stored inside the image as whole pixels, like the renderer draws them.
+		const region = imageSize
+			? normalizeBlurRegion(area, imageSize.width, imageSize.height)
+			: null;
+		return {
+			id,
+			type: "blur",
+			...(region ?? area),
+			mode: gesture.blur.mode,
+			strength: gesture.blur.strength,
+			shape: gesture.blur.shape,
+		};
+	}
 	return {
 		id,
 		type: gesture.type,
@@ -153,6 +215,11 @@ export default function ScreenshotEditor() {
 	const [tool, setTool] = useState<Tool>("select");
 	const [color, setColor] = useState(COLORS[0]);
 	const [colorOpen, setColorOpen] = useState(false);
+	const [blurSettings, setBlurSettings] = useState(loadBlurSettings);
+	const blurSettingsRef = useRef(blurSettings);
+	blurSettingsRef.current = blurSettings;
+	// Selecting existing regions comes later; until then the controls only set new-region defaults.
+	const [selectedBlurId] = useState<string | null>(null);
 	const [imageUrl, setImageUrl] = useState("");
 	const [imageReady, setImageReady] = useState(false);
 	const [message, setMessage] = useState("");
@@ -252,7 +319,12 @@ export default function ScreenshotEditor() {
 			const gesture = gestureRef.current;
 			drawScreenshotDraft(
 				canvas,
-				gesture ? gestureAnnotation(gesture, "preview") : null,
+				gesture
+					? gestureAnnotation(gesture, "preview", {
+							width: image.naturalWidth,
+							height: image.naturalHeight,
+						})
+					: null,
 				image,
 				paddingRef.current,
 				tiltRef.current,
@@ -468,6 +540,7 @@ export default function ScreenshotEditor() {
 			end: point,
 			points: [point],
 			color,
+			blur: blurSettingsRef.current,
 		};
 		event.currentTarget.setPointerCapture(event.pointerId);
 		schedulePreview();
@@ -538,11 +611,20 @@ export default function ScreenshotEditor() {
 				gesture.points.push(end);
 			}
 		}
-		const annotation = gestureAnnotation(gesture, crypto.randomUUID());
+		const image = imageRef.current;
+		const annotation = gestureAnnotation(
+			gesture,
+			crypto.randomUUID(),
+			image ? { width: image.naturalWidth, height: image.naturalHeight } : undefined,
+		);
 		cancelDrawing();
 		const isStroke = gesture.type === "pen" || gesture.type === "highlighter";
 		const isArrow = gesture.type === "arrow";
-		if (
+		if (gesture.type === "blur") {
+			// The annotation is already clamped and rounded; regions that vanish are dropped.
+			if (!image || !normalizeBlurRegion(annotation, image.naturalWidth, image.naturalHeight))
+				return;
+		} else if (
 			!isStroke &&
 			!isArrow &&
 			(Math.abs(annotation.width) < 2 || Math.abs(annotation.height) < 2)
@@ -612,6 +694,14 @@ export default function ScreenshotEditor() {
 			busyRef.current = false;
 			setBusy(false);
 		}
+	};
+	// Defaults for new regions persist as UI state; the history updater only touches a selected
+	// region (none yet), so these changes never enter the document or undo history by themselves.
+	const changeBlurSettings = (patch: Partial<BlurSettings>, mode: "preview" | "commit") => {
+		const next = parseBlurSettings(JSON.stringify({ ...blurSettings, ...patch }));
+		setBlurSettings(next);
+		saveBlurSettings(next);
+		dispatch({ type: mode, update: updateBlurAnnotation(selectedBlurId, patch) });
 	};
 	const save = () => renderAndPersist(null, t("screenshot.saved"));
 	const saveRef = useRef(save);
@@ -845,6 +935,68 @@ export default function ScreenshotEditor() {
 					</div>
 				</div>
 			</section>
+			{tool === "blur" && (
+				<div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-white/10 bg-[hsl(var(--editor-panel))] px-4 py-2 text-xs text-white/65">
+					<label className="flex items-center gap-2">
+						{t("screenshot.blurLevel")}
+						<input
+							type="range"
+							min={BLUR_STRENGTH_MIN}
+							max={BLUR_STRENGTH_MAX}
+							step="1"
+							value={blurSettings.strength}
+							aria-label={t("screenshot.blurLevel")}
+							onPointerDown={() => dispatch({ type: "begin" })}
+							onChange={(event) =>
+								changeBlurSettings(
+									{ strength: Number(event.target.value) },
+									"preview",
+								)
+							}
+							onPointerUp={() => dispatch({ type: "finish" })}
+							onPointerCancel={() => dispatch({ type: "finish" })}
+							onBlur={() => dispatch({ type: "finish" })}
+							onKeyUp={() => dispatch({ type: "finish" })}
+							className="w-32 accent-blue-500"
+						/>
+						<span className="w-6 tabular-nums text-white/80">
+							{blurSettings.strength}
+						</span>
+					</label>
+					{(
+						[
+							["screenshot.blurMode", BLUR_MODES, blurSettings.mode, "mode"],
+							["screenshot.blurShape", BLUR_SHAPES, blurSettings.shape, "shape"],
+						] as const
+					).map(([labelKey, options, current, field]) => (
+						<div
+							key={field}
+							role="group"
+							aria-label={t(labelKey)}
+							className="flex shrink-0 items-center gap-1"
+						>
+							{options.map((option) => (
+								<button
+									key={option.id}
+									type="button"
+									aria-pressed={current === option.id}
+									onClick={() =>
+										changeBlurSettings({ [field]: option.id }, "commit")
+									}
+									className={`rounded-md px-2.5 py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 ${current === option.id ? "bg-blue-500/20 text-blue-300 ring-1 ring-blue-400/60" : "bg-white/5 text-white/70 hover:bg-white/10 hover:text-white"}`}
+								>
+									{t(option.labelKey)}
+								</button>
+							))}
+						</div>
+					))}
+					{blurSettings.strength < BLUR_LOW_STRENGTH_BELOW && (
+						<span role="status" className="text-amber-300/90">
+							{t("screenshot.blurLowLevelHint")}
+						</span>
+					)}
+				</div>
+			)}
 			<div className="flex shrink-0 items-center gap-3 border-t border-white/10 bg-[hsl(var(--editor-panel))] px-4 py-2 text-xs text-white/65">
 				<label className="flex items-center gap-2">
 					{t("screenshot.background")}

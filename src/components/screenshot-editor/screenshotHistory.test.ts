@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ScreenshotDocument } from "../../lib/tauriApi";
+import { updateBlurAnnotation } from "./screenshotBlur";
 import { createScreenshotHistory, screenshotHistoryReducer } from "./screenshotHistory";
 
 const document = (): ScreenshotDocument => ({
@@ -116,5 +117,81 @@ describe("screenshotHistory", () => {
 		const loaded = screenshotHistoryReducer(newEdit, { type: "load", document: document() });
 		expect(loaded.past).toEqual([]);
 		expect(loaded.future).toEqual([]);
+	});
+
+	describe("blur level changes", () => {
+		const withBlurs = (): ScreenshotDocument => ({
+			...document(),
+			annotations: [
+				{
+					id: "new",
+					type: "blur",
+					x: 4,
+					y: 5,
+					width: 30,
+					height: 20,
+					mode: "pixelate",
+					strength: 12,
+					shape: "rect",
+				},
+				{ id: "legacy", type: "blur", x: 1, y: 1, width: 9, height: 9 },
+			],
+		});
+
+		it("records a whole slider drag as one undo step", () => {
+			let history = screenshotHistoryReducer(createScreenshotHistory(withBlurs()), {
+				type: "begin",
+			});
+			for (const strength of [8, 20, 500]) {
+				history = screenshotHistoryReducer(history, {
+					type: "preview",
+					update: updateBlurAnnotation("new", { strength }),
+				});
+			}
+			history = screenshotHistoryReducer(history, { type: "finish" });
+			expect(history.past).toHaveLength(1);
+			expect(history.current.annotations[0].strength).toBe(48);
+			const undone = screenshotHistoryReducer(history, { type: "undo" });
+			expect(undone.current.annotations[0].strength).toBe(12);
+			expect(
+				screenshotHistoryReducer(undone, { type: "redo" }).current.annotations[0].strength,
+			).toBe(48);
+		});
+
+		it("changes mode and shape while keeping the region geometry", () => {
+			const history = screenshotHistoryReducer(createScreenshotHistory(withBlurs()), {
+				type: "commit",
+				update: updateBlurAnnotation("new", { mode: "soft", shape: "ellipse" }),
+			});
+			expect(history.current.annotations[0]).toMatchObject({
+				x: 4,
+				y: 5,
+				width: 30,
+				height: 20,
+				mode: "soft",
+				shape: "ellipse",
+				strength: 12,
+			});
+			expect(history.past).toHaveLength(1);
+		});
+
+		it("leaves legacy blur and missing selections out of the history", () => {
+			let history = createScreenshotHistory(withBlurs());
+			for (const id of ["legacy", "missing", null]) {
+				history = screenshotHistoryReducer(history, {
+					type: "commit",
+					update: updateBlurAnnotation(id, { strength: 40, mode: "soft" }),
+				});
+			}
+			expect(history.past).toHaveLength(0);
+			expect(history.current.annotations[1]).toEqual({
+				id: "legacy",
+				type: "blur",
+				x: 1,
+				y: 1,
+				width: 9,
+				height: 9,
+			});
+		});
 	});
 });

@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	BLUR_STRENGTH_DEFAULT,
+	DEFAULT_BLUR_SETTINGS,
 	blurBuffer,
 	cellAverages,
 	clampBlurStrength,
 	getBlurTile,
 	isTiledBlur,
 	normalizeBlurRegion,
+	parseBlurSettings,
 	pixelateBuffer,
 	releaseBlurTiles,
 	softBuffer,
@@ -220,5 +222,24 @@ describe("getBlurTile", () => {
 		expect(tile?.canvas.width).toBe(30);
 		releaseBlurTiles();
 		expect(tile?.canvas.width).toBe(0);
+	});
+});
+
+describe("parseBlurSettings", () => {
+	it("restores valid persisted values", () => {
+		expect(parseBlurSettings('{"strength":30,"mode":"soft","shape":"ellipse"}')).toEqual({
+			strength: 30,
+			mode: "soft",
+			shape: "ellipse",
+		});
+	});
+
+	it("falls back to defaults field by field for missing or invalid data", () => {
+		expect(parseBlurSettings(null)).toEqual(DEFAULT_BLUR_SETTINGS);
+		expect(parseBlurSettings("{not json")).toEqual(DEFAULT_BLUR_SETTINGS);
+		expect(parseBlurSettings('{"strength":999,"mode":"other","shape":"rect"}')).toEqual({
+			...DEFAULT_BLUR_SETTINGS,
+			strength: 48,
+		});
 	});
 });
