@@ -34,6 +34,7 @@ import { type AspectRatio, formatAspectRatioForCSS } from "@/utils/aspectRatioUt
 import { AnnotationOverlay } from "./AnnotationOverlay";
 import { type CaptionEditTarget, normalizeCaptionEditText } from "./captionEditing";
 import { buildActiveCaptionLayout } from "./captionLayout";
+import { getCaptionMeasureContext } from "./captionMeasureContext";
 import {
 	CAPTION_FONT_WEIGHT,
 	CAPTION_LINE_HEIGHT,
@@ -647,8 +648,7 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 				autoCaptionSettings.maxWidth,
 				fontSize,
 			);
-			const measurementCanvas = document.createElement("canvas");
-			const measurementContext = measurementCanvas.getContext("2d");
+			const measurementContext = getCaptionMeasureContext();
 			if (!measurementContext) {
 				return null;
 			}
@@ -682,8 +682,7 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 				autoCaptionSettings.maxWidth,
 				fontSize,
 			);
-			const measurementCanvas = document.createElement("canvas");
-			const measurementContext = measurementCanvas.getContext("2d");
+			const measurementContext = getCaptionMeasureContext();
 			if (!measurementContext) {
 				return null;
 			}
