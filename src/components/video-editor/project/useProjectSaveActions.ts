@@ -1,5 +1,6 @@
 import { type RefObject, useCallback, useEffect, useRef } from "react";
 import { toast } from "sonner";
+import { timed } from "@/lib/perfProbe";
 import { createProjectData, type EditorProjectData } from "../projectPersistence";
 import type { useProjectState } from "../state/useProjectState";
 import { cloneStructured, getErrorMessage } from "../videoEditorUtils";
@@ -173,11 +174,13 @@ export function useProjectSaveActions({
 
 					if (result.path) setCurrentProjectPath(result.path);
 					setLastSavedSnapshot(
-						cloneStructured(
-							createProjectData(
-								projectData.videoPath,
-								projectData.editor,
-								result.projectId ?? projectData.projectId ?? null,
+						timed("save.clone", () =>
+							cloneStructured(
+								createProjectData(
+									projectData.videoPath,
+									projectData.editor,
+									result.projectId ?? projectData.projectId ?? null,
+								),
 							),
 						),
 					);

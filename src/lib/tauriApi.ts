@@ -1,4 +1,16 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke as tauriInvoke } from "@tauri-apps/api/core";
+import { isPerfProbeActive, timed } from "./perfProbe";
+
+// Wraps every IPC call so the opt-in perf probe can list the slowest commands.
+// With the probe off this adds one boolean check and calls straight through.
+const invoke = ((command: string, ...rest: unknown[]) => {
+	const call = () =>
+		(tauriInvoke as (command: string, ...args: unknown[]) => Promise<unknown>)(
+			command,
+			...rest,
+		);
+	return isPerfProbeActive() ? timed(`ipc:${command}`, call) : call();
+}) as typeof tauriInvoke;
 
 export type TauriCaptureSource =
 	| { kind: "monitor" }

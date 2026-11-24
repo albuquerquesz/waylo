@@ -1,3 +1,4 @@
+import { timed } from "@/lib/perfProbe";
 import type {
 	AnnotationRegion,
 	AudioRegion,
@@ -45,7 +46,7 @@ export function resetEditorHistoryStack(stack: EditorHistoryStack): void {
 }
 
 export function cloneEditorHistorySnapshot(snapshot: EditorHistorySnapshot): EditorHistorySnapshot {
-	return globalThis.structuredClone(snapshot);
+	return timed("history.snapshot", () => globalThis.structuredClone(snapshot));
 }
 
 function isComparableObject(value: unknown): value is Record<string, unknown> {

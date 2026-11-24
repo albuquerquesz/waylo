@@ -1,11 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import {
+	DroppedFramesTracker,
 	FrameStats,
 	formatPerfReport,
+	formatProbeExtras,
 	isPerfProbeEnabled,
+	SeekLatencyTracker,
+	StallDetector,
+	setPerfProbeActive,
 	setPerfProbeEnabled,
 	setRenderCountingEnabled,
 	takeRenderCounts,
+	takeTimedStats,
 } from "@/lib/perfProbe";
 
 const REPORT_INTERVAL_MS = 1000;
@@ -46,9 +52,19 @@ export function PerfProbeOverlay() {
 
 	useEffect(() => {
 		setRenderCountingEnabled(enabled);
+		setPerfProbeActive(enabled);
 		if (!enabled) return;
 		const stats = statsRef.current;
 		stats.reset();
+		const stalls = new StallDetector();
+		const seeks = new SeekLatencyTracker();
+		const dropped = new DroppedFramesTracker();
+		stalls.start();
+		// `seeking` and `seeked` do not bubble, so listen in the capture phase.
+		const onSeeking = (event: Event) => seeks.seeking(event.target);
+		const onSeeked = (event: Event) => seeks.seeked(event.target);
+		document.addEventListener("seeking", onSeeking, true);
+		document.addEventListener("seeked", onSeeked, true);
 		let frame = 0;
 		let last = performance.now();
 		let lastReport = last;
@@ -57,11 +73,21 @@ export function PerfProbeOverlay() {
 			stats.record(now - last);
 			last = now;
 			if (now - lastReport >= REPORT_INTERVAL_MS) {
-				const text = formatPerfReport(
-					stats.snapshot(),
-					takeRenderCounts(),
-					(now - lastReport) / 1000,
-				);
+				const media = document.querySelectorAll("video, audio");
+				const text = [
+					formatPerfReport(
+						stats.snapshot(),
+						takeRenderCounts(),
+						(now - lastReport) / 1000,
+					),
+					formatProbeExtras({
+						stalls: stalls.takeWindow(),
+						seeks: seeks.takeWindow(),
+						dropped: dropped.takeWindow(document.querySelectorAll("video")),
+						slowest: takeTimedStats(),
+						mediaElements: media.length,
+					}),
+				].join("\n");
 				lastReport = now;
 				setReport(text);
 				reports += 1;
@@ -74,7 +100,11 @@ export function PerfProbeOverlay() {
 		frame = requestAnimationFrame(tick);
 		return () => {
 			cancelAnimationFrame(frame);
+			stalls.stop();
+			document.removeEventListener("seeking", onSeeking, true);
+			document.removeEventListener("seeked", onSeeked, true);
 			setRenderCountingEnabled(false);
+			setPerfProbeActive(false);
 		};
 	}, [enabled]);
 

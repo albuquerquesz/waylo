@@ -7,6 +7,7 @@ import type {
 } from "@/components/video-editor/audio/audioTypes";
 import { useScopedT } from "@/contexts/I18nContext";
 import { useShortcuts } from "@/contexts/ShortcutsContext";
+import { countRender } from "@/lib/perfProbe";
 import { fromFileUrl } from "../projectPersistence";
 import type {
 	AnnotationRegion,
@@ -172,6 +173,7 @@ const TimelineEditor = forwardRef<TimelineEditorHandle, TimelineEditorProps>(
 		},
 		ref,
 	) {
+		countRender("TimelineEditor");
 		const t = useScopedT("settings");
 		const totalMs = useMemo(
 			() => Math.max(0, Math.round(videoDuration * 1000)),

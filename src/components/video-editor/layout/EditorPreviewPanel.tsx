@@ -23,6 +23,7 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { useI18n } from "@/contexts/I18nContext";
+import { countRender } from "@/lib/perfProbe";
 import { ASPECT_RATIOS, type AspectRatio, getAspectRatioLabel } from "@/utils/aspectRatioUtils";
 import type { useVideoEditorAudio } from "../audio/useVideoEditorAudio";
 import type { CaptionEditTarget } from "../captionEditing";
@@ -78,6 +79,7 @@ function formatTime(seconds: number) {
 }
 
 export function EditorPreviewPanel(props: Props) {
+	countRender("EditorPreviewPanel");
 	const {
 		t,
 		videoPath,
