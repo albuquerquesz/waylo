@@ -1,6 +1,7 @@
 import type React from "react";
 import { enablePitchPreservingPlayback } from "@/lib/mediaTiming";
 import type { SpeedRegion, TrimRegion } from "../types";
+import { createTimeUpdateGate } from "./timeUpdateThrottle";
 
 interface PresentedFrameMetadata {
 	mediaTime?: number;
@@ -43,8 +44,18 @@ export function createVideoEventHandlers(params: VideoEventHandlersParams) {
 	let videoFrameRequestId: number | null = null;
 	enablePitchPreservingPlayback(video);
 
-	const emitTime = (timeValue: number) => {
+	const timeUpdateGate = createTimeUpdateGate();
+
+	// `currentTimeRef` always holds the exact time for the preview renderer. The
+	// React state copy behind `onTimeUpdate` is rate limited for plain playback
+	// ticks; seeks, pauses and trim skips always publish immediately.
+	const emitTime = (timeValue: number, options: { playbackTick?: boolean } = {}) => {
 		currentTimeRef.current = timeValue * 1000;
+		if (options.playbackTick) {
+			if (!timeUpdateGate.shouldPublishPlaybackTick()) return;
+		} else {
+			timeUpdateGate.markPublished();
+		}
 		onTimeUpdate(timeValue);
 	};
 
@@ -137,7 +148,7 @@ export function createVideoEventHandlers(params: VideoEventHandlersParams) {
 			const activeSpeedRegion = findActiveSpeedRegion(currentTimeMs);
 			enablePitchPreservingPlayback(video);
 			video.playbackRate = activeSpeedRegion ? activeSpeedRegion.speed : 1;
-			emitTime(presentedTime);
+			emitTime(presentedTime, { playbackTick: true });
 		}
 
 		scheduleNextUpdate();

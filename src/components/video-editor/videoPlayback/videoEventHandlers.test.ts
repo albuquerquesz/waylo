@@ -192,4 +192,46 @@ describe("createVideoEventHandlers", () => {
 		expect(video.currentTime).toBe(2);
 		expect(onTimeUpdate).toHaveBeenLastCalledWith(2);
 	});
+	it("rate limits React time updates during playback but keeps the exact time in the ref", () => {
+		let nowMs = 1000;
+		vi.spyOn(performance, "now").mockImplementation(() => nowMs);
+		const frameCallbacks: PresentedFrameCallback[] = [];
+		const video = createMockVideo({
+			requestVideoFrameCallback: vi.fn((callback) => {
+				frameCallbacks.push(callback);
+				return frameCallbacks.length;
+			}),
+			cancelVideoFrameCallback: vi.fn(),
+		});
+		const onTimeUpdate = vi.fn();
+		const currentTimeRef = createMutableRef(0);
+		const handlers = createVideoEventHandlers({
+			video,
+			isSeekingRef: createMutableRef(false),
+			isPlayingRef: createMutableRef(false),
+			allowPlaybackRef: createMutableRef(true),
+			currentTimeRef,
+			timeUpdateAnimationRef: createMutableRef<number | null>(null),
+			onPlayStateChange: vi.fn(),
+			onTimeUpdate,
+			trimRegionsRef: createMutableRef([]),
+			speedRegionsRef: createMutableRef([]),
+		});
+
+		handlers.handlePlay();
+		// Four presented frames of a 120 fps source, 8.3 ms apart.
+		for (let frame = 0; frame < 4; frame++) {
+			nowMs += 1000 / 120;
+			frameCallbacks[frame]?.(nowMs, { mediaTime: 1 + frame / 120 });
+		}
+
+		expect(onTimeUpdate).toHaveBeenCalledTimes(1);
+		expect(currentTimeRef.current).toBeCloseTo((1 + 3 / 120) * 1000, 5);
+
+		// A pause always publishes the exact final time.
+		video.currentTime = 1.5;
+		handlers.handlePause();
+		expect(onTimeUpdate).toHaveBeenLastCalledWith(1.5);
+		vi.restoreAllMocks();
+	});
 });
