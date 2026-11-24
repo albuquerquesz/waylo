@@ -14,7 +14,7 @@ import {
 	SpeakerLow,
 	SpeakerX,
 } from "@phosphor-icons/react";
-import type { Dispatch, RefObject, SetStateAction } from "react";
+import { type Dispatch, type RefObject, type SetStateAction, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
 	DropdownMenu,
@@ -69,6 +69,7 @@ type Props = {
 	setCurrentTime: Dispatch<SetStateAction<number>>;
 	setIsPlaying: Dispatch<SetStateAction<boolean>>;
 	setError: Dispatch<SetStateAction<string | null>>;
+	onRetryPreview: () => void;
 };
 
 function formatTime(seconds: number) {
@@ -80,6 +81,7 @@ function formatTime(seconds: number) {
 
 export function EditorPreviewPanel(props: Props) {
 	countRender("EditorPreviewPanel");
+	const [previewHealth, setPreviewHealth] = useState<"ok" | "stalled">("ok");
 	const {
 		t,
 		videoPath,
@@ -112,6 +114,7 @@ export function EditorPreviewPanel(props: Props) {
 		setCurrentTime,
 		setIsPlaying,
 		setError,
+		onRetryPreview,
 	} = props;
 
 	return (
@@ -201,6 +204,7 @@ export function EditorPreviewPanel(props: Props) {
 									setCurrentTime={setCurrentTime}
 									setIsPlaying={setIsPlaying}
 									setError={setError}
+									onPreviewHealthChange={setPreviewHealth}
 									handlers={{
 										onSelectZoom: zoomCommands.handleSelectZoom,
 										onZoomFocusChange: zoomCommands.handleZoomFocusChange,
@@ -212,6 +216,24 @@ export function EditorPreviewPanel(props: Props) {
 											annotationCommands.handleAnnotationSizeChange,
 									}}
 								/>
+								{previewHealth === "stalled" && (
+									<div
+										role="alert"
+										className="absolute inset-x-0 top-2 z-30 mx-auto flex w-fit items-center gap-2 rounded-[5px] bg-black/80 px-3 py-1.5 text-xs text-white"
+									>
+										<span>{t("editor.previewHealth.stalled")}</span>
+										<button
+											type="button"
+											onClick={() => {
+												setPreviewHealth("ok");
+												onRetryPreview();
+											}}
+											className="rounded-[4px] bg-white/15 px-2 py-0.5 font-semibold hover:bg-white/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+										>
+											{t("editor.previewHealth.retry")}
+										</button>
+									</div>
+								)}
 							</div>
 						</div>
 					</div>

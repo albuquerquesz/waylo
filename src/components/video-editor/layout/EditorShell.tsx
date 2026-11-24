@@ -191,6 +191,10 @@ export function EditorShell(props: Props) {
 						t={t}
 						videoPath={project.videoPath}
 						previewVersion={ui.previewVersion}
+						onRetryPreview={() => {
+							ui.setIsPreviewReady(false);
+							ui.setPreviewVersion((version) => version + 1);
+						}}
 						aspectRatio={ui.aspectRatio}
 						setAspectRatio={ui.setAspectRatio}
 						previewAspectRatioValue={previewAspectRatioValue}

@@ -226,5 +226,9 @@
 		"ready": "在瀏覽器中捲動或關閉彈出視窗，準備好後返回此處擷取。",
 		"capturing": "正在擷取可見區域…",
 		"cancelling": "正在關閉預覽…"
+	},
+	"previewHealth": {
+		"stalled": "預覽已停止回應。",
+		"retry": "重試預覽"
 	}
 }

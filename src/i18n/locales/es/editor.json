@@ -226,5 +226,9 @@
 		"ready": "Desplázate o cierra ventanas emergentes en el navegador. Vuelve aquí para capturar.",
 		"capturing": "Capturando sección visible…",
 		"cancelling": "Cerrando vista previa…"
+	},
+	"previewHealth": {
+		"stalled": "La vista previa dejó de responder.",
+		"retry": "Reintentar vista previa"
 	}
 }

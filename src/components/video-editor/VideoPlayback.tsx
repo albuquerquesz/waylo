@@ -1,4 +1,3 @@
-import { countRender } from "@/lib/perfProbe";
 import { Application, Container, Graphics, Rectangle, Sprite, Texture } from "pixi.js";
 import { MotionBlurFilter } from "pixi-filters/motion-blur";
 import { ZoomBlurFilter } from "pixi-filters/zoom-blur";
@@ -20,6 +19,7 @@ import {
 	enablePitchPreservingPlayback,
 	getMediaSyncPlaybackRate,
 } from "@/lib/mediaTiming";
+import { countRender } from "@/lib/perfProbe";
 import {
 	destroyPixiApplication,
 	destroyPixiContainer,
@@ -31,6 +31,7 @@ import {
 	DEFAULT_WALLPAPER_RELATIVE_PATH,
 	isVideoWallpaperSource,
 } from "@/lib/wallpapers";
+import { withTimeout } from "@/lib/withTimeout";
 import { type AspectRatio, formatAspectRatioForCSS } from "@/utils/aspectRatioUtils";
 import { AnnotationOverlay } from "./AnnotationOverlay";
 import { type CaptionEditTarget, normalizeCaptionEditText } from "./captionEditing";
@@ -129,6 +130,11 @@ import {
 	requiresAnonymousMediaCors,
 } from "./videoPlayback/previewMediaSecurity";
 import { PreviewVideoSource } from "./videoPlayback/previewVideoSource";
+import {
+	attachSeekWatchdog,
+	PREVIEW_READY_TIMEOUT_MS,
+	REFRESH_FRAME_TIMEOUT_MS,
+} from "./videoPlayback/seekWatchdog";
 import { createVideoEventHandlers } from "./videoPlayback/videoEventHandlers";
 import {
 	getWebcamMediaTargetTimeSeconds,
@@ -248,6 +254,8 @@ interface VideoPlaybackProps {
 	videoPath: string;
 	onDurationChange: (duration: number) => void;
 	onPreviewReadyChange?: (ready: boolean) => void;
+	/** "stalled" when the preview never got a frame or a seek stopped answering. */
+	onPreviewHealthChange?: (health: "ok" | "stalled") => void;
 	onTimeUpdate: (time: number) => void;
 	currentTime: number;
 	onPlayStateChange: (playing: boolean) => void;
@@ -332,6 +340,7 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 			videoPath,
 			onDurationChange,
 			onPreviewReadyChange,
+			onPreviewHealthChange,
 			onTimeUpdate,
 			currentTime,
 			onPlayStateChange,
@@ -402,10 +411,26 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 		countRender("VideoPlayback");
 		const videoRef = useRef<HTMLVideoElement | null>(null);
 		const previewVideoSourceRef = useRef(new PreviewVideoSource());
+		const previewHealthRef = useRef(onPreviewHealthChange);
+		previewHealthRef.current = onPreviewHealthChange;
+		const detachSeekWatchdogRef = useRef<(() => void) | null>(null);
 		const attachVideo = useCallback((video: HTMLVideoElement | null) => {
 			// VideoSource.destroy() clears the media URL, so only destroy it when
 			// React detaches the element, never during a layout effect cleanup.
 			previewVideoSourceRef.current.setVideo(video);
+			if (video !== videoRef.current) {
+				detachSeekWatchdogRef.current?.();
+				detachSeekWatchdogRef.current = video
+					? attachSeekWatchdog({
+							media: video,
+							onRecover: () => {
+								console.warn("[VideoPlayback] Seek did not finish in 3 s.");
+								previewHealthRef.current?.("stalled");
+							},
+							onSettled: () => previewHealthRef.current?.("ok"),
+						})
+					: null;
+			}
 			videoRef.current = video;
 		}, []);
 		const previewFrameRef = useRef<HTMLDivElement | null>(null);
@@ -1370,23 +1395,37 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 					return;
 				}
 
-				await new Promise<void>((resolve) => {
+				let cleanup: () => void = () => undefined;
+				const seekPromise = new Promise<void>((resolve) => {
+					const handleSecondSeeked = () => {
+						video.removeEventListener("seeked", handleSecondSeeked);
+						video.pause();
+						resolve();
+					};
 					const handleFirstSeeked = () => {
 						video.removeEventListener("seeked", handleFirstSeeked);
-						const handleSecondSeeked = () => {
-							video.removeEventListener("seeked", handleSecondSeeked);
-							video.pause();
-							resolve();
-						};
-
 						video.addEventListener("seeked", handleSecondSeeked, {
 							once: true,
 						});
 						video.currentTime = restoreTime;
 					};
+					cleanup = () => {
+						video.removeEventListener("seeked", handleFirstSeeked);
+						video.removeEventListener("seeked", handleSecondSeeked);
+					};
 
 					video.addEventListener("seeked", handleFirstSeeked, { once: true });
 					video.currentTime = nudgeTarget;
+				});
+				// A seek that never reports `seeked` must not block callers such as
+				// the project save queue; carry on with whatever frame is showing.
+				await withTimeout(seekPromise, REFRESH_FRAME_TIMEOUT_MS, {
+					fallback: { value: undefined },
+					onTimeout: () => {
+						cleanup();
+						console.warn("[VideoPlayback] refreshFrame timed out; continuing.");
+						if (video.currentTime !== restoreTime) video.currentTime = restoreTime;
+					},
 				});
 			},
 		}));
@@ -2610,6 +2649,7 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 				videoReadyRafRef.current = null;
 			}
 
+			const waitStartedAt = performance.now();
 			const waitForRenderableFrame = () => {
 				const hasDimensions = video.videoWidth > 0 && video.videoHeight > 0;
 				const hasData = video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA;
@@ -2622,6 +2662,13 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 						setPreviewRenderMode("native-fallback");
 					}
 					setVideoReady(true);
+					previewHealthRef.current?.("ok");
+					return;
+				}
+				if (performance.now() - waitStartedAt > PREVIEW_READY_TIMEOUT_MS) {
+					videoReadyRafRef.current = null;
+					console.warn("[VideoPlayback] No renderable frame after 6 s; giving up.");
+					previewHealthRef.current?.("stalled");
 					return;
 				}
 				videoReadyRafRef.current = requestAnimationFrame(waitForRenderableFrame);

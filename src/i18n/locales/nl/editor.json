@@ -226,5 +226,9 @@
 		"ready": "Scroll of sluit pop-ups in de browser. Keer hier terug om vast te leggen.",
 		"capturing": "Zichtbaar gedeelte vastleggen…",
 		"cancelling": "Voorbeeld sluiten…"
+	},
+	"previewHealth": {
+		"stalled": "De voorvertoning reageert niet meer.",
+		"retry": "Voorvertoning opnieuw proberen"
 	}
 }

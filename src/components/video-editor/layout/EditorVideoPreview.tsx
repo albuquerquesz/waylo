@@ -38,6 +38,7 @@ type Props = {
 	setCurrentTime: Dispatch<SetStateAction<number>>;
 	setIsPlaying: Dispatch<SetStateAction<boolean>>;
 	setError: Dispatch<SetStateAction<string | null>>;
+	onPreviewHealthChange: (health: "ok" | "stalled") => void;
 	handlers: Handlers;
 };
 
@@ -62,6 +63,7 @@ export function EditorVideoPreview({
 	setCurrentTime,
 	setIsPlaying,
 	setError,
+	onPreviewHealthChange,
 	handlers,
 }: Props) {
 	return (
@@ -72,6 +74,7 @@ export function EditorVideoPreview({
 			videoPath={videoPath || ""}
 			onDurationChange={setDuration}
 			onPreviewReadyChange={setIsPreviewReady}
+			onPreviewHealthChange={onPreviewHealthChange}
 			onTimeUpdate={setCurrentTime}
 			currentTime={currentTime}
 			onPlayStateChange={setIsPlaying}

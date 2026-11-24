@@ -226,5 +226,9 @@
 		"ready": "Role ou feche popups no navegador. Volte aqui quando estiver pronto para capturar.",
 		"capturing": "Capturando trecho visível…",
 		"cancelling": "Fechando prévia…"
+	},
+	"previewHealth": {
+		"stalled": "A pré-visualização parou de responder.",
+		"retry": "Tentar de novo"
 	}
 }

@@ -226,5 +226,9 @@
 		"ready": "在浏览器中滚动或关闭弹窗，准备好后返回此处截图。",
 		"capturing": "正在截取可见区域…",
 		"cancelling": "正在关闭预览…"
+	},
+	"previewHealth": {
+		"stalled": "预览已停止响应。",
+		"retry": "重试预览"
 	}
 }

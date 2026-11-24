@@ -4,6 +4,7 @@ import { timed } from "@/lib/perfProbe";
 import { createProjectData, type EditorProjectData } from "../projectPersistence";
 import type { useProjectState } from "../state/useProjectState";
 import { cloneStructured, getErrorMessage } from "../videoEditorUtils";
+import { createSaveQueue } from "./saveQueue";
 
 const PROJECT_AUTOSAVE_DELAY_MS = 1_000;
 
@@ -73,124 +74,131 @@ export function useProjectSaveActions({
 		setProjectBrowserOpen,
 	} = project;
 	const autosaveTimeoutRef = useRef<number | null>(null);
-	const saveQueueRef = useRef<Promise<unknown>>(Promise.resolve());
+	const saveQueueRef = useRef<ReturnType<typeof createSaveQueue> | null>(null);
 	const clearPendingAutosave = useCallback(() => {
 		if (autosaveTimeoutRef.current !== null) {
 			window.clearTimeout(autosaveTimeoutRef.current);
 			autosaveTimeoutRef.current = null;
 		}
 	}, []);
-	const queueSave = useCallback((task: () => Promise<boolean>) => {
-		const run = saveQueueRef.current.catch(() => undefined).then(task);
-		saveQueueRef.current = run.catch(() => undefined);
-		return run;
+	const queueSave = useCallback((task: () => Promise<boolean>, onTimeout?: () => void) => {
+		saveQueueRef.current ??= createSaveQueue();
+		return saveQueueRef.current(task, onTimeout);
 	}, []);
 
 	const saveProject = useCallback(
 		async (forceSaveAs: boolean, options?: SaveProjectOptions) => {
 			clearPendingAutosave();
-			return queueSave(async () => {
-				if (!currentSourcePath) {
-					if (!options?.silent) toast.error("No video loaded");
-					return false;
-				}
-
-				const captureThumbnail = options?.captureThumbnail ?? true;
-				const refreshLibrary = options?.refreshLibraryAfterSave ?? true;
-				const remount = options?.remountPreviewAfterSave ?? true;
-				try {
-					const projectData =
-						currentProjectSnapshot?.videoPath === currentSourcePath
-							? currentProjectSnapshot
-							: createProjectData(
-									currentSourcePath,
-									currentPersistedEditorState,
-									lastSavedSnapshot?.projectId ?? null,
-								);
-					const fileNameBase =
-						currentSourcePath
-							.split(/[\\/]/)
-							.pop()
-							?.replace(/\.[^.]+$/, "") || `project-${Date.now()}`;
-					let targetPath = forceSaveAs ? undefined : (currentProjectPath ?? undefined);
-
-					if (!forceSaveAs && !targetPath) {
-						const activeProject = await window.electronAPI.loadCurrentProjectFile();
-						if (activeProject.success && activeProject.path) {
-							targetPath = activeProject.path;
-							setCurrentProjectPath(activeProject.path);
-						}
+			return queueSave(
+				async () => {
+					if (!currentSourcePath) {
+						if (!options?.silent) toast.error("No video loaded");
+						return false;
 					}
-					const thumbnail = captureThumbnail
-						? await captureProjectThumbnail()
-						: undefined;
-					if (!forceSaveAs && !targetPath && options?.silent) {
-						const autoName = deriveDefaultProjectName(
-							currentSourcePath,
-							projectDisplayName || fileNameBase,
-						);
-						const namedResult = await window.electronAPI.saveProjectFileNamed(
+
+					const captureThumbnail = options?.captureThumbnail ?? true;
+					const refreshLibrary = options?.refreshLibraryAfterSave ?? true;
+					const remount = options?.remountPreviewAfterSave ?? true;
+					try {
+						const projectData =
+							currentProjectSnapshot?.videoPath === currentSourcePath
+								? currentProjectSnapshot
+								: createProjectData(
+										currentSourcePath,
+										currentPersistedEditorState,
+										lastSavedSnapshot?.projectId ?? null,
+									);
+						const fileNameBase =
+							currentSourcePath
+								.split(/[\\/]/)
+								.pop()
+								?.replace(/\.[^.]+$/, "") || `project-${Date.now()}`;
+						let targetPath = forceSaveAs
+							? undefined
+							: (currentProjectPath ?? undefined);
+
+						if (!forceSaveAs && !targetPath) {
+							const activeProject = await window.electronAPI.loadCurrentProjectFile();
+							if (activeProject.success && activeProject.path) {
+								targetPath = activeProject.path;
+								setCurrentProjectPath(activeProject.path);
+							}
+						}
+						const thumbnail = captureThumbnail
+							? await captureProjectThumbnail()
+							: undefined;
+						if (!forceSaveAs && !targetPath && options?.silent) {
+							const autoName = deriveDefaultProjectName(
+								currentSourcePath,
+								projectDisplayName || fileNameBase,
+							);
+							const namedResult = await window.electronAPI.saveProjectFileNamed(
+								projectData,
+								autoName,
+								thumbnail,
+								"rename",
+							);
+							if (!namedResult.success || namedResult.canceled) {
+								return false;
+							}
+							if (namedResult.path) setCurrentProjectPath(namedResult.path);
+							setLastSavedSnapshot(
+								cloneStructured(
+									createProjectData(
+										projectData.videoPath,
+										projectData.editor,
+										namedResult.projectId ?? projectData.projectId ?? null,
+									),
+								),
+							);
+							if (refreshLibrary) await refreshProjectLibrary();
+							return true;
+						}
+						if (forceSaveAs || !targetPath) {
+							if (options?.silent) return false;
+							return await openProjectSaveDialog(projectDisplayName || fileNameBase);
+						}
+
+						const result = await window.electronAPI.saveProjectFile(
 							projectData,
-							autoName,
+							fileNameBase,
+							targetPath,
 							thumbnail,
-							"rename",
 						);
-						if (!namedResult.success || namedResult.canceled) {
+						if (result.canceled) {
+							if (!options?.silent) toast.info("Project save canceled");
 							return false;
 						}
-						if (namedResult.path) setCurrentProjectPath(namedResult.path);
+						if (!result.success) {
+							if (!options?.silent)
+								toast.error(result.message || "Failed to save project");
+							return false;
+						}
+
+						if (result.path) setCurrentProjectPath(result.path);
 						setLastSavedSnapshot(
-							cloneStructured(
-								createProjectData(
-									projectData.videoPath,
-									projectData.editor,
-									namedResult.projectId ?? projectData.projectId ?? null,
+							timed("save.clone", () =>
+								cloneStructured(
+									createProjectData(
+										projectData.videoPath,
+										projectData.editor,
+										result.projectId ?? projectData.projectId ?? null,
+									),
 								),
 							),
 						);
 						if (refreshLibrary) await refreshProjectLibrary();
+						if (!options?.silent) toast.success(`Project saved to ${result.path}`);
 						return true;
+					} finally {
+						if (remount) remountPreview();
 					}
-					if (forceSaveAs || !targetPath) {
-						if (options?.silent) return false;
-						return await openProjectSaveDialog(projectDisplayName || fileNameBase);
-					}
-
-					const result = await window.electronAPI.saveProjectFile(
-						projectData,
-						fileNameBase,
-						targetPath,
-						thumbnail,
-					);
-					if (result.canceled) {
-						if (!options?.silent) toast.info("Project save canceled");
-						return false;
-					}
-					if (!result.success) {
-						if (!options?.silent)
-							toast.error(result.message || "Failed to save project");
-						return false;
-					}
-
-					if (result.path) setCurrentProjectPath(result.path);
-					setLastSavedSnapshot(
-						timed("save.clone", () =>
-							cloneStructured(
-								createProjectData(
-									projectData.videoPath,
-									projectData.editor,
-									result.projectId ?? projectData.projectId ?? null,
-								),
-							),
-						),
-					);
-					if (refreshLibrary) await refreshProjectLibrary();
-					if (!options?.silent) toast.success(`Project saved to ${result.path}`);
-					return true;
-				} finally {
-					if (remount) remountPreview();
-				}
-			});
+				},
+				() => {
+					console.warn("[save] A save task timed out; later saves will continue.");
+					if (!options?.silent) toast.error("Saving the project timed out");
+				},
+			);
 		},
 		[
 			clearPendingAutosave,

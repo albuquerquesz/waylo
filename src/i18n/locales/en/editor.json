@@ -226,5 +226,9 @@
 		"ready": "Scroll or close popups in the browser. Return here when ready to capture.",
 		"capturing": "Capturing visible section…",
 		"cancelling": "Closing preview…"
+	},
+	"previewHealth": {
+		"stalled": "The preview stopped responding.",
+		"retry": "Retry preview"
 	}
 }

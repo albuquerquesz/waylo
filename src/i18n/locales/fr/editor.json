@@ -226,5 +226,9 @@
 		"ready": "Faites défiler ou fermez les fenêtres contextuelles dans le navigateur. Revenez ici pour capturer.",
 		"capturing": "Capture de la section visible…",
 		"cancelling": "Fermeture de l’aperçu…"
+	},
+	"previewHealth": {
+		"stalled": "L'aperçu ne répond plus.",
+		"retry": "Relancer l'aperçu"
 	}
 }
