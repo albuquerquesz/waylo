@@ -1,3 +1,4 @@
+import { countRender } from "@/lib/perfProbe";
 import {
 	CursorClick,
 	Palette,
@@ -1097,6 +1098,7 @@ export function SettingsPanel({
 	nativeCaptureUnavailableSession = false,
 	onOpenNativeCaptureUnavailableModal,
 }: SettingsPanelProps) {
+	countRender("SettingsPanel");
 	const tSettings = useScopedT("settings");
 	const { locale, setLocale, t } = useI18n();
 	const { preference: themePreference, setPreference: setThemePreference } = useTheme();
