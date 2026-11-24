@@ -2,6 +2,7 @@ import { useTimelineContext } from "dnd-timeline";
 import { useEffect, useState, type RefObject } from "react";
 import { cn } from "@/lib/utils";
 import { formatPlayheadTime } from "../../core/time";
+import { createLatestValueFrameScheduler } from "../../hooks/utils/latestValueFrameScheduler";
 
 interface PlaybackCursorProps {
 	currentTimeMs: number;
@@ -27,6 +28,12 @@ export default function PlaybackCursor({
 	useEffect(() => {
 		if (!isDragging) return;
 
+		// Seeking on every raw mouse event restarts the media decoder for frames
+		// that are never shown; coalesce to one seek per animation frame.
+		const seekScheduler = createLatestValueFrameScheduler<number>((seconds) =>
+			onSeek?.(seconds),
+		);
+
 		const handleMouseMove = (e: MouseEvent) => {
 			if (!timelineRef.current || !onSeek) return;
 			const rect = timelineRef.current.getBoundingClientRect();
@@ -43,10 +50,11 @@ export default function PlaybackCursor({
 			);
 			if (nearbyKeyframe) absoluteMs = nearbyKeyframe.time;
 
-			onSeek(absoluteMs / 1000);
+			seekScheduler.schedule(absoluteMs / 1000);
 		};
 
 		const handleMouseUp = () => {
+			seekScheduler.flush();
 			setIsDragging(false);
 			document.body.style.cursor = "";
 		};
@@ -56,6 +64,8 @@ export default function PlaybackCursor({
 		document.body.style.cursor = "ew-resize";
 
 		return () => {
+			// The effect re-subscribes on re-renders; do not drop a pending position.
+			seekScheduler.flush();
 			window.removeEventListener("mousemove", handleMouseMove);
 			window.removeEventListener("mouseup", handleMouseUp);
 			document.body.style.cursor = "";
