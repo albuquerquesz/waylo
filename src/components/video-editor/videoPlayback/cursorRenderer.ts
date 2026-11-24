@@ -941,7 +941,20 @@ function findLatestSample(samples: CursorTelemetryPoint[], timeMs: number) {
 }
 
 function findLatestInteractionSample(samples: CursorTelemetryPoint[], timeMs: number) {
-	for (let index = samples.length - 1; index >= 0; index -= 1) {
+	// Samples are time ordered: binary search the last sample at or before
+	// timeMs instead of scanning every later sample on each rendered frame.
+	let lo = 0;
+	let hi = samples.length - 1;
+	while (lo < hi) {
+		const mid = Math.ceil((lo + hi) / 2);
+		if (samples[mid].timeMs <= timeMs) {
+			lo = mid;
+		} else {
+			hi = mid - 1;
+		}
+	}
+
+	for (let index = Math.min(lo, samples.length - 1); index >= 0; index -= 1) {
 		const sample = samples[index];
 		if (sample.timeMs > timeMs) {
 			continue;
@@ -961,6 +974,8 @@ function findLatestInteractionSample(samples: CursorTelemetryPoint[], timeMs: nu
 }
 
 function findLatestStableCursorType(samples: CursorTelemetryPoint[], timeMs: number) {
+	if (samples.length === 0) return "arrow";
+
 	// Binary search to find position at timeMs, then scan backwards
 	let lo = 0;
 	let hi = samples.length - 1;
