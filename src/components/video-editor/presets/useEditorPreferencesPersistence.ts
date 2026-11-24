@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { createDebouncedSaver, type DebouncedSaver } from "@/lib/debouncedSaver";
 import type { AspectRatio } from "@/utils/aspectRatioUtils";
 import { saveEditorPreferences } from "../editorPreferences";
 import type { useExportSettings } from "../export/useExportSettings";
@@ -19,8 +20,24 @@ export function useEditorPreferencesPersistence({
 	whisperExecutablePath,
 	whisperModelPath,
 }: Input) {
+	// Slider drags commit many values per second; each save re-reads, normalizes
+	// and writes two stores. Write once the values settle, and never lose the
+	// last one: flush when the page is hidden and on unmount.
+	const saverRef = useRef<DebouncedSaver<Parameters<typeof saveEditorPreferences>[0]> | null>(
+		null,
+	);
+	saverRef.current ??= createDebouncedSaver(saveEditorPreferences);
 	useEffect(() => {
-		saveEditorPreferences({
+		const saver = saverRef.current;
+		const flush = () => saver?.flush();
+		window.addEventListener("pagehide", flush);
+		return () => {
+			window.removeEventListener("pagehide", flush);
+			flush();
+		};
+	}, []);
+	useEffect(() => {
+		saverRef.current?.schedule({
 			wallpaper: appearance.wallpaper,
 			shadowIntensity: appearance.shadowIntensity,
 			backgroundBlur: appearance.backgroundBlur,
