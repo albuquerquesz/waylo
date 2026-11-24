@@ -3,6 +3,7 @@ import type { AudioPeaksData } from "../../timeline/core/timelineTypes";
 import { getAudioResourceCacheScope, getAudioResourceVersionKey } from "../audioResourceVersion";
 import WorkerConstructor from "./waveform.worker?worker";
 import { VersionedWaveformCache } from "./waveformCache";
+import { createTaskQueue, decideWaveformSource, WaveformSkippedError } from "./waveformPolicy";
 
 const MAX_WAVEFORM_PEAKS = 200_000;
 const MAX_WAVEFORM_CACHE_ENTRIES = 24;
@@ -11,7 +12,11 @@ export class WaveformGenerator {
 	private audioContext: AudioContext;
 	private worker: Worker;
 	private peaksCache = new VersionedWaveformCache<AudioPeaksData>(MAX_WAVEFORM_CACHE_ENTRIES);
+	/** One source at a time: fetch plus decode holds the whole file in memory. */
+	private readonly runExclusive = createTaskQueue(1);
 	private pending = new Map<string, Promise<AudioPeaksData>>();
+	/** Sources judged too large; remembered so they are not fetched again. */
+	private skipped = new Set<string>();
 	private workerRequestSeq = 0;
 	private workerResolvers = new Map<
 		number,
@@ -77,6 +82,7 @@ export class WaveformGenerator {
 		url: string,
 		peakCount = WAVEFORM_DEFAULT_PEAK_COUNT,
 		resourceVersion = 0,
+		durationSeconds: number | null = null,
 	): Promise<AudioPeaksData> {
 		const cacheScope = `${getAudioResourceCacheScope(url)}::${peakCount}`;
 		const cacheKey = getAudioResourceVersionKey(cacheScope, resourceVersion);
@@ -84,13 +90,28 @@ export class WaveformGenerator {
 		const cached = this.peaksCache.get(cacheKey);
 		if (cached) return cached;
 
+		if (this.skipped.has(cacheKey)) throw new WaveformSkippedError("skip-size");
+
 		const inflight = this.pending.get(cacheKey);
 		if (inflight) return inflight;
 
-		const request = (async () => {
+		const request = this.runExclusive(async () => {
+			const early = decideWaveformSource({ byteLength: null, durationSeconds });
+			if (early !== "generate") throw new WaveformSkippedError(early);
+
 			const response = await fetch(url);
 			if (!response.ok) {
 				throw new Error(`Failed to load media: ${response.status}`);
+			}
+			const contentLength = Number(response.headers.get("content-length"));
+			const decision = decideWaveformSource({
+				byteLength:
+					Number.isFinite(contentLength) && contentLength > 0 ? contentLength : null,
+				durationSeconds,
+			});
+			if (decision !== "generate") {
+				void response.body?.cancel().catch(() => undefined);
+				throw new WaveformSkippedError(decision);
 			}
 
 			const arrayBuffer = await response.arrayBuffer();
@@ -133,7 +154,8 @@ export class WaveformGenerator {
 			this.peaksCache.setIfCurrent(cacheScope, cacheKey, result);
 			this.pending.delete(cacheKey);
 			return result;
-		})().catch((error) => {
+		}).catch((error) => {
+			if (error instanceof WaveformSkippedError) this.skipped.add(cacheKey);
 			this.pending.delete(cacheKey);
 			this.peaksCache.deactivateIfCurrent(cacheScope, cacheKey);
 			throw error;

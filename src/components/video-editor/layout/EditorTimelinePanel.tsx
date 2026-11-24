@@ -29,6 +29,7 @@ type Props = {
 	handleAutoSuggestZoomsConsumed: () => void;
 	disableSuggestedZooms: boolean;
 	currentTime: number;
+	isPreviewReady: boolean;
 	handleSelectAnnotation: (id: string | null) => void;
 };
 
@@ -52,6 +53,7 @@ export function EditorTimelinePanel(props: Props) {
 		handleAutoSuggestZoomsConsumed,
 		disableSuggestedZooms,
 		currentTime,
+		isPreviewReady,
 		handleSelectAnnotation,
 	} = props;
 
@@ -60,6 +62,7 @@ export function EditorTimelinePanel(props: Props) {
 			<TimelineEditor
 				ref={timelineRef}
 				videoDuration={projection.timelineDuration}
+				waveformsEnabled={isPreviewReady}
 				currentTime={currentTime}
 				playheadTime={projection.timelinePlayheadTime}
 				onSeek={playback.handleTimelineSeek}

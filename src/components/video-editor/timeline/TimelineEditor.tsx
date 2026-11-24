@@ -34,6 +34,8 @@ import {
 
 export interface TimelineEditorProps {
 	videoDuration: number;
+	/** Hold waveform decoding until the preview shows its first frame. */
+	waveformsEnabled?: boolean;
 	currentTime: number;
 	playheadTime?: number;
 	onSeek?: (time: number) => void;
@@ -117,6 +119,7 @@ const TimelineEditor = forwardRef<TimelineEditorHandle, TimelineEditorProps>(
 	function TimelineEditor(
 		{
 			videoDuration,
+			waveformsEnabled = true,
 			currentTime,
 			playheadTime,
 			onSeek,
@@ -251,7 +254,11 @@ const TimelineEditor = forwardRef<TimelineEditorHandle, TimelineEditorProps>(
 		const { shortcuts: keyShortcuts, isMac } = useShortcuts();
 		const { peaks: sourceAudioPeaks, loading: sourceAudioLoading } = useTimelineAudioPeaks(
 			videoPath,
-			{ resourceVersion: sourceAudioResourceVersion },
+			{
+				resourceVersion: sourceAudioResourceVersion,
+				enabled: waveformsEnabled,
+				durationSeconds: videoDuration,
+			},
 		);
 		const localSourcePath = useMemo(() => {
 			if (!videoPath) return null;
@@ -279,6 +286,8 @@ const TimelineEditor = forwardRef<TimelineEditorHandle, TimelineEditorProps>(
 			{
 				fallbackResources: micSidecarFallbackPaths,
 				resourceVersion: sourceAudioResourceVersion,
+				enabled: waveformsEnabled,
+				durationSeconds: videoDuration,
 			},
 		);
 		const { peaks: systemSidecarPeaks, loading: systemSidecarLoading } = useTimelineAudioPeaks(
@@ -286,6 +295,8 @@ const TimelineEditor = forwardRef<TimelineEditorHandle, TimelineEditorProps>(
 			{
 				fallbackResources: systemSidecarFallbackPaths,
 				resourceVersion: sourceAudioResourceVersion,
+				enabled: waveformsEnabled,
+				durationSeconds: videoDuration,
 			},
 		);
 		const sourceAudioTracks = useMemo(

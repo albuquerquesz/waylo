@@ -45,6 +45,10 @@ interface TimelineAudioPeaksOptions {
 	fallbackResources?: string[];
 	peakCount?: number;
 	resourceVersion?: number;
+	/** Wait until true (e.g. first preview frame ready) before decoding anything. */
+	enabled?: boolean;
+	/** Media duration; very long sources are skipped instead of decoded. */
+	durationSeconds?: number | null;
 }
 
 export interface TimelineAudioPeaksResult {
@@ -63,11 +67,20 @@ export function useTimelineAudioPeaks(
 	const fallbackResources = options.fallbackResources ?? EMPTY_FALLBACK_RESOURCES;
 	const peakCount = options.peakCount ?? WAVEFORM_DEFAULT_PEAK_COUNT;
 	const resourceVersion = options.resourceVersion ?? 0;
+	const durationSeconds = options.durationSeconds ?? null;
+	// Once a source is allowed to start, later toggles of `enabled` (a preview
+	// remount) must not restart or blank its waveform.
+	const [startedFor, setStartedFor] = useState<string | null>(null);
+	const enabled = options.enabled ?? true;
+	useEffect(() => {
+		if (enabled && mediaResource) setStartedFor(mediaResource);
+	}, [enabled, mediaResource]);
+	const allowed = enabled || (mediaResource !== null && startedFor === mediaResource);
 
 	useEffect(() => {
 		sourceRef.current = mediaResource;
 		setPeaks(null);
-		if (!mediaResource) {
+		if (!mediaResource || !allowed) {
 			setLoading(false);
 			return;
 		}
@@ -79,7 +92,12 @@ export function useTimelineAudioPeaks(
 			const tryGenerate = async (resource: string): Promise<AudioPeaksData> => {
 				const resolvedUrl = await resolveMediaResourceUrl(resource);
 				const versionedUrl = getVersionedAudioResourceUrl(resolvedUrl, resourceVersion);
-				return waveformGenerator.generate(versionedUrl, peakCount, resourceVersion);
+				return waveformGenerator.generate(
+					versionedUrl,
+					peakCount,
+					resourceVersion,
+					durationSeconds,
+				);
 			};
 
 			try {
@@ -139,7 +157,15 @@ export function useTimelineAudioPeaks(
 		return () => {
 			cancelled = true;
 		};
-	}, [mediaResource, enableSourceSidecarFallback, fallbackResources, peakCount, resourceVersion]);
+	}, [
+		mediaResource,
+		allowed,
+		enableSourceSidecarFallback,
+		fallbackResources,
+		peakCount,
+		resourceVersion,
+		durationSeconds,
+	]);
 
 	return { peaks, loading };
 }

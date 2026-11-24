@@ -252,6 +252,7 @@ export function EditorShell(props: Props) {
 						handleAutoSuggestZoomsConsumed={handleAutoSuggestZoomsConsumed}
 						disableSuggestedZooms={!appearance.autoApplyFreshRecordingAutoZooms}
 						currentTime={ui.currentTime}
+						isPreviewReady={ui.isPreviewReady}
 						handleSelectAnnotation={handleSelectAnnotation}
 					/>
 				</PanelErrorBoundary>
