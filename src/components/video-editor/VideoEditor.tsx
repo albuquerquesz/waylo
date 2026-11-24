@@ -1,8 +1,9 @@
 /* biome-ignore-all lint/correctness/useExhaustiveDependencies: setters returned by the editor's domain-state hooks are stable React dispatchers. */
-import { countRender } from "@/lib/perfProbe";
+
 import { useCallback, useEffect, useMemo } from "react";
 import { useI18n } from "@/contexts/I18nContext";
 import { useShortcuts } from "@/contexts/ShortcutsContext";
+import { countRender } from "@/lib/perfProbe";
 import { getAspectRatioValue } from "@/utils/aspectRatioUtils";
 import { loadEditorPreferences } from "./editorPreferences";
 import { useEditorExportController } from "./export/useEditorExportController";
@@ -150,10 +151,7 @@ export default function VideoEditor() {
 	const { refreshProjectLibrary, captureProjectThumbnail } = useProjectLibraryController({
 		project,
 		appearance,
-		timeline,
 		videoPlaybackRef,
-		currentTime,
-		effectiveShowCursor,
 	});
 	const handleShowCursorChange = useCallback((nextShowCursor: boolean) => {
 		setSessionShowCursorOverride(null);
