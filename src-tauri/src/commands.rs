@@ -614,7 +614,7 @@ pub fn select_region() -> Result<CaptureSource, AppError> {
 }
 
 #[tauri::command]
-pub fn get_cursor_telemetry(video_path: String) -> Result<CursorTelemetry, AppError> {
+pub async fn get_cursor_telemetry(video_path: String) -> Result<CursorTelemetry, AppError> {
     let video_path = PathBuf::from(video_path);
     let adjacent_path = video_path.parent().map(|parent| parent.join("cursor.json"));
     let path = adjacent_path
@@ -636,7 +636,7 @@ pub fn get_cursor_telemetry(video_path: String) -> Result<CursorTelemetry, AppEr
 }
 
 #[tauri::command]
-pub fn save_project_file(
+pub async fn save_project_file(
     state: tauri::State<'_, AppState>,
     mut project: Value,
     suggested_name: Option<String>,
@@ -652,7 +652,7 @@ pub fn save_project_file(
 }
 
 #[tauri::command]
-pub fn save_project_file_named(
+pub async fn save_project_file_named(
     state: tauri::State<'_, AppState>,
     mut project: Value,
     project_name: String,
@@ -679,7 +679,7 @@ pub fn save_project_file_named(
 }
 
 #[tauri::command]
-pub fn load_current_project_file(
+pub async fn load_current_project_file(
     state: tauri::State<'_, AppState>,
 ) -> Result<ProjectFileResult, AppError> {
     if let Some(path) = state.current_project_path()? {
@@ -720,7 +720,7 @@ fn find_autosaved_project_for_video(video_path: &str) -> Option<PathBuf> {
 }
 
 #[tauri::command]
-pub fn open_project_file_at_path(
+pub async fn open_project_file_at_path(
     state: tauri::State<'_, AppState>,
     path: String,
 ) -> Result<ProjectFileResult, AppError> {
@@ -728,7 +728,9 @@ pub fn open_project_file_at_path(
 }
 
 #[tauri::command]
-pub fn list_project_files(state: tauri::State<'_, AppState>) -> Result<ProjectLibrary, AppError> {
+pub async fn list_project_files(
+    state: tauri::State<'_, AppState>,
+) -> Result<ProjectLibrary, AppError> {
     let projects_dir = projects_directory()?;
     fs::create_dir_all(&projects_dir)?;
     let current = state.current_project_path()?;
