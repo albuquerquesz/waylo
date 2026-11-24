@@ -135,6 +135,7 @@ import {
 	PREVIEW_READY_TIMEOUT_MS,
 	REFRESH_FRAME_TIMEOUT_MS,
 } from "./videoPlayback/seekWatchdog";
+import { buildVideoShadowBoxShadow } from "./videoPlayback/shadowStyle";
 import { createVideoEventHandlers } from "./videoPlayback/videoEventHandlers";
 import {
 	getWebcamMediaTargetTimeSeconds,
@@ -2850,8 +2851,9 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 					ref={containerRef}
 					className="absolute inset-0"
 					style={{
+						// Native preview keeps this div empty; its shadow lives on the video frame.
 						filter:
-							showShadow && shadowIntensity > 0
+							!useNativePreview && showShadow && shadowIntensity > 0
 								? `drop-shadow(0 ${shadowIntensity * 12}px ${shadowIntensity * 48}px rgba(0,0,0,${shadowIntensity * 0.7})) drop-shadow(0 ${shadowIntensity * 4}px ${shadowIntensity * 16}px rgba(0,0,0,${shadowIntensity * 0.5})) drop-shadow(0 ${shadowIntensity * 2}px ${shadowIntensity * 8}px rgba(0,0,0,${shadowIntensity * 0.3}))`
 								: "none",
 					}}
@@ -3263,7 +3265,16 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 				)}
 				{/* Keep the source video mounted for Pixi; in native mode this frame also
 				    applies crop, padding, and the same camera transform as the renderer. */}
-				<div ref={nativePreviewFrameRef} className={nativePreviewFrameClassName}>
+				<div
+					ref={nativePreviewFrameRef}
+					className={nativePreviewFrameClassName}
+					style={{
+						boxShadow:
+							useNativePreview && videoReady && showShadow
+								? buildVideoShadowBoxShadow(shadowIntensity)
+								: undefined,
+					}}
+				>
 					<video
 						ref={attachVideo}
 						crossOrigin={
