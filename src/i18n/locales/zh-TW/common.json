@@ -22,5 +22,20 @@
 		"invalidFileType": "無效的檔案類型",
 		"failedToUploadImage": "上傳圖片失敗",
 		"fileReadError": "讀取檔案時出錯。"
+	},
+	"errorBoundary": {
+		"panelTitle": "「{{panel}}」面板發生錯誤。",
+		"rootTitle": "編輯器發生未預期的錯誤。",
+		"restartPanel": "重新啟動面板",
+		"reloadEditor": "重新載入編輯器",
+		"copyDetails": "複製詳細資料",
+		"copied": "已複製",
+		"toast": "發生問題。可在錯誤面板或效能浮層中複製詳細資料。",
+		"panels": {
+			"preview": "預覽",
+			"timeline": "時間軸",
+			"settings": "設定",
+			"header": "標題列"
+		}
 	}
 }

@@ -22,5 +22,20 @@
 		"invalidFileType": "Tipo de arquivo inválido",
 		"failedToUploadImage": "Falha ao enviar imagem",
 		"fileReadError": "Ocorreu um erro ao ler o arquivo."
+	},
+	"errorBoundary": {
+		"panelTitle": "O painel {{panel}} encontrou um erro.",
+		"rootTitle": "O editor encontrou um erro inesperado.",
+		"restartPanel": "Reiniciar painel",
+		"reloadEditor": "Recarregar editor",
+		"copyDetails": "Copiar detalhes",
+		"copied": "Copiado",
+		"toast": "Algo deu errado. Você pode copiar os detalhes no painel de erro ou no overlay de desempenho.",
+		"panels": {
+			"preview": "de pré-visualização",
+			"timeline": "da linha do tempo",
+			"settings": "de configurações",
+			"header": "do cabeçalho"
+		}
 	}
 }

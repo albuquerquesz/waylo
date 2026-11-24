@@ -22,5 +22,20 @@
 		"invalidFileType": "Type de fichier invalide",
 		"failedToUploadImage": "Échec du téléchargement de l’image",
 		"fileReadError": "Une erreur s’est produite lors de la lecture du fichier."
+	},
+	"errorBoundary": {
+		"panelTitle": "Le panneau {{panel}} a rencontré une erreur.",
+		"rootTitle": "L'éditeur a rencontré une erreur inattendue.",
+		"restartPanel": "Redémarrer le panneau",
+		"reloadEditor": "Recharger l'éditeur",
+		"copyDetails": "Copier les détails",
+		"copied": "Copié",
+		"toast": "Une erreur s'est produite. Vous pouvez copier les détails depuis le panneau d'erreur ou la superposition de performance.",
+		"panels": {
+			"preview": "d'aperçu",
+			"timeline": "de chronologie",
+			"settings": "des réglages",
+			"header": "d'en-tête"
+		}
 	}
 }

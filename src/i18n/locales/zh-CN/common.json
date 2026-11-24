@@ -22,5 +22,20 @@
 		"invalidFileType": "无效的文件类型",
 		"failedToUploadImage": "上传图片失败",
 		"fileReadError": "读取文件时出错。"
+	},
+	"errorBoundary": {
+		"panelTitle": "“{{panel}}”面板出现错误。",
+		"rootTitle": "编辑器出现意外错误。",
+		"restartPanel": "重启面板",
+		"reloadEditor": "重新加载编辑器",
+		"copyDetails": "复制详情",
+		"copied": "已复制",
+		"toast": "出现问题。可以在错误面板或性能浮层中复制详情。",
+		"panels": {
+			"preview": "预览",
+			"timeline": "时间线",
+			"settings": "设置",
+			"header": "标题栏"
+		}
 	}
 }

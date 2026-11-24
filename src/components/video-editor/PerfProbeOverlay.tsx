@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { appErrorRing } from "@/lib/errorRing";
 import {
 	DroppedFramesTracker,
 	FrameStats,
@@ -86,6 +87,12 @@ export function PerfProbeOverlay() {
 						dropped: dropped.takeWindow(document.querySelectorAll("video")),
 						slowest: takeTimedStats(),
 						mediaElements: media.length,
+						errors: appErrorRing
+							.latest(2)
+							.map(
+								(entry) =>
+									`${entry.source}${entry.count > 1 ? ` x${entry.count}` : ""} ${entry.message.slice(0, 80)}`,
+							),
 					}),
 				].join("\n");
 				lastReport = now;

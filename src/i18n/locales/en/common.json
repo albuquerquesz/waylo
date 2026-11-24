@@ -22,5 +22,20 @@
 		"invalidFileType": "Invalid file type",
 		"failedToUploadImage": "Failed to upload image",
 		"fileReadError": "There was an error reading the file."
+	},
+	"errorBoundary": {
+		"panelTitle": "The {{panel}} panel hit an error.",
+		"rootTitle": "The editor hit an unexpected error.",
+		"restartPanel": "Restart panel",
+		"reloadEditor": "Reload editor",
+		"copyDetails": "Copy details",
+		"copied": "Copied",
+		"toast": "Something went wrong. You can copy the details from the error panel or the perf overlay.",
+		"panels": {
+			"preview": "preview",
+			"timeline": "timeline",
+			"settings": "settings",
+			"header": "header"
+		}
 	}
 }

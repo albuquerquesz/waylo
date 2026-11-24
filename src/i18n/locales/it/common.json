@@ -22,5 +22,20 @@
 		"invalidFileType": "Tipo di file non valido",
 		"failedToUploadImage": "Caricamento immagine non riuscito",
 		"fileReadError": "Si è verificato un errore durante la lettura del file."
+	},
+	"errorBoundary": {
+		"panelTitle": "Il pannello {{panel}} ha riscontrato un errore.",
+		"rootTitle": "L'editor ha riscontrato un errore imprevisto.",
+		"restartPanel": "Riavvia pannello",
+		"reloadEditor": "Ricarica editor",
+		"copyDetails": "Copia dettagli",
+		"copied": "Copiato",
+		"toast": "Qualcosa è andato storto. Puoi copiare i dettagli dal pannello di errore o dall'overlay delle prestazioni.",
+		"panels": {
+			"preview": "di anteprima",
+			"timeline": "della timeline",
+			"settings": "delle impostazioni",
+			"header": "dell'intestazione"
+		}
 	}
 }

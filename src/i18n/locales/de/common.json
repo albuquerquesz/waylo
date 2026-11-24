@@ -22,5 +22,20 @@
 		"invalidFileType": "Ungültiger Dateityp",
 		"failedToUploadImage": "Bild konnte nicht hochgeladen werden",
 		"fileReadError": "Beim Lesen der Datei ist ein Fehler aufgetreten."
+	},
+	"errorBoundary": {
+		"panelTitle": "Im Bereich {{panel}} ist ein Fehler aufgetreten.",
+		"rootTitle": "Im Editor ist ein unerwarteter Fehler aufgetreten.",
+		"restartPanel": "Bereich neu starten",
+		"reloadEditor": "Editor neu laden",
+		"copyDetails": "Details kopieren",
+		"copied": "Kopiert",
+		"toast": "Etwas ist schiefgelaufen. Die Details lassen sich im Fehlerbereich oder im Performance-Overlay kopieren.",
+		"panels": {
+			"preview": "Vorschau",
+			"timeline": "Zeitleiste",
+			"settings": "Einstellungen",
+			"header": "Kopfzeile"
+		}
 	}
 }

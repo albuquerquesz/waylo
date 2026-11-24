@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 import { EditorAnnouncementBanner } from "@/components/announcements/EditorAnnouncementBanner";
+import { PanelErrorBoundary } from "@/components/error/PanelErrorBoundary";
 import { Toaster } from "@/components/ui/sonner";
 import type { useI18n } from "@/contexts/I18nContext";
 import type { useEditorExportController } from "../export/useEditorExportController";
@@ -146,106 +147,114 @@ export function EditorShell(props: Props) {
 
 	return (
 		<div className="flex h-screen flex-col overflow-hidden bg-editor-bg text-foreground selection:bg-[#2563EB]/30">
-			<EditorHeader
-				t={t}
-				headerLeftControlsPaddingClass={headerLeftControlsPaddingClass}
-				project={project}
-				projectBrowserTriggerRef={ui.projectBrowserTriggerRef}
-				projectNameInputRef={ui.projectNameInputRef}
-				projectDisplayName={snapshot.projectDisplayName}
-				hasUnsavedChanges={hasUnsavedChanges}
-				canUndo={history.canUndo}
-				canRedo={history.canRedo}
-				handleOpenProjectBrowser={openActions.handleOpenProjectBrowser}
-				handleUndo={history.handleUndo}
-				handleRedo={history.handleRedo}
-				handleProjectNameSubmit={saveActions.handleProjectNameSubmit}
-				closeProjectNameEditor={saveActions.closeProjectNameEditor}
-				presets={presets}
-				exportSettings={exportSettings}
-				exportSession={exportSession}
-				exportDimensions={exportDimensions}
-				exportStatus={exportStatus}
-				hasCaptionsForSidecar={hasCaptionsForSidecar}
-				nvidiaCudaExportAvailable={nvidiaCudaExportAvailable}
-				experimentalNvidiaCudaExport={experimentalNvidiaCudaExport}
-				setExperimentalNvidiaCudaExport={setExperimentalNvidiaCudaExport}
-				handleOpenExportDropdown={dialogActions.handleOpenExportDropdown}
-				handleExportDropdownClose={dialogActions.handleExportDropdownClose}
-				handleCancelExport={dialogActions.handleCancelExport}
-				handleRetrySaveExport={dialogActions.handleRetrySaveExport}
-				handleStartExportFromDropdown={dialogActions.handleStartExportFromDropdown}
-				revealExportedFile={dialogActions.revealExportedFile}
-				exportMessage={exportMessage}
-			/>
+			<PanelErrorBoundary name="header" compact>
+				<EditorHeader
+					t={t}
+					headerLeftControlsPaddingClass={headerLeftControlsPaddingClass}
+					project={project}
+					projectBrowserTriggerRef={ui.projectBrowserTriggerRef}
+					projectNameInputRef={ui.projectNameInputRef}
+					projectDisplayName={snapshot.projectDisplayName}
+					hasUnsavedChanges={hasUnsavedChanges}
+					canUndo={history.canUndo}
+					canRedo={history.canRedo}
+					handleOpenProjectBrowser={openActions.handleOpenProjectBrowser}
+					handleUndo={history.handleUndo}
+					handleRedo={history.handleRedo}
+					handleProjectNameSubmit={saveActions.handleProjectNameSubmit}
+					closeProjectNameEditor={saveActions.closeProjectNameEditor}
+					presets={presets}
+					exportSettings={exportSettings}
+					exportSession={exportSession}
+					exportDimensions={exportDimensions}
+					exportStatus={exportStatus}
+					hasCaptionsForSidecar={hasCaptionsForSidecar}
+					nvidiaCudaExportAvailable={nvidiaCudaExportAvailable}
+					experimentalNvidiaCudaExport={experimentalNvidiaCudaExport}
+					setExperimentalNvidiaCudaExport={setExperimentalNvidiaCudaExport}
+					handleOpenExportDropdown={dialogActions.handleOpenExportDropdown}
+					handleExportDropdownClose={dialogActions.handleExportDropdownClose}
+					handleCancelExport={dialogActions.handleCancelExport}
+					handleRetrySaveExport={dialogActions.handleRetrySaveExport}
+					handleStartExportFromDropdown={dialogActions.handleStartExportFromDropdown}
+					revealExportedFile={dialogActions.revealExportedFile}
+					exportMessage={exportMessage}
+				/>
+			</PanelErrorBoundary>
 			<EditorAnnouncementBanner />
 			<div className="relative flex min-h-0 flex-1 flex-col gap-3 p-4">
 				<div className="relative z-10 flex min-h-0 flex-1 gap-3">
-					<EditorSidebar
-						t={t}
-						activeSection={ui.activeEffectSection}
-						setActiveSection={ui.setActiveEffectSection}
-						settingsPanelProps={settingsPanelProps}
-					/>
-					<EditorPreviewPanel
-						t={t}
-						videoPath={project.videoPath}
-						previewVersion={ui.previewVersion}
-						onRetryPreview={() => {
-							ui.setIsPreviewReady(false);
-							ui.setPreviewVersion((version) => version + 1);
-						}}
-						aspectRatio={ui.aspectRatio}
-						setAspectRatio={ui.setAspectRatio}
-						previewAspectRatioValue={previewAspectRatioValue}
-						videoPlaybackRef={ui.videoPlaybackRef}
+					<PanelErrorBoundary name="settings">
+						<EditorSidebar
+							t={t}
+							activeSection={ui.activeEffectSection}
+							setActiveSection={ui.setActiveEffectSection}
+							settingsPanelProps={settingsPanelProps}
+						/>
+					</PanelErrorBoundary>
+					<PanelErrorBoundary name="preview">
+						<EditorPreviewPanel
+							t={t}
+							videoPath={project.videoPath}
+							previewVersion={ui.previewVersion}
+							onRetryPreview={() => {
+								ui.setIsPreviewReady(false);
+								ui.setPreviewVersion((version) => version + 1);
+							}}
+							aspectRatio={ui.aspectRatio}
+							setAspectRatio={ui.setAspectRatio}
+							previewAspectRatioValue={previewAspectRatioValue}
+							videoPlaybackRef={ui.videoPlaybackRef}
+							timelineRef={ui.timelineRef}
+							currentTime={ui.currentTime}
+							isPlaying={ui.isPlaying}
+							previewVolume={ui.previewVolume}
+							setPreviewVolume={ui.setPreviewVolume}
+							suspendRendering={exportStatus.shouldSuspendPreviewRendering}
+							appearance={appearance}
+							timeline={timeline}
+							audio={audio}
+							projection={projection}
+							playback={playback}
+							zoomCommands={zoomCommands}
+							annotationCommands={annotationCommands}
+							effectiveCursorTelemetry={cursor.effectiveCursorTelemetry}
+							effectiveShowCursor={effectiveShowCursor}
+							isCropped={ui.isCropped}
+							handleOpenCropEditor={ui.handleOpenCropEditor}
+							handleSaveAutoCaptionEdit={autoCaption.handleSaveAutoCaptionEdit}
+							handleSelectAnnotation={handleSelectAnnotation}
+							setDuration={ui.setDuration}
+							setIsPreviewReady={ui.setIsPreviewReady}
+							setCurrentTime={ui.setCurrentTime}
+							setIsPlaying={ui.setIsPlaying}
+							setError={project.setError}
+						/>
+					</PanelErrorBoundary>
+				</div>
+				<PanelErrorBoundary name="timeline">
+					<EditorTimelinePanel
 						timelineRef={ui.timelineRef}
-						currentTime={ui.currentTime}
-						isPlaying={ui.isPlaying}
-						previewVolume={ui.previewVolume}
-						setPreviewVolume={ui.setPreviewVolume}
-						suspendRendering={exportStatus.shouldSuspendPreviewRendering}
-						appearance={appearance}
 						timeline={timeline}
-						audio={audio}
 						projection={projection}
 						playback={playback}
+						audio={audio}
 						zoomCommands={zoomCommands}
+						clipCommands={clipCommands}
+						audioCommands={audioCommands}
+						captionCommands={captionCommands}
 						annotationCommands={annotationCommands}
-						effectiveCursorTelemetry={cursor.effectiveCursorTelemetry}
-						effectiveShowCursor={effectiveShowCursor}
-						isCropped={ui.isCropped}
-						handleOpenCropEditor={ui.handleOpenCropEditor}
-						handleSaveAutoCaptionEdit={autoCaption.handleSaveAutoCaptionEdit}
+						videoPath={project.videoPath}
+						videoSourcePath={project.videoSourcePath}
+						cursorTelemetrySourcePath={timeline.cursorTelemetrySourcePath}
+						normalizedCursorTelemetry={cursor.normalizedCursorTelemetry}
+						autoSuggestZoomsTrigger={ui.autoSuggestZoomsTrigger}
+						handleAutoSuggestZoomsConsumed={handleAutoSuggestZoomsConsumed}
+						disableSuggestedZooms={!appearance.autoApplyFreshRecordingAutoZooms}
+						currentTime={ui.currentTime}
 						handleSelectAnnotation={handleSelectAnnotation}
-						setDuration={ui.setDuration}
-						setIsPreviewReady={ui.setIsPreviewReady}
-						setCurrentTime={ui.setCurrentTime}
-						setIsPlaying={ui.setIsPlaying}
-						setError={project.setError}
 					/>
-				</div>
-				<EditorTimelinePanel
-					timelineRef={ui.timelineRef}
-					timeline={timeline}
-					projection={projection}
-					playback={playback}
-					audio={audio}
-					zoomCommands={zoomCommands}
-					clipCommands={clipCommands}
-					audioCommands={audioCommands}
-					captionCommands={captionCommands}
-					annotationCommands={annotationCommands}
-					videoPath={project.videoPath}
-					videoSourcePath={project.videoSourcePath}
-					cursorTelemetrySourcePath={timeline.cursorTelemetrySourcePath}
-					normalizedCursorTelemetry={cursor.normalizedCursorTelemetry}
-					autoSuggestZoomsTrigger={ui.autoSuggestZoomsTrigger}
-					handleAutoSuggestZoomsConsumed={handleAutoSuggestZoomsConsumed}
-					disableSuggestedZooms={!appearance.autoApplyFreshRecordingAutoZooms}
-					currentTime={ui.currentTime}
-					handleSelectAnnotation={handleSelectAnnotation}
-				/>
+				</PanelErrorBoundary>
 			</div>
 			{editorDialogs}
 			<CropEditorDialog

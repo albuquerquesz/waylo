@@ -1,12 +1,15 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App.tsx";
+import { PanelErrorBoundary } from "./components/error/PanelErrorBoundary";
 import { I18nProvider } from "./contexts/I18nContext.tsx";
 import { ThemeProvider } from "./contexts/ThemeContext.tsx";
+import { appErrorRing, installGlobalErrorHandlers } from "./lib/errorRing";
 import { installTauriElectronCompat } from "./lib/tauriElectronCompat";
 import { isTauriRuntime } from "./lib/tauriApi";
 import "./index.css";
 
+installGlobalErrorHandlers(window, appErrorRing);
 const isSupportedRuntime = isTauriRuntime();
 installTauriElectronCompat();
 
@@ -42,7 +45,9 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
 		{isSupportedRuntime ? (
 			<ThemeProvider>
 				<I18nProvider>
-					<App />
+					<PanelErrorBoundary name="app" root>
+						<App />
+					</PanelErrorBoundary>
 				</I18nProvider>
 			</ThemeProvider>
 		) : (

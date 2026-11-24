@@ -22,5 +22,20 @@
 		"invalidFileType": "Tipo de archivo inválido",
 		"failedToUploadImage": "Error al subir la imagen",
 		"fileReadError": "Hubo un error al leer el archivo."
+	},
+	"errorBoundary": {
+		"panelTitle": "El panel {{panel}} encontró un error.",
+		"rootTitle": "El editor encontró un error inesperado.",
+		"restartPanel": "Reiniciar panel",
+		"reloadEditor": "Recargar editor",
+		"copyDetails": "Copiar detalles",
+		"copied": "Copiado",
+		"toast": "Algo salió mal. Puedes copiar los detalles desde el panel de error o la superposición de rendimiento.",
+		"panels": {
+			"preview": "de vista previa",
+			"timeline": "de línea de tiempo",
+			"settings": "de ajustes",
+			"header": "de cabecera"
+		}
 	}
 }
