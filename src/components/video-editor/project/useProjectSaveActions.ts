@@ -5,6 +5,7 @@ import { createProjectData, type EditorProjectData } from "../projectPersistence
 import type { useProjectState } from "../state/useProjectState";
 import { cloneStructured, getErrorMessage } from "../videoEditorUtils";
 import { createSaveQueue } from "./saveQueue";
+import { shouldRemountAfterSave } from "./shouldRemountAfterSave";
 
 const PROJECT_AUTOSAVE_DELAY_MS = 1_000;
 
@@ -98,7 +99,7 @@ export function useProjectSaveActions({
 
 					const captureThumbnail = options?.captureThumbnail ?? true;
 					const refreshLibrary = options?.refreshLibraryAfterSave ?? true;
-					const remount = options?.remountPreviewAfterSave ?? true;
+					let savedSourcePath: string | null = null;
 					try {
 						const projectData =
 							currentProjectSnapshot?.videoPath === currentSourcePath
@@ -108,6 +109,7 @@ export function useProjectSaveActions({
 										currentPersistedEditorState,
 										lastSavedSnapshot?.projectId ?? null,
 									);
+						savedSourcePath = projectData.videoPath;
 						const fileNameBase =
 							currentSourcePath
 								.split(/[\\/]/)
@@ -191,7 +193,15 @@ export function useProjectSaveActions({
 						if (!options?.silent) toast.success(`Project saved to ${result.path}`);
 						return true;
 					} finally {
-						if (remount) remountPreview();
+						if (
+							savedSourcePath !== null &&
+							shouldRemountAfterSave({
+								requested: options?.remountPreviewAfterSave,
+								previewSourcePath: currentSourcePath,
+								savedSourcePath,
+							})
+						)
+							remountPreview();
 					}
 				},
 				() => {
@@ -260,6 +270,7 @@ export function useProjectSaveActions({
 				toast.error("No video loaded");
 				return false;
 			}
+			let savedSourcePath: string | null = null;
 			try {
 				const projectData =
 					currentProjectSnapshot?.videoPath === currentSourcePath
@@ -269,6 +280,7 @@ export function useProjectSaveActions({
 								currentPersistedEditorState,
 								lastSavedSnapshot?.projectId ?? null,
 							);
+				savedSourcePath = projectData.videoPath;
 				const result = await window.electronAPI.saveProjectFileNamed(
 					projectData,
 					trimmedName,
@@ -297,7 +309,14 @@ export function useProjectSaveActions({
 				toast.success(result.path ? `Project saved to ${result.path}` : "Project saved");
 				return true;
 			} finally {
-				remountPreview();
+				if (
+					savedSourcePath !== null &&
+					shouldRemountAfterSave({
+						previewSourcePath: currentSourcePath,
+						savedSourcePath,
+					})
+				)
+					remountPreview();
 			}
 		},
 		[
