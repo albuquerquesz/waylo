@@ -11,6 +11,7 @@ import { buildResolvedAudioPlan, SourceTrackId } from "@/lib/exporter/audioRouti
 import { estimateCompanionAudioStartDelaySeconds } from "@/lib/mediaTiming";
 import { resolveMediaElementSource } from "./localMediaSource";
 import type { VideoMuxer } from "./muxer";
+import { AudioBufferPcmSource, type ExportPcmSource, openWavRangeSource } from "./pcmSource";
 import { resolveSourceTrackRoutingPolicy } from "./sourceTrackRoutingPolicy";
 
 const AUDIO_BITRATE = 128_000;
@@ -121,8 +122,8 @@ interface TimelineSlice {
 }
 
 interface PreparedOfflineRender {
-	mainBufferEntry: { buffer: AudioBuffer; gain: number } | null;
-	companionEntries: Array<{ buffer: AudioBuffer; startDelaySec: number; gain: number }>;
+	mainBufferEntry: { buffer: ExportPcmSource; gain: number } | null;
+	companionEntries: Array<{ buffer: ExportPcmSource; startDelaySec: number; gain: number }>;
 	regionEntries: Array<{ buffer: AudioBuffer; region: AudioRegion }>;
 	mutedSourceOutputRangesSec: Array<{ startSec: number; endSec: number }>;
 	slices: TimelineSlice[];
@@ -732,7 +733,7 @@ export class AudioProcessor {
 
 		// Decode embedded source audio separately from companion sidecars.
 		const mainBuffer = resolvedPlan.includeEmbeddedInExport
-			? await this.decodeAudioFromUrl(videoUrl)
+			? await this.openPcmSourceFromUrl(videoUrl)
 			: null;
 		const mainBufferGain = resolveSourceTrackGain(sourceAudioTrackSettings, "mixed");
 		const mainBufferEntry = mainBuffer ? { buffer: mainBuffer, gain: mainBufferGain } : null;
@@ -740,7 +741,7 @@ export class AudioProcessor {
 
 		// Decode companion / sidecar audio files
 		const companionEntries: Array<{
-			buffer: AudioBuffer;
+			buffer: ExportPcmSource;
 			startDelaySec: number;
 			gain: number;
 		}> = [];
@@ -749,7 +750,7 @@ export class AudioProcessor {
 			(resolvedPlan.playbackPaths.length > 0 ? await this.getMediaDurationSec(videoUrl) : 0);
 		for (const audioPath of resolvedPlan.playbackPaths) {
 			if (this.cancelled) throw new Error("Export cancelled");
-			const buffer = await this.decodeAudioFromUrl(audioPath);
+			const buffer = await this.openPcmSourceFromUrl(audioPath);
 			if (!buffer) continue;
 
 			companionEntries.push({
@@ -951,7 +952,7 @@ export class AudioProcessor {
 
 			// Schedule main audio
 			if (prepared.mainBufferEntry) {
-				this.scheduleBufferThroughTimeline(
+				await this.scheduleBufferThroughTimeline(
 					offlineCtx,
 					prepared.mainBufferEntry.buffer,
 					slices,
@@ -965,7 +966,7 @@ export class AudioProcessor {
 
 			// Schedule companion/sidecar audio
 			for (const entry of prepared.companionEntries) {
-				this.scheduleBufferThroughTimeline(
+				await this.scheduleBufferThroughTimeline(
 					offlineCtx,
 					entry.buffer,
 					slices,
@@ -1081,6 +1082,32 @@ export class AudioProcessor {
 				await new Promise((r) => setTimeout(r, 1));
 			}
 		}
+	}
+
+	// Long PCM WAV sidecars are read with HTTP ranges, one mix chunk at a time, so
+	// the recording never sits in memory as one AudioBuffer. Everything else keeps
+	// the decode-to-AudioBuffer path.
+	private async openPcmSourceFromUrl(url: string): Promise<ExportPcmSource | null> {
+		if (/\.wav(\?.*)?$/i.test(url)) {
+			try {
+				const source = await resolveMediaElementSource(url);
+				try {
+					const ranged = await openWavRangeSource(source.src, {
+						requiredSampleRate: OFFLINE_AUDIO_SAMPLE_RATE,
+					});
+					if (ranged) return ranged;
+				} finally {
+					source.revoke();
+				}
+			} catch (error) {
+				console.warn(
+					"[AudioProcessor] WAV range source unavailable, decoding fully:",
+					error,
+				);
+			}
+		}
+		const decoded = await this.decodeAudioFromUrl(url);
+		return decoded ? new AudioBufferPcmSource(decoded) : null;
 	}
 
 	// Decode audio from a URL using streaming WebCodecs decode with bulk fallback.
@@ -1433,16 +1460,16 @@ export class AudioProcessor {
 	// Each non-trimmed segment creates an AudioBufferSourceNode with the appropriate
 	// playbackRate for speed regions. When chunkOutputStartSec/chunkDurationSec are
 	// provided, only sources overlapping the chunk window are scheduled.
-	private scheduleBufferThroughTimeline(
+	private async scheduleBufferThroughTimeline(
 		ctx: OfflineAudioContext,
-		buffer: AudioBuffer,
+		buffer: ExportPcmSource,
 		slices: TimelineSlice[],
 		sourceStartDelaySec: number,
 		gain = 1,
 		chunkOutputStartSec = 0,
 		chunkDurationSec = Number.POSITIVE_INFINITY,
 		mutedOutputRangesSec: Array<{ startSec: number; endSec: number }> = [],
-	): void {
+	): Promise<void> {
 		let outputOffsetSec = 0;
 
 		for (const slice of slices) {
@@ -1548,7 +1575,7 @@ export class AudioProcessor {
 				const localStartSec = audibleRange.startSec - chunkOutputStartSec;
 				const sourceDurationSec = audibleDurationSec * slice.speed;
 
-				const stretchedBuffer = this.stretchAudioBuffer(
+				const stretchedBuffer = await this.stretchAudioBuffer(
 					buffer,
 					slice.speed,
 					sourceOffsetSec,
@@ -1569,14 +1596,14 @@ export class AudioProcessor {
 		}
 	}
 
-	private stretchAudioBuffer(
-		originalBuffer: AudioBuffer,
+	private async stretchAudioBuffer(
+		originalBuffer: ExportPcmSource,
 		speed: number,
 		sourceOffsetSec: number,
 		sourceDurationSec: number,
 		audibleDurationSec: number,
 		ctx: BaseAudioContext,
-	): AudioBuffer {
+	): Promise<AudioBuffer> {
 		const sampleRate = originalBuffer.sampleRate;
 		const channels = originalBuffer.numberOfChannels;
 
@@ -1594,13 +1621,12 @@ export class AudioProcessor {
 		if (Math.abs(speed - 1) < 0.001) {
 			const copyLength = Math.min(endSample - startSample, outSamples);
 			if (copyLength > 0) {
+				const window = await originalBuffer.readWindow(
+					startSample,
+					startSample + copyLength,
+				);
 				for (let c = 0; c < channels; c++) {
-					outBuffer.copyToChannel(
-						originalBuffer
-							.getChannelData(c)
-							.subarray(startSample, startSample + copyLength),
-						c,
-					);
+					outBuffer.copyToChannel(window[c] as Float32Array<ArrayBuffer>, c);
 				}
 			}
 			return outBuffer;
@@ -1624,12 +1650,15 @@ export class AudioProcessor {
 		const hopIn = Math.floor(hopOut * speed);
 		const searchRange = Math.floor(sampleRate * 0.015);
 
-		const workOutSamples = Math.floor((workEndIn - workStartIn) / speed) + windowSize * 2;
+		// Only the padded window around this piece is needed. From here on all input
+		// indices are relative to workStartIn, which keeps the arithmetic identical to
+		// reading from the full buffer.
+		const inWindow = await originalBuffer.readWindow(workStartIn, workEndIn);
+		const winLength = workEndIn - workStartIn;
+		const workOutSamples = Math.floor(winLength / speed) + windowSize * 2;
 		const workOutBuffer = ctx.createBuffer(channels, workOutSamples, sampleRate);
 
-		const inDataByChannel = Array.from({ length: channels }, (_, c) =>
-			originalBuffer.getChannelData(c),
-		);
+		const inDataByChannel = inWindow;
 		const workOutDataByChannel = Array.from({ length: channels }, (_, c) =>
 			workOutBuffer.getChannelData(c),
 		);
@@ -1639,12 +1668,12 @@ export class AudioProcessor {
 			window[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (windowSize - 1)));
 		}
 
-		let inOffset = workStartIn;
+		let inOffset = 0;
 		let outOffset = 0;
 
 		// Initial window
 		for (let i = 0; i < windowSize; i++) {
-			if (inOffset + i < workEndIn && outOffset + i < workOutSamples) {
+			if (inOffset + i < winLength && outOffset + i < workOutSamples) {
 				for (let c = 0; c < channels; c++) {
 					workOutDataByChannel[c][outOffset + i] +=
 						inDataByChannel[c][inOffset + i] * window[i];
@@ -1655,10 +1684,10 @@ export class AudioProcessor {
 		outOffset += hopOut;
 		inOffset += hopIn;
 
-		while (outOffset + windowSize < workOutSamples && inOffset + windowSize < workEndIn) {
+		while (outOffset + windowSize < workOutSamples && inOffset + windowSize < winLength) {
 			let bestOffset = inOffset;
-			const minSearch = Math.max(workStartIn, inOffset - searchRange);
-			const maxSearch = Math.min(workEndIn - windowSize, inOffset + searchRange);
+			const minSearch = Math.max(0, inOffset - searchRange);
+			const maxSearch = Math.min(winLength - windowSize, inOffset + searchRange);
 
 			if (maxSearch > minSearch) {
 				let maxCorr = -Infinity;
@@ -1667,7 +1696,7 @@ export class AudioProcessor {
 				for (let testOffset = minSearch; testOffset <= maxSearch; testOffset += 4) {
 					let corr = 0;
 					for (let i = 0; i < hopOut; i += 4) {
-						if (outOffset + i < workOutSamples && testOffset + i < workEndIn) {
+						if (outOffset + i < workOutSamples && testOffset + i < winLength) {
 							for (let c = 0; c < channels; c++) {
 								corr +=
 									workOutDataByChannel[c][outOffset + i] *
@@ -1684,7 +1713,7 @@ export class AudioProcessor {
 			}
 
 			for (let i = 0; i < windowSize; i++) {
-				if (bestOffset + i < workEndIn && outOffset + i < workOutSamples) {
+				if (bestOffset + i < winLength && outOffset + i < workOutSamples) {
 					for (let c = 0; c < channels; c++) {
 						workOutDataByChannel[c][outOffset + i] +=
 							inDataByChannel[c][bestOffset + i] * window[i];
