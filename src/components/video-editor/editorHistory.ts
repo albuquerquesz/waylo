@@ -1,3 +1,4 @@
+import { clonePlain } from "@/lib/clonePlain";
 import { timed } from "@/lib/perfProbe";
 import type {
 	AnnotationRegion,
@@ -46,7 +47,7 @@ export function resetEditorHistoryStack(stack: EditorHistoryStack): void {
 }
 
 export function cloneEditorHistorySnapshot(snapshot: EditorHistorySnapshot): EditorHistorySnapshot {
-	return timed("history.snapshot", () => globalThis.structuredClone(snapshot));
+	return timed("history.snapshot", () => clonePlain(snapshot));
 }
 
 function isComparableObject(value: unknown): value is Record<string, unknown> {

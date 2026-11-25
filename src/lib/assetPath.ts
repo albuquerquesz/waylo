@@ -1,3 +1,4 @@
+import { ByteLruCache } from "./byteLruCache";
 import { resolveAvailableWallpaperPath } from "./wallpapers";
 
 function encodeRelativeAssetPath(relativePath: string): string {
@@ -96,7 +97,9 @@ export async function getAssetPath(relativePath: string): Promise<string> {
 }
 
 const BASE64_CHUNK_SIZE = 0x8000;
-const localFileDataUrlCache = new Map<string, string>();
+/** Wallpapers only: bounded so large local images cannot pile up as base64 strings. */
+const LOCAL_FILE_DATA_URL_CACHE_MAX_BYTES = 64 * 1024 * 1024;
+const localFileDataUrlCache = new ByteLruCache(LOCAL_FILE_DATA_URL_CACHE_MAX_BYTES);
 
 function toLocalFilePath(resourceUrl: string) {
 	if (!resourceUrl.startsWith("file://")) {

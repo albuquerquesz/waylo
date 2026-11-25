@@ -1,3 +1,4 @@
+import { clonePlain } from "@/lib/clonePlain";
 export function summarizeErrorMessage(message: string): string {
 	const firstLine = message
 		.split(/\r?\n/)
@@ -8,7 +9,7 @@ export function summarizeErrorMessage(message: string): string {
 }
 
 export function cloneStructured<T>(value: T): T {
-	return globalThis.structuredClone(value);
+	return clonePlain(value);
 }
 
 export function getErrorMessage(error: unknown): string {
