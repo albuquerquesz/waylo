@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+	capEncodeQueueByBytes,
 	getExportBackpressureProfile,
 	getPreferredWebCodecsLatencyModes,
+	getVideoFrameBytes,
 	getWebCodecsEncodeQueueLimit,
 	getWebCodecsKeyFrameInterval,
 } from "./exportTuning";
@@ -79,5 +81,18 @@ describe("exportTuning", () => {
 		expect(breezeHeavyProfile.name).toBe("breeze-conservative");
 		expect(breezeHeavyProfile.maxDecodeQueue).toBe(4);
 		expect(breezeHeavyProfile.maxPendingFrames).toBe(8);
+	});
+
+	it("caps the encoder queue by bytes so 4K frames do not pin hundreds of MB", () => {
+		expect(getVideoFrameBytes(3840, 2160)).toBe(3840 * 2160 * 4);
+		// 1080p and 1440p keep the frame count based limit.
+		expect(capEncodeQueueByBytes(24, 1920, 1080)).toBe(24);
+		expect(capEncodeQueueByBytes(24, 2560, 1440)).toBe(24);
+		// 4K: 384 MiB / 33.2 MB = 12 frames, instead of up to 24 (about 800 MB).
+		expect(capEncodeQueueByBytes(24, 3840, 2160)).toBe(12);
+		expect(capEncodeQueueByBytes(16, 3840, 2160)).toBe(12);
+		// Never starves the encoder, never exceeds the requested limit.
+		expect(capEncodeQueueByBytes(24, 7680, 4320)).toBe(8);
+		expect(capEncodeQueueByBytes(4, 1280, 720)).toBe(4);
 	});
 });

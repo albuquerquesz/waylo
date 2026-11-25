@@ -63,6 +63,7 @@ import {
 } from "./backendPolicy";
 import { buildEditedTrackSourceSegments, classifyEditedTrackStrategy } from "./editedTrackStrategy";
 import {
+	capEncodeQueueByBytes,
 	type ExportBackpressureProfile,
 	getExportBackpressureProfile,
 	getPreferredWebCodecsLatencyModes,
@@ -3341,8 +3342,12 @@ export class ModernVideoExporter {
 		this.encodeQueue = 0;
 		this.webCodecsEncodeQueueLimit =
 			this.config.maxEncodeQueue ??
-			this.backpressureProfile?.maxEncodeQueue ??
-			getWebCodecsEncodeQueueLimit(this.config.frameRate, this.config.encodingMode);
+			capEncodeQueueByBytes(
+				this.backpressureProfile?.maxEncodeQueue ??
+					getWebCodecsEncodeQueueLimit(this.config.frameRate, this.config.encodingMode),
+				this.config.width,
+				this.config.height,
+			);
 		this.keyFrameInterval = getWebCodecsKeyFrameInterval(
 			this.config.frameRate,
 			this.config.encodingMode,

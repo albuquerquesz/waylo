@@ -102,6 +102,33 @@ export function getWebCodecsEncodeQueueLimit(
 	);
 }
 
+/** RGBA bytes held by one queued VideoFrame created from a canvas. */
+export function getVideoFrameBytes(width: number, height: number): number {
+	return Math.max(1, Math.round(width)) * Math.max(1, Math.round(height)) * 4;
+}
+
+const ENCODE_QUEUE_BYTE_BUDGET = 384 * 1024 * 1024;
+const ENCODE_QUEUE_MIN_FRAMES = 8;
+
+/**
+ * Caps the encoder queue so frames waiting in it never hold more than a fixed
+ * byte budget. A 4K frame is about 33 MB, so a 24 frame queue would pin about
+ * 800 MB; 1080p and 1440p are not affected. Never goes below a small floor so
+ * hardware encoders stay fed.
+ */
+export function capEncodeQueueByBytes(
+	queueLimit: number,
+	width: number,
+	height: number,
+	budgetBytes = ENCODE_QUEUE_BYTE_BUDGET,
+): number {
+	const byBytes = Math.max(
+		ENCODE_QUEUE_MIN_FRAMES,
+		Math.floor(budgetBytes / getVideoFrameBytes(width, height)),
+	);
+	return Math.max(1, Math.min(queueLimit, byBytes));
+}
+
 export function getWebCodecsKeyFrameInterval(
 	frameRate: number,
 	encodingMode?: ExportEncodingMode,
