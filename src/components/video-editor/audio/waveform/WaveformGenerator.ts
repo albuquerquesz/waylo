@@ -1,11 +1,16 @@
+import { looksLikeWav, WavStreamReader } from "@/lib/audio/wavPcm";
 import { WAVEFORM_DEFAULT_PEAK_COUNT } from "../../timeline/core/constants";
 import type { AudioPeaksData } from "../../timeline/core/timelineTypes";
 import { getAudioResourceCacheScope, getAudioResourceVersionKey } from "../audioResourceVersion";
 import WorkerConstructor from "./waveform.worker?worker";
 import { VersionedWaveformCache } from "./waveformCache";
+import {
+	normalizeWaveformPeaks,
+	resolveWaveformPeakCount,
+	StreamingPeakAccumulator,
+} from "./waveformPeaks";
 import { createTaskQueue, decideWaveformSource, WaveformSkippedError } from "./waveformPolicy";
 
-const MAX_WAVEFORM_PEAKS = 200_000;
 const MAX_WAVEFORM_CACHE_ENTRIES = 24;
 
 export class WaveformGenerator {
@@ -96,13 +101,126 @@ export class WaveformGenerator {
 		if (inflight) return inflight;
 
 		const request = this.runExclusive(async () => {
-			const early = decideWaveformSource({ byteLength: null, durationSeconds });
-			if (early !== "generate") throw new WaveformSkippedError(early);
-
 			const response = await fetch(url);
 			if (!response.ok) {
 				throw new Error(`Failed to load media: ${response.status}`);
 			}
+			const contentLength = Number(response.headers.get("content-length"));
+
+			// Raw PCM sidecars (.mic.wav / .system.wav) are processed as a stream: the
+			// file is never held in memory, so the size and duration limits below do
+			// not apply to them.
+			const streamed = await this.tryStreamWavPeaks(
+				response,
+				Number.isFinite(contentLength) && contentLength > 0 ? contentLength : null,
+				peakCount,
+				url,
+			);
+			if (streamed) {
+				this.peaksCache.setIfCurrent(cacheScope, cacheKey, streamed);
+				this.pending.delete(cacheKey);
+				return streamed;
+			}
+			if (response.bodyUsed) {
+				// Not a WAV, and the sniff consumed the body: fetch again for the decode path.
+				return this.generateByDecoding(
+					await this.refetch(url),
+					peakCount,
+					durationSeconds,
+					cacheScope,
+					cacheKey,
+				);
+			}
+			return this.generateByDecoding(
+				response,
+				peakCount,
+				durationSeconds,
+				cacheScope,
+				cacheKey,
+			);
+		}).catch((error) => {
+			if (error instanceof WaveformSkippedError) this.skipped.add(cacheKey);
+			this.pending.delete(cacheKey);
+			this.peaksCache.deactivateIfCurrent(cacheScope, cacheKey);
+			throw error;
+		});
+
+		this.pending.set(cacheKey, request);
+		return request;
+	}
+
+	private async refetch(url: string): Promise<Response> {
+		const response = await fetch(url);
+		if (!response.ok) throw new Error(`Failed to load media: ${response.status}`);
+		return response;
+	}
+
+	/**
+	 * Returns peaks when `response` is a supported WAV, `null` otherwise. In the
+	 * `null` case the body has been cancelled (callers refetch).
+	 */
+	private async tryStreamWavPeaks(
+		response: Response,
+		contentLength: number | null,
+		peakCount: number,
+		url: string,
+	): Promise<AudioPeaksData | null> {
+		const body = response.body;
+		if (!body) return null;
+		const reader = body.getReader();
+		const state: { accumulator: StreamingPeakAccumulator | null } = { accumulator: null };
+		let totalFrames = 0;
+		let sampleRate = 0;
+		let wavReader: WavStreamReader | null = null;
+		try {
+			while (true) {
+				const { done, value } = await reader.read();
+				if (done) break;
+				if (!value || value.length === 0) continue;
+				if (!wavReader) {
+					if (!looksLikeWav(value)) {
+						void reader.cancel().catch(() => undefined);
+						return null;
+					}
+					wavReader = new WavStreamReader({
+						totalFileBytes: contentLength,
+						maxChannels: 2,
+						onFormat: (format, frames) => {
+							if (frames === null || frames <= 0) {
+								throw new Error("WAV length unknown");
+							}
+							totalFrames = frames;
+							sampleRate = format.sampleRate;
+							state.accumulator = new StreamingPeakAccumulator(
+								frames,
+								resolveWaveformPeakCount(peakCount, frames / format.sampleRate),
+							);
+						},
+						onFrames: (channels) => state.accumulator?.push(channels),
+					});
+				}
+				wavReader.push(value);
+			}
+		} catch (error) {
+			void reader.cancel().catch(() => undefined);
+			if (!wavReader) return null;
+			console.warn("[WaveformGenerator] WAV streaming failed", url, error);
+			return null;
+		}
+		const finished = state.accumulator;
+		if (!finished || totalFrames <= 0 || sampleRate <= 0) return null;
+		const peaks = normalizeWaveformPeaks(finished.finish());
+		return { peaks, durationMs: (totalFrames / sampleRate) * 1000 };
+	}
+
+	private async generateByDecoding(
+		response: Response,
+		peakCount: number,
+		durationSeconds: number | null,
+		cacheScope: string,
+		cacheKey: string,
+	): Promise<AudioPeaksData> {
+		{
 			const contentLength = Number(response.headers.get("content-length"));
 			const decision = decideWaveformSource({
 				byteLength:
@@ -116,37 +234,16 @@ export class WaveformGenerator {
 
 			const arrayBuffer = await response.arrayBuffer();
 			const decoded = await this.audioContext.decodeAudioData(arrayBuffer);
-			const adaptivePeakCount = Math.max(peakCount, Math.floor(decoded.duration * 500));
-			const boundedPeakCount = Math.min(adaptivePeakCount, MAX_WAVEFORM_PEAKS);
+			const boundedPeakCount = resolveWaveformPeakCount(peakCount, decoded.duration);
 			const channels: Float32Array[] = [];
 			for (let i = 0; i < decoded.numberOfChannels; i++) {
 				// We slice to transfer the underlying buffer to the worker
 				channels.push(decoded.getChannelData(i).slice());
 			}
 
-			const peaks = await this.computePeaksWithWorker(channels, boundedPeakCount);
-
-			// Robust Normalization: Use 99.5th percentile to avoid being squashed by a single loud spike/pop
-			let max = 0;
-			const sortedPeaks = [...peaks].sort((a, b) => a - b);
-			const percentileIndex = Math.floor(sortedPeaks.length * 0.995);
-			const robustMax = sortedPeaks[percentileIndex] || 0;
-
-			// Fallback to absolute max if the percentile is zero (very quiet file)
-			if (robustMax === 0) {
-				for (let i = 0; i < peaks.length; i++) {
-					if (peaks[i] > max) max = peaks[i];
-				}
-			} else {
-				max = robustMax;
-			}
-
-			if (max > 0) {
-				for (let i = 0; i < peaks.length; i++) {
-					peaks[i] = Math.min(1.0, peaks[i] / max);
-				}
-			}
-
+			const peaks = normalizeWaveformPeaks(
+				await this.computePeaksWithWorker(channels, boundedPeakCount),
+			);
 			const result: AudioPeaksData = {
 				peaks,
 				durationMs: decoded.duration * 1000,
@@ -154,15 +251,7 @@ export class WaveformGenerator {
 			this.peaksCache.setIfCurrent(cacheScope, cacheKey, result);
 			this.pending.delete(cacheKey);
 			return result;
-		}).catch((error) => {
-			if (error instanceof WaveformSkippedError) this.skipped.add(cacheKey);
-			this.pending.delete(cacheKey);
-			this.peaksCache.deactivateIfCurrent(cacheScope, cacheKey);
-			throw error;
-		});
-
-		this.pending.set(cacheKey, request);
-		return request;
+		}
 	}
 }
 
