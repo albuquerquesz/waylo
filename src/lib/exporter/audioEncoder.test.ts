@@ -79,10 +79,13 @@ describe("AudioProcessor offline render preparation", () => {
 			["/tmp/recording.mp4", "/tmp/recording.mic.wav"],
 		);
 
-		expect(prepared.mainBufferEntry?.buffer).toBe(mainBuffer);
+		expect(prepared.mainBufferEntry?.buffer.duration).toBe(10);
+		expect(prepared.mainBufferEntry?.buffer.numberOfChannels).toBe(2);
+		expect(prepared.mainBufferEntry?.buffer.kind).toBe("memory");
 		expect(prepared.mainBufferEntry?.gain).toBe(1);
 		expect(prepared.companionEntries).toHaveLength(1);
-		expect(prepared.companionEntries[0]?.buffer).toBe(micBuffer);
+		expect(prepared.companionEntries[0]?.buffer.duration).toBe(9.5);
+		expect(prepared.companionEntries[0]?.buffer.numberOfChannels).toBe(1);
 		expect(prepared.companionEntries[0]?.gain).toBe(1);
 		expect(decodeAudioFromUrl).toHaveBeenCalledWith("file:///tmp/recording.mp4");
 		expect(decodeAudioFromUrl).toHaveBeenCalledWith("/tmp/recording.mic.wav");
