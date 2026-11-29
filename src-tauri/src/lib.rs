@@ -11,6 +11,7 @@ mod media_server;
 pub mod runtime;
 mod reveal;
 mod screenshot;
+mod screenshot_frame;
 mod screenshot_publication;
 #[cfg(target_os = "linux")]
 mod screenshot_shortcuts;
@@ -93,10 +94,16 @@ pub fn run() {
                 let handle = app.handle().clone();
                 tauri::async_runtime::spawn_blocking(move || match screenshot::capture(mode) {
                     Ok(result) => {
-                        if let Err(error) = screenshot::open_editor(&handle, &result.original_path)
+                        if let Err(toast_error) =
+                            screenshot::open_toast(&handle, &result.original_path)
                         {
-                            eprintln!("Could not open screenshot editor: {error}");
-                            handle.exit(1);
+                            eprintln!("Could not open screenshot toast: {toast_error}");
+                            if let Err(error) =
+                                screenshot::open_editor(&handle, &result.original_path)
+                            {
+                                eprintln!("Could not open screenshot editor: {error}");
+                                handle.exit(1);
+                            }
                         }
                     }
                     Err(error) => {
@@ -192,6 +199,7 @@ pub fn run() {
             commands::list_project_files,
             commands::sample_hyprland_cursor,
             hud_window::resize_hud_popover,
+            commands::dismiss_screenshot_toast,
             commands::load_screenshot_document,
             commands::save_screenshot_document,
             commands::copy_screenshot_background,

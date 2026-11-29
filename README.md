@@ -69,7 +69,7 @@ Drag-and-drop timeline tools for zooms, trims, speed regions, annotations, extra
 - **Capturar site** in the tray opens an interactive bundled Chromium preview. Capture the visible section at 1280 × 832 CSS pixels with 2× density, after fonts and visible images load.
 - Web captures open in a MacBook mockup and default to a 1920 px PNG for publication. Choose **Original** to keep the full composition; copying, exporting, and autosave share the selected size.
 - Prefers `grim` on Hyprland, with the XDG Screenshot portal as fallback
-- Copies each capture to the Wayland clipboard
+- Copies the framed capture to the Wayland clipboard and shows a corner thumbnail that does not take focus. Edit opens the Screenshot Editor.
 - Screenshot Editor with annotations, gradients, 3D tilt, padding, and shadow
 - Autosave to a `.waylo.json` sidecar plus a composed `-edited.png`
 - Pixel-perfect source composition with supersampled effects
@@ -227,7 +227,7 @@ waylo screenshot          # full screen
 waylo screenshot --area   # select an area
 ```
 
-Each capture is stored under `~/Pictures/Waylo/Screenshots`, copied to the Wayland clipboard when `wl-copy` is available, and opened in the Screenshot Editor. The original PNG remains untouched; annotations and frame settings autosave to a neighboring `.waylo.json` file, and the composed image is written as `Screenshot-*-edited.png`.
+Each capture is stored under `~/Pictures/Waylo/Screenshots`. The original PNG stays untouched. Waylo frames it with the default padding, radius, and solid background, copies that framed PNG to the Wayland clipboard when `wl-copy` is available, and writes the same bytes as `Screenshot-*-edited.png`. A thumbnail sits in the corner for a few seconds without taking focus. **Editar** opens the Screenshot Editor. Annotations and later frame changes still autosave to the neighboring `.waylo.json` file.
 
 On Hyprland 0.56 or newer, Waylo registers three global shortcuts when it starts: `Ctrl+Print` captures the full screen, `Ctrl+Shift+Print` selects an area, and `Alt+R` toggles recording. Waylo adds itself to XDG Autostart on first launch, so the tray and shortcuts return at login. No Hyprland bind is required. If the compositor rejects a shortcut because it is already in use, Waylo reports that and the CLI commands above remain available.
 

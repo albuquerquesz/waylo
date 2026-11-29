@@ -22,6 +22,9 @@ if (initialWindowType === "hud-overlay") {
 	document.documentElement.classList.add("hud-overlay-window");
 	document.documentElement.style.background = "transparent";
 }
+if (initialWindowType === "screenshot-toast") {
+	document.documentElement.style.background = "transparent";
+}
 if (initialWindowType === "screenshot-editor") {
 	document.documentElement.classList.add("screenshot-editor-window");
 }
