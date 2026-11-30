@@ -35,7 +35,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 		let interactiveStopParticipated: Bool
 	}
 
-	private let queue = DispatchQueue(label: "recordly.screencapturekit.video")
+	private let queue = DispatchQueue(label: "waylo.screencapturekit.video")
 	private var assetWriter: AVAssetWriter?
 	private var videoInput: AVAssetWriterInput?
 	private var videoPixelBufferAdaptor: AVAssetWriterInputPixelBufferAdaptor?
@@ -84,11 +84,11 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 
 	func startCapture(configJSON: String) async throws {
 		guard !isRecording else {
-			throw NSError(domain: "RecordlyCapture", code: 1, userInfo: [NSLocalizedDescriptionKey: "Recording is already in progress"])
+			throw NSError(domain: "WayloCapture", code: 1, userInfo: [NSLocalizedDescriptionKey: "Recording is already in progress"])
 		}
 
 		guard let data = configJSON.data(using: .utf8) else {
-			throw NSError(domain: "RecordlyCapture", code: 2, userInfo: [NSLocalizedDescriptionKey: "Invalid JSON input"])
+			throw NSError(domain: "WayloCapture", code: 2, userInfo: [NSLocalizedDescriptionKey: "Invalid JSON input"])
 		}
 
 		let config = try JSONDecoder().decode(CaptureConfig.self, from: data)
@@ -133,7 +133,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 		if let windowId = config.windowId {
 			trackedWindowId = windowId
 			guard let window = availableContent.windows.first(where: { $0.windowID == windowId }) else {
-				throw NSError(domain: "RecordlyCapture", code: 3, userInfo: [NSLocalizedDescriptionKey: "Window not found"])
+				throw NSError(domain: "WayloCapture", code: 3, userInfo: [NSLocalizedDescriptionKey: "Window not found"])
 			}
 
 			// Accessibility reports the visible frame at the native border.
@@ -149,7 +149,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 				visibleFrame = window.frame
 			}
 			guard let display = Self.captureDisplay(for: visibleFrame, from: availableContent.displays) else {
-				throw NSError(domain: "RecordlyCapture", code: 4, userInfo: [NSLocalizedDescriptionKey: "Window display not found"])
+				throw NSError(domain: "WayloCapture", code: 4, userInfo: [NSLocalizedDescriptionKey: "Window display not found"])
 			}
 			let scaleFactor = ScreenCaptureRecorder.scaleFactor(for: display.displayID)
 			let captureRect = visibleFrame.intersection(display.frame)
@@ -176,7 +176,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 			windowCropDisplayId = nil
 			let displayId = config.displayId ?? CGMainDisplayID()
 			guard let display = availableContent.displays.first(where: { $0.displayID == displayId }) else {
-				throw NSError(domain: "RecordlyCapture", code: 4, userInfo: [NSLocalizedDescriptionKey: "Display not found"])
+				throw NSError(domain: "WayloCapture", code: 4, userInfo: [NSLocalizedDescriptionKey: "Display not found"])
 			}
 
 			filter = SCContentFilter(
@@ -210,7 +210,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 		lastMicrophonePresentationTime = .invalid
 
 		guard let assistant = AVOutputSettingsAssistant(preset: .preset3840x2160) else {
-			throw NSError(domain: "RecordlyCapture", code: 5, userInfo: [NSLocalizedDescriptionKey: "Unable to create output settings assistant"])
+			throw NSError(domain: "WayloCapture", code: 5, userInfo: [NSLocalizedDescriptionKey: "Unable to create output settings assistant"])
 		}
 
 		let sourceVideoFormat = try CMVideoFormatDescription(
@@ -225,7 +225,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 		assistant.sourceVideoFormat = sourceVideoFormat
 
 		guard var outputSettings = assistant.videoSettings else {
-			throw NSError(domain: "RecordlyCapture", code: 6, userInfo: [NSLocalizedDescriptionKey: "Output settings unavailable"])
+			throw NSError(domain: "WayloCapture", code: 6, userInfo: [NSLocalizedDescriptionKey: "Output settings unavailable"])
 		}
 
 		outputSettings[AVVideoWidthKey] = outputWidth
@@ -244,7 +244,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 		videoInput.expectsMediaDataInRealTime = true
 
 		guard let assetWriter = assetWriter, assetWriter.canAdd(videoInput) else {
-			throw NSError(domain: "RecordlyCapture", code: 7, userInfo: [NSLocalizedDescriptionKey: "Unable to add video writer input"])
+			throw NSError(domain: "WayloCapture", code: 7, userInfo: [NSLocalizedDescriptionKey: "Unable to add video writer input"])
 		}
 
 		assetWriter.add(videoInput)
@@ -273,7 +273,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 
 		if writesSystemAudioToSeparateTrack {
 			guard let systemAudioOutputPath = config.systemAudioOutputPath, !systemAudioOutputPath.isEmpty else {
-				throw NSError(domain: "RecordlyCapture", code: 11, userInfo: [NSLocalizedDescriptionKey: "Missing system audio output path for audio capture"])
+				throw NSError(domain: "WayloCapture", code: 11, userInfo: [NSLocalizedDescriptionKey: "Missing system audio output path for audio capture"])
 			}
 
 			let systemAudioURL = URL(fileURLWithPath: systemAudioOutputPath)
@@ -282,7 +282,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 			systemAudioInput.expectsMediaDataInRealTime = true
 
 			guard systemAudioWriter.canAdd(systemAudioInput) else {
-				throw NSError(domain: "RecordlyCapture", code: 12, userInfo: [NSLocalizedDescriptionKey: "Unable to add system audio writer input"])
+				throw NSError(domain: "WayloCapture", code: 12, userInfo: [NSLocalizedDescriptionKey: "Unable to add system audio writer input"])
 			}
 
 			systemAudioWriter.add(systemAudioInput)
@@ -290,7 +290,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 			self.systemAudioInput = systemAudioInput
 
 			guard systemAudioWriter.startWriting() else {
-				throw NSError(domain: "RecordlyCapture", code: 13, userInfo: [NSLocalizedDescriptionKey: systemAudioWriter.error?.localizedDescription ?? "Unable to start system audio writing"])
+				throw NSError(domain: "WayloCapture", code: 13, userInfo: [NSLocalizedDescriptionKey: systemAudioWriter.error?.localizedDescription ?? "Unable to start system audio writing"])
 			}
 
 			systemAudioWriter.startSession(atSourceTime: .zero)
@@ -298,7 +298,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 
 		if writesMicrophoneToSeparateTrack {
 			guard let microphoneOutputPath = config.microphoneOutputPath, !microphoneOutputPath.isEmpty else {
-				throw NSError(domain: "RecordlyCapture", code: 14, userInfo: [NSLocalizedDescriptionKey: "Missing microphone output path for microphone capture"])
+				throw NSError(domain: "WayloCapture", code: 14, userInfo: [NSLocalizedDescriptionKey: "Missing microphone output path for microphone capture"])
 			}
 
 			let microphoneURL = URL(fileURLWithPath: microphoneOutputPath)
@@ -308,7 +308,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 			microphoneInput.expectsMediaDataInRealTime = true
 
 			guard microphoneWriter.canAdd(microphoneInput) else {
-				throw NSError(domain: "RecordlyCapture", code: 15, userInfo: [NSLocalizedDescriptionKey: "Unable to add microphone writer input"])
+				throw NSError(domain: "WayloCapture", code: 15, userInfo: [NSLocalizedDescriptionKey: "Unable to add microphone writer input"])
 			}
 
 			microphoneWriter.add(microphoneInput)
@@ -316,7 +316,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 			self.microphoneOnlyInput = microphoneInput
 
 			guard microphoneWriter.startWriting() else {
-				throw NSError(domain: "RecordlyCapture", code: 16, userInfo: [NSLocalizedDescriptionKey: microphoneWriter.error?.localizedDescription ?? "Unable to start microphone audio writing"])
+				throw NSError(domain: "WayloCapture", code: 16, userInfo: [NSLocalizedDescriptionKey: microphoneWriter.error?.localizedDescription ?? "Unable to start microphone audio writing"])
 			}
 
 			microphoneWriter.startSession(atSourceTime: .zero)
@@ -331,7 +331,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 		if capturesMicrophone {
 			guard let microphoneOutputType = SCStreamOutputType(rawValue: microphoneOutputTypeRawValue) else {
 				throw NSError(
-					domain: "RecordlyCapture",
+					domain: "WayloCapture",
 					code: 17,
 					userInfo: [NSLocalizedDescriptionKey: "Microphone stream output type is unavailable"]
 				)
@@ -341,7 +341,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 		try await stream.startCapture()
 
 		guard assetWriter.startWriting() else {
-			throw NSError(domain: "RecordlyCapture", code: 8, userInfo: [NSLocalizedDescriptionKey: assetWriter.error?.localizedDescription ?? "Unable to start video writing"])
+			throw NSError(domain: "WayloCapture", code: 8, userInfo: [NSLocalizedDescriptionKey: assetWriter.error?.localizedDescription ?? "Unable to start video writing"])
 		}
 
 		assetWriter.startSession(atSourceTime: .zero)
@@ -529,7 +529,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 				guard self.isRecording else {
 					continuation.resume(returning: CaptureFinalizationResult(
 						outputResult: .failure(NSError(
-							domain: "RecordlyCapture",
+							domain: "WayloCapture",
 							code: 9,
 							userInfo: [NSLocalizedDescriptionKey: "No recording in progress"]
 						)),
@@ -706,7 +706,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 	}
 
 	private func unfinalizedWriterError(status: AVAssetWriter.Status) -> Error {
-		NSError(domain: "RecordlyCapture", code: 10, userInfo: [
+		NSError(domain: "WayloCapture", code: 10, userInfo: [
 			NSLocalizedDescriptionKey: "Recording could not be finalized (writer status \(status.rawValue))",
 		])
 	}
@@ -952,7 +952,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 
 final class RecorderService {
 	private let recorder = ScreenCaptureRecorder()
-	private let queue = DispatchQueue(label: "recordly.screencapturekit.commands")
+	private let queue = DispatchQueue(label: "waylo.screencapturekit.commands")
 	private let completionGroup = DispatchGroup()
 	private var succeeded = true
 

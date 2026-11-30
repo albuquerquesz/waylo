@@ -86,7 +86,7 @@
 		"connectedZoomDuration": "Duração do zoom conectado",
 		"connectedZoomEasing": "Curva de pan conectado",
 		"zoomEasingOptions": {
-			"recordly": "Waylo",
+			"waylo": "Waylo",
 			"glide": "Glide",
 			"smooth": "Smooth",
 			"snappy": "Snappy",

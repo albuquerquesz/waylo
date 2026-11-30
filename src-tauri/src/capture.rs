@@ -105,7 +105,7 @@ impl CaptureCapabilities {
     }
 }
 
-/// Recordly is intentionally a Hyprland-only desktop application. The XDG
+/// Waylo is intentionally a Hyprland-only desktop application. The XDG
 /// portal and the cursor telemetry path are both part of that contract; a
 /// generic Wayland or X11 session is not a supported fallback.
 pub fn is_supported_hyprland_session() -> bool {
@@ -589,7 +589,7 @@ const PORTAL_RETRY_DELAY: Duration = Duration::from_millis(400);
 pub async fn negotiate_portal(config: &RecordingConfig) -> Result<PortalCapture, AppError> {
     if !is_supported_hyprland_session() {
         return Err(AppError::UnsupportedEnvironment(
-            "Recordly requires a Hyprland Wayland session".to_owned(),
+            "Waylo requires a Hyprland Wayland session".to_owned(),
         ));
     }
 

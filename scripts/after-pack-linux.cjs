@@ -33,7 +33,7 @@ for arg in "$@"; do
   esac
 done
 
-if [ "\${RECORDLY_NATIVE_WAYLAND:-}" != "1" ] &&
+if [ "\${WAYLO_NATIVE_WAYLAND:-}" != "1" ] &&
    [ "\${XDG_SESSION_TYPE:-}" = "wayland" ] &&
    [ -n "\${DISPLAY:-}" ]; then
   exec "$SCRIPT_DIR/${realExecutableName}" --ozone-platform=x11 "$@"

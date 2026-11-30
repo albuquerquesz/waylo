@@ -60,7 +60,7 @@ let recordingPreferences = {
 };
 const sourceListeners = new Set<(source: CompatSource | null) => void>();
 const HUD_WINDOW_SIZE = { width: 860, height: 160 };
-const EXPERIMENTAL_UPDATES_SETTING_KEY = "recordly.experimentalUpdates";
+const EXPERIMENTAL_UPDATES_SETTING_KEY = "waylo.experimentalUpdates";
 
 let lastCaptureDiagnostics: NativeCaptureDiagnostics | null = null;
 let recoverableArtifact: RecordingArtifact | null = null;

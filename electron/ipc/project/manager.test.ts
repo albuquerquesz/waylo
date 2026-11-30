@@ -11,7 +11,7 @@ describe("local media path policy", () => {
 	let appPath: string;
 
 	beforeEach(async () => {
-		tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-media-policy-"));
+		tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), "waylo-media-policy-"));
 		appDataPath = path.join(tempRoot, "AppData");
 		userDataPath = path.join(tempRoot, "UserData");
 		tempPath = path.join(tempRoot, "Temp");
@@ -180,7 +180,7 @@ describe("local media path policy", () => {
 	});
 
 	it("rejects project files using removed extensions", async () => {
-		const legacyProjectPath = path.join(tempPath, "legacy.recordly");
+		const legacyProjectPath = path.join(tempPath, "legacy.waylo");
 		await fs.writeFile(
 			legacyProjectPath,
 			JSON.stringify({

@@ -10,7 +10,7 @@ describe("writeProjectFileAtomically", () => {
 	let projectPath: string;
 
 	beforeEach(async () => {
-		tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-atomic-project-"));
+		tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "waylo-atomic-project-"));
 		projectPath = path.join(tempDir, "demo.project");
 	});
 

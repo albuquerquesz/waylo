@@ -35,7 +35,7 @@ export default function App() {
 	}, []);
 
 	const { t } = useI18n();
-	const appIconSrc = "/app-icons/recordly-128.png";
+	const appIconSrc = "/app-icons/waylo-128.png";
 
 	useEffect(() => {
 		document.documentElement.dataset.windowType = windowType;

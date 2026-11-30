@@ -43,7 +43,7 @@ describe("linux window system detection", () => {
 
 	it("allows native Wayland to be selected explicitly", () => {
 		const env = {
-			RECORDLY_NATIVE_WAYLAND: "1",
+			WAYLO_NATIVE_WAYLAND: "1",
 			XDG_SESSION_TYPE: "wayland",
 			WAYLAND_DISPLAY: "wayland-0",
 			DISPLAY: ":1",

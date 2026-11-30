@@ -28,7 +28,7 @@ export function getExplicitLinuxWindowSystem(
 ): Exclude<LinuxWindowSystem, null> | null {
 	return (
 		getCommandLineWindowSystem(argv) ??
-		normalizeWindowSystem(env.RECORDLY_OZONE_PLATFORM) ??
+		normalizeWindowSystem(env.WAYLO_OZONE_PLATFORM) ??
 		normalizeWindowSystem(env.OZONE_PLATFORM) ??
 		normalizeWindowSystem(env.ELECTRON_OZONE_PLATFORM_HINT)
 	);
@@ -53,7 +53,7 @@ export function shouldUseX11HudCompatibilityMode(
 		getExplicitLinuxWindowSystem(env, argv) === null &&
 		resolveLinuxWindowSystem(env, argv) === "wayland" &&
 		Boolean(env.DISPLAY) &&
-		env.RECORDLY_NATIVE_WAYLAND !== "1"
+		env.WAYLO_NATIVE_WAYLAND !== "1"
 	);
 }
 
