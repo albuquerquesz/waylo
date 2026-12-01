@@ -6,11 +6,9 @@
 		"includes": [
 			"**",
 			"!!**/dist",
-			"!!**/dist-electron",
 			"!!**/dist-ssr",
 			"!!**/release",
-			"!!**/.tmp",
-			"!!**/electron/native/**/build"
+			"!!**/.tmp"
 		]
 	},
 	"formatter": {
@@ -139,7 +137,7 @@
 			}
 		},
 		{
-			"includes": ["electron/electron-env.d.ts"],
+			"includes": ["src/types/waylo-env.d.ts"],
 			"linter": {
 				"rules": {
 					"style": {
