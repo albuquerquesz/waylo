@@ -25,7 +25,6 @@ dist-ssr
 *.sw?
 release/**
 *.kiro/
-# npx electron-builder --mac --win
 .tmp/
 .history/
 extension-sources/
@@ -36,12 +35,6 @@ vite.config.d.ts
 # Native capture build artifacts
 src-tauri/target/
 src-tauri/gen/
-electron/native/wgc-capture/build/
-electron/native/cursor-monitor/build/
-electron/native/gpu-export-probe/build/
-electron/native/nvidia-cuda-compositor/build/
-electron/native/bin/*/whisper-*
-electron/native/bin/*/whisper-runtime.json
 
 # Local debug helpers
 src-tauri/resources/chromium/
