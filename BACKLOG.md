@@ -1,0 +1,17 @@
+# Waylo backlog
+
+Owner: Waylo agent. Order is priority, highest first. Status: todo, doing, done, blocked.
+Push, PR, merge, build, tests and AppImage go through the Zeca Coding agent.
+
+| # | Item | Why | Status |
+|---|---|---|---|
+| 1 | Drop foreign-platform scripts, macOS/Windows native binaries, Homebrew docs, legacy upstream storage key | Dead weight for a Linux/Hyprland-only app; keeps upstream traces | done (branch chore/remove-foreign-platform-leftovers) |
+| 2 | Remove `electron/` (18 MB), `vite.config.ts`, electron dependencies and electron-env types | Tauri is the only runtime. `src/vite-env.d.ts` still references `electron/electron-env`, so move those types into `src/` first | todo |
+| 3 | Regenerate `package-lock.json` after the dependency cleanup | Required by item 2; needs a machine with enough memory (Zeca) | todo |
+| 4 | Make `release.yml` attach the AppImage and deb to a GitHub Release with checksums | No release exists, so there is nothing to install | todo |
+| 5 | AUR package `waylo-bin` (PKGBUILD) | Arch is the target audience; AppImage alone is awkward | todo |
+| 6 | Rename `tauriElectronCompat` and `window.electronAPI` bridge to a Waylo name | 66 files still use the Electron-shaped API | todo |
+| 7 | Replace the 40 inherited wallpapers with a curated Waylo pack | Owner priority: better backgrounds | todo |
+| 8 | Add an About screen crediting Recordly and OpenScreen | LICENSE.md requires attribution in the UI | todo |
+| 9 | Remaining `openscreen-*` names in `electron/ipc/paths/binaries.ts` | Goes away with item 2 | todo |
+| 10 | Feature ideas: instant replay buffer, region picker speed, local captions (whisper), README-sized GIF preset, screenshot OCR | Fill the gaps in the capture and edit flow | todo |
