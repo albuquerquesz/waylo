@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-linux:
@@ -46,3 +46,21 @@ jobs:
         with:
           name: screen-recorder-linux
           path: src-tauri/target/release/bundle/
+
+      - name: Check tag matches package version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          test "${GITHUB_REF_NAME#v}" = "$(node -p "require('./package.json').version")"
+
+      - name: Create draft GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd src-tauri/target/release/bundle
+          mkdir -p /tmp/release-assets
+          cp appimage/*.AppImage deb/*.deb /tmp/release-assets/
+          cd /tmp/release-assets
+          sha256sum * > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --draft --generate-notes --title "Waylo $GITHUB_REF_NAME" ./*
