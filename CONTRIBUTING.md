@@ -49,16 +49,12 @@ Areas where help is especially valuable:
 
 ## Tests
 
-`npm test` runs the shared frontend used by the Tauri AppImage. The Electron
-backend is legacy and is not bundled in that app.
+`npm test` runs the frontend tests used by the Tauri AppImage.
 
 - `npm test -- cursor` runs frontend tests matching a path or name fragment.
-- `npm run test:changed` runs tests affected by uncommitted changes, including
-  legacy tests if their dependencies changed. After committing, use
+- `npm run test:changed` runs tests affected by uncommitted changes. After committing, use
   `npm run test:changed -- --changed HEAD~1` to check the last commit.
 - `npm run test:tauri` runs the Rust runtime tests.
-- `npm run test:legacy` runs the retained Electron backend tests.
-- `npm run test:all` runs both JavaScript suites before changes shared by both runtimes.
 
 Choose checks for the changed behavior. Cursor rendering changes also use
 `python3 scripts/test-native-cursor-rendering.py` in a desktop session. This
