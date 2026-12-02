@@ -8,7 +8,7 @@ export default function ScreenshotToast() {
 	const params = new URLSearchParams(window.location.search);
 	const imagePath = params.get("imagePath") || "";
 	const previewPath = params.get("previewPath") || imagePath;
-	const t = useScopedT("screenshot");
+	const t = useScopedT("editor");
 	const { t: translate } = useI18n();
 	const [url, setUrl] = useState("");
 	const [failed, setFailed] = useState(false);
@@ -55,11 +55,11 @@ export default function ScreenshotToast() {
 					<img src={url} alt="" className="min-h-0 flex-1 object-contain" />
 				) : (
 					<p className="flex flex-1 items-center px-3 text-sm">
-						{failed ? t("loadError") : t("copied")}
+						{failed ? t("screenshot.loadError") : t("screenshot.copied")}
 					</p>
 				)}
 				<div className="flex items-center justify-between gap-2 px-3 py-2">
-					<span className="text-xs text-white/80">{t("copied")}</span>
+					<span className="text-xs text-white/80">{t("screenshot.copied")}</span>
 					<div className="flex gap-2">
 						<button
 							type="button"
@@ -73,7 +73,7 @@ export default function ScreenshotToast() {
 							className="rounded-md bg-white/15 px-2 py-1 text-xs hover:bg-white/25"
 							onClick={() => dismiss(true)}
 						>
-							{t("toastEdit", "Editar")}
+							{t("screenshot.toastEdit", "Editar")}
 						</button>
 					</div>
 				</div>
