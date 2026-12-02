@@ -49,12 +49,21 @@ pub fn capture(mode: ScreenshotMode) -> Result<ScreenshotCaptureResult, AppError
     let document = serde_json::json!({
         "version": 1,
         "source": { "path": original.file_name().unwrap_or_default(), "width": width, "height": height },
-        "frame": { "padding": 48, "radius": 18, "shadow": 24,
-            "background": { "kind": "solid", "color": "#202124" } },
+        "frame": {
+            "padding": crate::screenshot_frame::PADDING,
+            "radius": crate::screenshot_frame::RADIUS,
+            "shadow": crate::screenshot_frame::SHADOW,
+            "background": { "kind": "solid", "color": crate::screenshot_frame::BACKGROUND }
+        },
         "annotations": []
     });
     atomic_write(&sidecar, &serde_json::to_vec_pretty(&document).unwrap())?;
-    let clipboard_copied = copy_to_clipboard(&png).is_ok();
+    let framed = crate::screenshot_frame::frame_default_png(&png).ok();
+    let clipboard_png = framed.as_deref().unwrap_or(png.as_slice());
+    let clipboard_copied = copy_to_clipboard(clipboard_png).is_ok();
+    if let Some(bytes) = &framed {
+        let _ = atomic_write(&edited_path(&original), bytes);
+    }
     Ok(ScreenshotCaptureResult {
         original_path: original.to_string_lossy().into_owned(),
         sidecar_path: sidecar.to_string_lossy().into_owned(),
@@ -243,6 +252,72 @@ pub fn copy_background_asset(
     fs::rename(&temporary, &destination).map_err(|error| AppError::Storage(error.to_string()))?;
     // Retain earlier versions so screenshot history can undo background changes.
     Ok(format!("local:{assets_name}/{file_name}"))
+}
+
+pub fn edited_path(original: &Path) -> PathBuf {
+    let stem = original
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or("Screenshot");
+    original.with_file_name(format!("{stem}-edited.png"))
+}
+
+pub fn open_toast(app: &tauri::AppHandle, image_path: &str) -> Result<(), AppError> {
+    let original = PathBuf::from(image_path);
+    let preview = edited_path(&original);
+    let preview_path = if preview.is_file() {
+        preview
+    } else {
+        original
+    };
+    let url = format!(
+        "index.html?windowType=screenshot-toast&imagePath={}&previewPath={}",
+        urlencoding::encode(image_path),
+        urlencoding::encode(&preview_path.to_string_lossy())
+    );
+    let (x, y) = toast_origin(app);
+    let window = tauri::WebviewWindowBuilder::new(
+        app,
+        "screenshot-toast",
+        tauri::WebviewUrl::App(url.into()),
+    )
+    .title("Waylo")
+    .inner_size(300.0, 220.0)
+    .position(x, y)
+    .resizable(false)
+    .decorations(false)
+    .transparent(true)
+    .always_on_top(true)
+    .skip_taskbar(true)
+    .focused(false)
+    .visible_on_all_workspaces(true)
+    .shadow(false)
+    .build()
+    .map_err(|error| AppError::Window(error.to_string()))?;
+    window
+        .set_focusable(false)
+        .map_err(|error| AppError::Window(error.to_string()))?;
+    Ok(())
+}
+
+fn toast_origin(app: &tauri::AppHandle) -> (f64, f64) {
+    let width = 300.0;
+    let height = 220.0;
+    let margin = 16.0;
+    let Some(window) = app.get_webview_window("main") else {
+        return (margin, margin);
+    };
+    let Ok(Some(monitor)) = window.current_monitor() else {
+        return (margin, margin);
+    };
+    let Ok(scale) = window.scale_factor() else {
+        return (margin, margin);
+    };
+    let scale = scale.max(1.0);
+    let work = monitor.work_area();
+    let x = work.position.x as f64 / scale + work.size.width as f64 / scale - width - margin;
+    let y = work.position.y as f64 / scale + work.size.height as f64 / scale - height - margin;
+    (x.max(0.0), y.max(0.0))
 }
 
 pub fn open_editor(app: &tauri::AppHandle, image_path: &str) -> Result<(), AppError> {

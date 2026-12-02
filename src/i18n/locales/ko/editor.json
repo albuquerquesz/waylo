@@ -57,7 +57,8 @@
 		"deviceIphone": "iPhone",
 		"exportSize": "내보내기 크기",
 		"exportPublication": "게시용 · 1920 px",
-		"exportOriginal": "원본"
+		"exportOriginal": "원본",
+		"toastEdit": "편집"
 	},
 	"playback": {
 		"play": "재생",

@@ -1336,6 +1336,24 @@ fn request_header(request: &tauri::ipc::Request<'_>, name: &str) -> Result<Strin
 }
 
 #[tauri::command]
+pub fn dismiss_screenshot_toast(
+    app: tauri::AppHandle,
+    image_path: String,
+    open_editor: bool,
+) -> Result<(), String> {
+    if open_editor {
+        screenshot::open_editor(&app, &image_path).map_err(|error| error.to_string())?;
+    }
+    if let Some(window) = app.get_webview_window("screenshot-toast") {
+        window.close().map_err(|error| error.to_string())?;
+    }
+    if !open_editor {
+        app.exit(0);
+    }
+    Ok(())
+}
+
+#[tauri::command]
 pub async fn load_screenshot_document(path: String) -> Result<Value, AppError> {
     run_blocking(move || screenshot::load_document(Path::new(&path))).await
 }

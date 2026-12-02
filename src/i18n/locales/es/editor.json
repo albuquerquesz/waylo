@@ -57,7 +57,8 @@
 		"deviceIphone": "iPhone",
 		"exportSize": "Tamaño de exportación",
 		"exportPublication": "Publicación · 1920 px",
-		"exportOriginal": "Original"
+		"exportOriginal": "Original",
+		"toastEdit": "Editar"
 	},
 	"playback": {
 		"play": "Reproducir",

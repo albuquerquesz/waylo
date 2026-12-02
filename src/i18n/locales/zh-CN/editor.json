@@ -57,7 +57,8 @@
 		"deviceIphone": "iPhone",
 		"exportSize": "导出尺寸",
 		"exportPublication": "发布 · 1920 px",
-		"exportOriginal": "原始尺寸"
+		"exportOriginal": "原始尺寸",
+		"toastEdit": "编辑"
 	},
 	"playback": {
 		"play": "播放",

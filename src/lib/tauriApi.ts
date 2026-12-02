@@ -292,6 +292,7 @@ export type TauriApi = {
 		}>;
 	}>;
 	getLocalMediaUrl: (path: string) => Promise<{ success: boolean; url: string }>;
+	dismissScreenshotToast: (imagePath: string, openEditor: boolean) => Promise<void>;
 	loadScreenshotDocument: (path: string) => Promise<ScreenshotDocument>;
 	saveScreenshotDocument: (path: string, document: ScreenshotDocument) => Promise<void>;
 	copyScreenshotPng: (bytes: Uint8Array) => Promise<void>;
@@ -422,6 +423,8 @@ export const tauriApi: TauriApi = {
 			return { success: false, url: "" };
 		}
 	},
+	dismissScreenshotToast: (imagePath, openEditor) =>
+		invoke("dismiss_screenshot_toast", { imagePath, openEditor }),
 	loadScreenshotDocument: (path) => invoke("load_screenshot_document", { path }),
 	saveScreenshotDocument: (path, document) =>
 		invoke("save_screenshot_document", { path, document }),

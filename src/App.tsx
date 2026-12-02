@@ -19,6 +19,7 @@ const UpdateToastWindow = lazy(() =>
 );
 const EditorWindow = lazy(() => import("./components/video-editor/EditorWindow"));
 const ScreenshotEditor = lazy(() => import("./components/screenshot-editor/ScreenshotEditor"));
+const ScreenshotToast = lazy(() => import("./components/screenshot-editor/ScreenshotToast"));
 const WebCaptureWindow = lazy(() => import("./components/screenshot-editor/WebCaptureWindow"));
 
 function getWindowType() {
@@ -44,7 +45,8 @@ export default function App() {
 			windowType === "hud-overlay" ||
 			windowType === "source-selector" ||
 			windowType === "countdown" ||
-			windowType === "update-toast"
+			windowType === "update-toast" ||
+			windowType === "screenshot-toast"
 		) {
 			document.body.style.background = "transparent";
 			document.documentElement.style.background = "transparent";
@@ -97,6 +99,9 @@ export default function App() {
 			break;
 		case "screenshot-editor":
 			content = <ScreenshotEditor />;
+			break;
+		case "screenshot-toast":
+			content = <ScreenshotToast />;
 			break;
 		case "web-capture":
 			content = <WebCaptureWindow />;
