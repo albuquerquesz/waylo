@@ -151,8 +151,6 @@
 		"trigger": "Feedback",
 		"title": "Feedback & Kontakt",
 		"description": "Wenden Sie sich direkt an uns oder erstellen Sie ein Ticket, wenn etwas nicht funktioniert oder fehlt.",
-		"emailLabel": "E-Mail",
-		"xLabel": "X",
 		"reportIssue": "Problem melden / Feedback senden",
 		"openFailed": "Link konnte nicht geöffnet werden."
 	},

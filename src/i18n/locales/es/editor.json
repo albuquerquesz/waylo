@@ -151,8 +151,6 @@
 		"trigger": "Comentarios",
 		"title": "Comentarios y contacto",
 		"description": "Contáctanos directamente o abre un issue si algo falla o falta.",
-		"emailLabel": "Correo",
-		"xLabel": "X",
 		"reportIssue": "Reportar problema / enviar comentarios",
 		"openFailed": "No se pudo abrir el enlace."
 	},
