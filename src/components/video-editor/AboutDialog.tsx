@@ -50,7 +50,12 @@ export function AboutDialog() {
 							"Waylo is derived from Recordly, by webadderall. Recordly started as a fork of OpenScreen, by Siddharth Vaddem (2025). Waylo is an independent project and is not affiliated with or endorsed by Recordly.",
 						)}
 					</p>
-					<p>{t("about.license", "Licensed under the GNU AGPL v3. Source code is available in the repository.")}</p>
+					<p>
+						{t(
+							"about.license",
+							"Licensed under the GNU AGPL v3. The part derived from OpenScreen keeps its MIT license notice. Source code is available in the repository.",
+						)}
+					</p>
 					<div className="flex flex-wrap gap-2 pt-1">
 						<Button
 							type="button"

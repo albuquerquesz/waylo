@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Waylo
+Comment=Screen recorder and screenshot editor for Hyprland
+Exec=waylo
+Icon=waylo
+Categories=AudioVideo;Video;Graphics;
+Terminal=false
