@@ -37,7 +37,7 @@ jobs:
       - run: npm ci
       - run: npm run build:tauri:frontend
       - run: cargo test --manifest-path src-tauri/Cargo.toml
-      - run: npm run desktop:build
+      - run: npm run desktop:build -- --verbose
         env:
           NO_STRIP: 1
           APPIMAGE_EXTRACT_AND_RUN: 1
