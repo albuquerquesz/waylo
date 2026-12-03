@@ -66,7 +66,7 @@ Drag-and-drop timeline tools for zooms, trims, speed regions, annotations, extra
 ### Screenshots
 
 - Full-screen and area capture from the tray, global shortcuts, or the `waylo screenshot` CLI
-- **Capturar site** in the tray opens an interactive bundled Chromium preview. Capture the visible section at 1280 × 832 CSS pixels with 2× density, after fonts and visible images load.
+- **Capturar site** in the tray opens an interactive Chromium preview (uses the Chromium installed on your system). Capture the visible section at 1280 × 832 CSS pixels with 2× density, after fonts and visible images load.
 - Web captures open in a MacBook mockup and default to a 1920 px PNG for publication. Choose **Original** to keep the full composition; copying, exporting, and autosave share the selected size.
 - Prefers `grim` on Hyprland, with the XDG Screenshot portal as fallback
 - Copies the framed capture to the Wayland clipboard and shows a corner thumbnail that does not take focus. Edit opens the Screenshot Editor.
@@ -166,7 +166,7 @@ The Wayland capture path intentionally uses system multimedia components. Instal
 ```bash
 sudo pacman -S xdg-desktop-portal xdg-desktop-portal-hyprland \
   pipewire wireplumber gst-plugin-pipewire gst-plugins-base \
-  gst-plugins-good gst-plugins-ugly gst-libav grim slurp wl-clipboard
+  gst-plugins-good gst-plugins-ugly gst-libav grim slurp wl-clipboard chromium
 ```
 
 Ensure PipeWire/WirePlumber are running in the user session. The encoder prefers an available VA-API/NVENC H.264 plugin and falls back to `x264enc`.

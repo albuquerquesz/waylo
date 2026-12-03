@@ -2,7 +2,7 @@
 
 ## Workflow
 
-Choose **Capturar site** in Waylo's tray, enter an HTTP/HTTPS URL, and open the page. The bundled Chromium window is interactive: scroll to the section, dismiss popups, wait for the desired animation state, then return to Waylo and capture.
+Choose **Capturar site** in Waylo's tray, enter an HTTP/HTTPS URL, and open the page. The Chromium window is interactive: scroll to the section, dismiss popups, wait for the desired animation state, then return to Waylo and capture.
 
 The default desktop viewport is 1280 × 832 CSS pixels with device density 2, producing a 2560 × 1664 PNG. The iPhone profile uses 402 × 874 CSS pixels at density 3, producing 1206 × 2622 pixels matching the current iPhone artwork. Chromium mobile and touch emulation are enabled for that profile; this is not Safari emulation. Browser window resizing does not change the capture viewport. Browser zoom that changes the viewport is rejected; reopen the page to restore it. Fonts and visible images are awaited before capture, with a 30-second page readiness deadline. Persistent network connections do not block readiness.
 
@@ -29,13 +29,14 @@ are not transferred. Sites without responsive layouts are not rewritten by Waylo
 Cancellation or failure leaves the original untouched and closes the temporary
 browser. An existing capture window must be closed before starting another.
 
-## Browser packaging
+## Browser
 
-`npm run prepare:web-browser` prepares the stable Linux x64 Chrome for Testing (Chromium engine) pinned by `src-tauri/resources/browser-manifest.json`. The archive is cached under `$XDG_CACHE_HOME/waylo-build` (or `~/.cache/waylo-build`), checked against SHA-256, and extracted with executable modes and bundled licenses intact. Credits are available through the browser's `chrome://credits` page. Desktop builds run this preparation automatically, verify the browser's shared-library dependencies, and include the complete browser resource directory. End users need neither Node nor an installed Chromium; no first-use download occurs.
+Waylo does not bundle a browser. Web capture uses a Chromium based browser installed on the system, searched on `PATH` in this order: `chromium`, `chromium-browser`, `google-chrome-stable`, `google-chrome`, `brave`. On Arch Linux install it with `sudo pacman -S chromium`. When none is found, the capture window shows that instruction.
+
+`npm run prepare:web-browser` still prepares the stable Linux x64 Chrome for Testing pinned by `src-tauri/resources/browser-manifest.json`. It is used only by development builds and by the browser integration tests, and it is not packaged. The archive is cached under `$XDG_CACHE_HOME/waylo-build` (or `~/.cache/waylo-build`) and checked against SHA-256.
 
 The application uses Rust `chromiumoxide` over CDP. Chromium's sandbox remains enabled. Each capture uses a temporary profile and only one active session. Cancellation interrupts page navigation/readiness and waits for cleanup. Browser process startup has a 15-second deadline; cancellation during launch waits for that bounded startup before closing the process. Completion, cancellation, controller close, and Waylo exit terminate the managed browser and remove its profile. Network requests originate locally from Chromium; no screenshot service is used.
 
-Updating the browser requires changing its pinned revision/URL/checksum together, running capture tests, and rebuilding the desktop bundles. Keep browser security updates part of Waylo releases. The AppImage retains the existing Linux runtime baseline; verify browser shared-library dependencies in the release environment.
 
 ## Validation
 
