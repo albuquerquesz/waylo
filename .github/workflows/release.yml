@@ -44,7 +44,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: screen-recorder-linux
+          name: waylo-linux
           path: src-tauri/target/release/bundle/
 
       - name: Check tag matches package version
