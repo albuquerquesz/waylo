@@ -151,8 +151,6 @@
 		"trigger": "Feedback",
 		"title": "Feedback & contact",
 		"description": "Neem rechtstreeks contact op of maak een issue aan als er iets kapot of ontbrekend is.",
-		"emailLabel": "E-mail",
-		"xLabel": "X",
 		"reportIssue": "Issue melden / feedback sturen",
 		"openFailed": "Kan link niet openen."
 	},

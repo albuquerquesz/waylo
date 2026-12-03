@@ -1,8 +1,8 @@
 [package]
 name = "waylo"
 version = "1.4.0"
-description = "A creator-focused screen recorder and editor"
-authors = ["Open source contributors"]
+description = "Screen recorder and screenshot editor for Arch Linux with Hyprland and Wayland"
+authors = ["Waylo contributors"]
 edition = "2021"
 license = "AGPL-3.0-only"
 default-run = "waylo"

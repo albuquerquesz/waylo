@@ -149,10 +149,8 @@
 	},
 	"feedback": {
 		"trigger": "Feedback",
-		"title": "Feedback & contact",
-		"description": "Reach out directly or open an issue if something is broken or missing.",
-		"emailLabel": "Email",
-		"xLabel": "X",
+		"title": "Feedback",
+		"description": "Open an issue if something is broken or missing.",
 		"reportIssue": "Report issue / send feedback",
 		"openFailed": "Failed to open link."
 	},

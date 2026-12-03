@@ -149,10 +149,8 @@
 	},
 	"feedback": {
 		"trigger": "Feedback",
-		"title": "Feedback e contato",
-		"description": "Fale diretamente conosco ou abra uma issue se algo estiver com problema ou faltando.",
-		"emailLabel": "E-mail",
-		"xLabel": "X",
+		"title": "Feedback",
+		"description": "Abra uma issue se algo estiver com problema ou faltando.",
 		"reportIssue": "Reportar problema / enviar feedback",
 		"openFailed": "Falha ao abrir link."
 	},
