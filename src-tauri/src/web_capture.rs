@@ -155,7 +155,33 @@ fn browser_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
             return Ok(development);
         }
     }
-    Err("The bundled capture browser is missing. Reinstall Waylo.".into())
+    system_browser().ok_or_else(|| {
+        "Web capture needs a Chromium based browser. Install it with `sudo pacman -S chromium`."
+            .to_string()
+    })
+}
+
+const SYSTEM_BROWSERS: [&str; 5] = [
+    "chromium",
+    "chromium-browser",
+    "google-chrome-stable",
+    "google-chrome",
+    "brave",
+];
+
+fn system_browser() -> Option<PathBuf> {
+    let path = std::env::var_os("PATH")?;
+    find_browser_in(std::env::split_paths(&path))
+}
+
+fn find_browser_in(directories: impl Iterator<Item = PathBuf>) -> Option<PathBuf> {
+    let directories: Vec<PathBuf> = directories.collect();
+    SYSTEM_BROWSERS.iter().find_map(|name| {
+        directories
+            .iter()
+            .map(|directory| directory.join(name))
+            .find(|candidate| candidate.is_file())
+    })
 }
 
 async fn cancellable<T>(
@@ -510,6 +536,21 @@ mod browser_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn finds_the_first_system_browser_in_priority_order() {
+        let root = std::env::temp_dir().join(format!("waylo-browser-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        assert!(find_browser_in(std::iter::once(root.clone())).is_none());
+        std::fs::write(root.join("google-chrome"), b"").unwrap();
+        std::fs::write(root.join("chromium"), b"").unwrap();
+        assert_eq!(
+            find_browser_in(std::iter::once(root.clone())),
+            Some(root.join("chromium"))
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn permits_web_and_local_urls_only() {
         assert_eq!(
