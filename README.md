@@ -157,6 +157,8 @@ Prebuilt AppImages are published at:
 
 https://github.com/albuquerquesz/waylo/releases
 
+Waylo is in pre-release (v0.1.0): expect rough edges and please open an issue when something breaks. Verify the download with `SHA256SUMS.txt` from the same release.
+
 Make the AppImage executable and place it on your `PATH` (for example `~/.local/bin/waylo`) so the `waylo` CLI and the desktop entry both work.
 
 ## Arch Linux + Hyprland runtime dependencies
