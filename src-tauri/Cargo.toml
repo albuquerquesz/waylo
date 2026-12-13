@@ -1,6 +1,6 @@
 [package]
 name = "waylo"
-version = "1.4.0"
+version = "0.1.0"
 description = "Screen recorder and screenshot editor for Arch Linux with Hyprland and Wayland"
 authors = ["Waylo contributors"]
 edition = "2021"

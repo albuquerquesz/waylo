@@ -4,7 +4,7 @@ Waylo ships for Linux with Hyprland and Wayland only. The bundle is built with T
 
 ## What the workflow does
 
-`.github/workflows/release.yml` runs on a tag like `v1.4.0` or by manual dispatch. It:
+`.github/workflows/release.yml` runs on a tag like `v0.1.0` or by manual dispatch. It:
 
 - installs the Tauri, PipeWire and GStreamer build dependencies on ubuntu-24.04
 - runs `npm ci`, the frontend build and `cargo test`
