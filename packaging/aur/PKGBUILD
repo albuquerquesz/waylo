@@ -1,6 +1,6 @@
 # Maintainer: Victor Albuquerque <albuquerquesz>
 # Not published and not tested on a real Arch system yet. The release must be public for the sources to download.
-# Before publishing: set pkgver to a released tag and replace sha256sums with `updpkgsums`.
+# Checksums are for v0.1.0. For a new version set pkgver and run `updpkgsums`.
 pkgname=waylo-bin
 _pkgname=waylo
 pkgver=0.1.0
@@ -19,9 +19,9 @@ options=('!strip')
 source=("$_pkgname-$pkgver.AppImage::$url/releases/download/v$pkgver/Waylo_${pkgver}_amd64.AppImage"
         "$_pkgname.desktop"
         "$_pkgname.png::$url/raw/v$pkgver/icons/icons/png/256x256.png")
-sha256sums=('SKIP'
-            'SKIP'
-            'SKIP')
+sha256sums=('cea4861ed30f647538f321685fa12fcfb6d7894fb42f7cb0bdcaef99f3443c89'
+            '3d1d101156b8792245c141ba6090a35b96bfb7e621bcd7d6db2939cd93fcab09'
+            '58a3bd0a78d56dfcdf6ed34266a3ef353e39bc446cef385e60346fe1652cb92c')
 
 package() {
   install -Dm755 "$srcdir/$_pkgname-$pkgver.AppImage" "$pkgdir/opt/$_pkgname/Waylo.AppImage"
