@@ -19,4 +19,4 @@ Push, PR, merge, build, tests and AppImage go through the Zeca Coding agent.
 
 | 12 | Remove dead announcements code (getAnnouncements returns null, announcements.json, components, docs) | Unused feature inherited from upstream | todo |
 | 13 | Strict CSP and narrower asset scope in tauri.conf.json | `csp: null` and `$HOME/**` scope; needs testing in the running app | todo |
-| 14 | Translate the feedback dialog title and description in the 9 locales still using the old contact copy | Misleading text | todo |
+| 14 | Translate the feedback dialog title and description in the 9 locales still using the old contact copy | Misleading text | done (branch fix/i18n-feedback-copy) |

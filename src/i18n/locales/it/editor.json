@@ -149,8 +149,8 @@
 	},
 	"feedback": {
 		"trigger": "Feedback",
-		"title": "Feedback e contatti",
-		"description": "Contattaci direttamente o apri una segnalazione se qualcosa non funziona o manca.",
+		"title": "Feedback",
+		"description": "Apri una segnalazione se qualcosa non funziona o manca.",
 		"reportIssue": "Segnala problema / invia feedback",
 		"openFailed": "Apertura del link non riuscita."
 	},

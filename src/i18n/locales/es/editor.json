@@ -149,8 +149,8 @@
 	},
 	"feedback": {
 		"trigger": "Comentarios",
-		"title": "Comentarios y contacto",
-		"description": "Contáctanos directamente o abre un issue si algo falla o falta.",
+		"title": "Comentarios",
+		"description": "Abre un issue si algo falla o falta.",
 		"reportIssue": "Reportar problema / enviar comentarios",
 		"openFailed": "No se pudo abrir el enlace."
 	},

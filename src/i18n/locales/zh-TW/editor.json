@@ -149,8 +149,8 @@
 	},
 	"feedback": {
 		"trigger": "反饋",
-		"title": "反饋與聯絡",
-		"description": "如果有問題或缺失功能，可以直接聯絡或提交 issue。",
+		"title": "反饋",
+		"description": "如果有問題或缺失功能，請提交 issue。",
 		"reportIssue": "報告問題 / 提交反饋",
 		"openFailed": "打開連結失敗。"
 	},
