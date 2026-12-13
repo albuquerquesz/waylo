@@ -54,7 +54,10 @@ jobs:
           NO_STRIP: 1
           APPIMAGE_EXTRACT_AND_RUN: 1
 
+      # Cópia só para consulta: o release leva os arquivos por conta própria. Se a cota de artefatos da conta estourar,
+      # o job não pode cair por isso (foi o que impediu o release da v0.1.0).
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: waylo-linux
           path: src-tauri/target/release/bundle/
