@@ -149,8 +149,8 @@
 	},
 	"feedback": {
 		"trigger": "Feedback",
-		"title": "Feedback & contact",
-		"description": "Neem rechtstreeks contact op of maak een issue aan als er iets kapot of ontbrekend is.",
+		"title": "Feedback",
+		"description": "Maak een issue aan als er iets kapot of ontbrekend is.",
 		"reportIssue": "Issue melden / feedback sturen",
 		"openFailed": "Kan link niet openen."
 	},

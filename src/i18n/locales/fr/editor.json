@@ -149,8 +149,8 @@
 	},
 	"feedback": {
 		"trigger": "Retour",
-		"title": "Retour et contact",
-		"description": "Contactez-nous directement ou ouvrez un ticket si quelque chose ne fonctionne pas ou manque.",
+		"title": "Retour",
+		"description": "Ouvrez un ticket si quelque chose ne fonctionne pas ou manque.",
 		"reportIssue": "Signaler un problème / envoyer un retour",
 		"openFailed": "Échec de l’ouverture du lien."
 	},
