@@ -75,4 +75,4 @@ jobs:
           cd /tmp/release-assets
           sha256sum * > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --draft --generate-notes --title "Waylo $GITHUB_REF_NAME" ./*
+            --draft --prerelease --generate-notes --title "Waylo $GITHUB_REF_NAME" ./*
