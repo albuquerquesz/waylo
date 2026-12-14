@@ -532,7 +532,6 @@ export function createTauriElectronCompat() {
 				return { success: false, error: getRuntimeErrorMessage(error) };
 			}
 		},
-		getAnnouncements: async () => null,
 		previewUpdateToast: async () => undefined,
 		getAssetBasePath: async () => null,
 	};
