@@ -1,5 +1,4 @@
 import type { ComponentProps } from "react";
-import { EditorAnnouncementBanner } from "@/components/announcements/EditorAnnouncementBanner";
 import { PanelErrorBoundary } from "@/components/error/PanelErrorBoundary";
 import { Toaster } from "@/components/ui/sonner";
 import type { useI18n } from "@/contexts/I18nContext";
@@ -181,7 +180,6 @@ export function EditorShell(props: Props) {
 					exportMessage={exportMessage}
 				/>
 			</PanelErrorBoundary>
-			<EditorAnnouncementBanner />
 			<div className="relative flex min-h-0 flex-1 flex-col gap-3 p-4">
 				<div className="relative z-10 flex min-h-0 flex-1 gap-3">
 					<PanelErrorBoundary name="settings">
