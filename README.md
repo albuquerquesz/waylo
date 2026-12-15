@@ -161,6 +161,19 @@ Waylo is in pre-release (v0.1.0): expect rough edges and please open an issue wh
 
 Make the AppImage executable and place it on your `PATH` (for example `~/.local/bin/waylo`) so the `waylo` CLI and the desktop entry both work.
 
+Quick install of the latest pre-release into `~/.local/bin`:
+
+```bash
+cd "$(mktemp -d)"
+base=https://github.com/albuquerquesz/waylo/releases/download/v0.1.0
+curl -fLO "$base/Waylo_0.1.0_amd64.AppImage" -O "$base/SHA256SUMS.txt"
+sha256sum --ignore-missing -c SHA256SUMS.txt
+install -Dm755 Waylo_0.1.0_amd64.AppImage ~/.local/bin/waylo
+waylo
+```
+
+If the AppImage fails to start, run it from a terminal and check the error. A missing `libfuse2` is the usual cause; run it with `APPIMAGE_EXTRACT_AND_RUN=1 waylo` or install `fuse2`. A `.deb` is also published for Debian-based systems, but only Arch + Hyprland is supported.
+
 ## Arch Linux + Hyprland runtime dependencies
 
 The Wayland capture path intentionally uses system multimedia components. Install the portal, PipeWire session manager, GStreamer plugins, and the screenshot tools before launching Waylo:

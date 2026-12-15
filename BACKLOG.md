@@ -18,5 +18,6 @@ Push, PR, merge, build, tests and AppImage go through the Zeca Coding agent.
 | 11 | Shrink the bundle: the AppImage artifact is 1.3 GB because Chrome for Testing is bundled for web capture. Download it on first use instead | Smaller download is the first impression of the release | done (PR #8: AppImage 117 MB, deb 45 MB; needs system Chromium for web capture) |
 
 | 12 | Remove dead announcements code (getAnnouncements returns null, announcements.json, components, docs) | Unused feature inherited from upstream | done (branch chore/remove-announcements) |
+| 15 | README quick install snippet with checksum check and AppImage troubleshooting | First-run friction | done (branch docs/readme-install) |
 | 13 | Strict CSP and narrower asset scope in tauri.conf.json | `csp: null` and `$HOME/**` scope; needs testing in the running app | todo |
 | 14 | Translate the feedback dialog title and description in the 9 locales still using the old contact copy | Misleading text | done (branch fix/i18n-feedback-copy) |
