@@ -21,3 +21,4 @@ Push, PR, merge, build, tests and AppImage go through the Zeca Coding agent.
 | 15 | README quick install snippet with checksum check and AppImage troubleshooting | First-run friction | done (branch docs/readme-install) |
 | 13 | Strict CSP and narrower asset scope in tauri.conf.json | `csp: null` and `$HOME/**` scope; needs testing in the running app | todo |
 | 14 | Translate the feedback dialog title and description in the 9 locales still using the old contact copy | Misleading text | done (branch fix/i18n-feedback-copy) |
+| 16 | Remove stray upstream file `still on this.md` and the duplicate `.md` issue templates (the `.yml` forms stay) | Two templates per type confuse reporters | done (branch chore/remove-stray-files) |
