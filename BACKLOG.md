@@ -9,10 +9,10 @@ Push, PR, merge, build, tests and AppImage go through the Zeca Coding agent.
 | 2 | Remove `electron/` (18 MB), `vite.config.ts`, electron dependencies and electron-env types | Tauri is the only runtime. `src/vite-env.d.ts` still references `electron/electron-env`, so move those types into `src/` first | done (PR #2) |
 | 3 | Regenerate `package-lock.json` after the dependency cleanup | Required by item 2; needs a machine with enough memory (Zeca) | done (PR #2) |
 | 4 | Make `release.yml` attach the AppImage and deb to a GitHub Release with checksums | No release exists, so there is nothing to install | done (PR #3, #5, #6) |
-| 5 | AUR package `waylo-bin` (PKGBUILD) | Arch is the target audience; AppImage alone is awkward | todo |
+| 5 | AUR package `waylo-bin` (PKGBUILD) | Arch is the target audience; AppImage alone is awkward | done in repo (PR #10, #15); publishing to the AUR needs the owner account |
 | 6 | Rename `tauriElectronCompat` and `window.electronAPI` bridge to a Waylo name | 66 files still use the Electron-shaped API | todo |
 | 7 | Replace the 40 inherited wallpapers with a curated Waylo pack | Owner priority: better backgrounds | todo |
-| 8 | Add an About screen crediting Recordly and OpenScreen | LICENSE.md requires attribution in the UI | doing (branch feat/about-dialog) |
+| 8 | Add an About screen crediting Recordly and OpenScreen | LICENSE.md requires attribution in the UI | done (PR #9) |
 | 9 | Remaining `openscreen-*` names in `electron/ipc/paths/binaries.ts` | Goes away with item 2 | done with item 2 |
 | 10 | Feature ideas: instant replay buffer, region picker speed, local captions (whisper), README-sized GIF preset, screenshot OCR | Fill the gaps in the capture and edit flow | todo |
 | 11 | Shrink the bundle: the AppImage artifact is 1.3 GB because Chrome for Testing is bundled for web capture. Download it on first use instead | Smaller download is the first impression of the release | done (PR #8: AppImage 117 MB, deb 45 MB; needs system Chromium for web capture) |
