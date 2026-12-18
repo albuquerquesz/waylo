@@ -14,7 +14,7 @@ describe("getAssetPath", () => {
 	it("uses the packaged asset directory from an HTTP renderer", async () => {
 		vi.stubGlobal("window", {
 			location: { protocol: "http:" },
-			electronAPI: {
+			wayloAPI: {
 				getAssetBasePath: vi.fn(
 					async () => "file:///Applications/Waylo.app/Contents/Resources/assets/",
 				),
@@ -29,7 +29,7 @@ describe("getAssetPath", () => {
 	it("uses root-relative assets when the dev server has no packaged asset base", async () => {
 		vi.stubGlobal("window", {
 			location: { protocol: "http:" },
-			electronAPI: {
+			wayloAPI: {
 				getAssetBasePath: vi.fn(async () => null),
 			},
 		});
@@ -78,7 +78,7 @@ describe("getRenderableAssetUrl", () => {
 			success: false,
 		}));
 		vi.stubGlobal("window", {
-			electronAPI: {
+			wayloAPI: {
 				readLocalFile,
 			},
 		});
@@ -97,7 +97,7 @@ describe("getRenderableVideoUrl", () => {
 
 	it("uses the local media server for absolute local video paths when available", async () => {
 		vi.stubGlobal("window", {
-			electronAPI: {
+			wayloAPI: {
 				getLocalMediaUrl: vi.fn(async (filePath: string) => ({
 					success: true,
 					url: `http://127.0.0.1:4321/video?path=${encodeURIComponent(filePath)}`,

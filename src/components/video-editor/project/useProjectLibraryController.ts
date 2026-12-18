@@ -21,7 +21,7 @@ export function useProjectLibraryController({ project, appearance, videoPlayback
 	const { setProjectLibraryEntries } = project;
 	const refreshProjectLibrary = useCallback(async () => {
 		try {
-			const result = await window.electronAPI.listProjectFiles();
+			const result = await window.wayloAPI.listProjectFiles();
 			if (!result.success) {
 				throw new Error(result.error || "Failed to load project library");
 			}

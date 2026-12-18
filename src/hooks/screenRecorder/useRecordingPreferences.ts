@@ -20,12 +20,12 @@ export function useRecordingPreferences() {
 	const recordingPrefsLoaded = useRef(false);
 
 	useEffect(() => {
-		if (typeof window.electronAPI?.getRecordingAudioLabConfig !== "function") {
+		if (typeof window.wayloAPI?.getRecordingAudioLabConfig !== "function") {
 			return;
 		}
 
 		void (async () => {
-			const result = await window.electronAPI.getRecordingAudioLabConfig();
+			const result = await window.wayloAPI.getRecordingAudioLabConfig();
 			browserMicrophoneProfile.current = normalizeBrowserMicrophoneProfile(
 				result.browserMicrophoneProfile,
 			);
@@ -40,7 +40,7 @@ export function useRecordingPreferences() {
 		countdownDelayLoaded.current = true;
 
 		void (async () => {
-			const result = await window.electronAPI.getCountdownDelay();
+			const result = await window.wayloAPI.getCountdownDelay();
 			if (result.success && typeof result.delay === "number") {
 				setCountdownDelayState(result.delay);
 			}
@@ -52,7 +52,7 @@ export function useRecordingPreferences() {
 		recordingPrefsLoaded.current = true;
 
 		void (async () => {
-			const result = await window.electronAPI.getRecordingPreferences();
+			const result = await window.wayloAPI.getRecordingPreferences();
 			if (!result.success) return;
 
 			setMicrophoneEnabled(result.microphoneEnabled);
@@ -65,32 +65,32 @@ export function useRecordingPreferences() {
 
 	const setCountdownDelay = useCallback((delay: number) => {
 		setCountdownDelayState(delay);
-		void window.electronAPI.setCountdownDelay(delay);
+		void window.wayloAPI.setCountdownDelay(delay);
 	}, []);
 
 	const persistMicrophoneEnabled = useCallback((enabled: boolean) => {
 		setMicrophoneEnabled(enabled);
-		void window.electronAPI.setRecordingPreferences({ microphoneEnabled: enabled });
+		void window.wayloAPI.setRecordingPreferences({ microphoneEnabled: enabled });
 	}, []);
 
 	const persistMicrophoneDeviceId = useCallback((deviceId: string | undefined) => {
 		setMicrophoneDeviceId(deviceId);
-		void window.electronAPI.setRecordingPreferences({ microphoneDeviceId: deviceId });
+		void window.wayloAPI.setRecordingPreferences({ microphoneDeviceId: deviceId });
 	}, []);
 
 	const persistSystemAudioEnabled = useCallback((enabled: boolean) => {
 		setSystemAudioEnabled(enabled);
-		void window.electronAPI.setRecordingPreferences({ systemAudioEnabled: enabled });
+		void window.wayloAPI.setRecordingPreferences({ systemAudioEnabled: enabled });
 	}, []);
 
 	const persistWebcamEnabled = useCallback((enabled: boolean) => {
 		setWebcamEnabled(enabled);
-		void window.electronAPI.setRecordingPreferences({ webcamEnabled: enabled });
+		void window.wayloAPI.setRecordingPreferences({ webcamEnabled: enabled });
 	}, []);
 
 	const persistWebcamDeviceId = useCallback((deviceId: string | undefined) => {
 		setWebcamDeviceId(deviceId);
-		void window.electronAPI.setRecordingPreferences({ webcamDeviceId: deviceId });
+		void window.wayloAPI.setRecordingPreferences({ webcamDeviceId: deviceId });
 	}, []);
 
 	return {

@@ -36,7 +36,7 @@ interface KeyboardShortcutsDialogProps {
 
 export async function openExternalLink(url: string, errorMessage: string) {
 	try {
-		const result = await window.electronAPI.openExternalUrl(url);
+		const result = await window.wayloAPI.openExternalUrl(url);
 		if (!result.success) {
 			toast.error(result.error || errorMessage);
 		}

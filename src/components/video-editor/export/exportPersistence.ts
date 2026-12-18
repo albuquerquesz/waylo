@@ -20,14 +20,14 @@ export async function streamExportBlobToTempFile(
 ): Promise<string | null> {
 	if (
 		typeof window === "undefined" ||
-		!window.electronAPI?.openExportStream ||
-		!window.electronAPI?.writeExportStreamChunk ||
-		!window.electronAPI?.closeExportStream
+		!window.wayloAPI?.openExportStream ||
+		!window.wayloAPI?.writeExportStreamChunk ||
+		!window.wayloAPI?.closeExportStream
 	) {
 		return null;
 	}
 
-	const openResult = await window.electronAPI.openExportStream({ extension });
+	const openResult = await window.wayloAPI.openExportStream({ extension });
 	if (!openResult.success || !openResult.streamId || !openResult.tempPath) {
 		throw new Error(openResult.error || "Failed to open export stream");
 	}
@@ -38,7 +38,7 @@ export async function streamExportBlobToTempFile(
 		while (position < blob.size) {
 			const chunk = blob.slice(position, position + EXPORT_BLOB_STREAM_CHUNK_BYTES);
 			const chunkBuffer = await chunk.arrayBuffer();
-			const writeResult = await window.electronAPI.writeExportStreamChunk(
+			const writeResult = await window.wayloAPI.writeExportStreamChunk(
 				streamId,
 				position,
 				new Uint8Array(chunkBuffer),
@@ -49,14 +49,14 @@ export async function streamExportBlobToTempFile(
 			position += chunkBuffer.byteLength;
 		}
 
-		const closeResult = await window.electronAPI.closeExportStream(streamId);
+		const closeResult = await window.wayloAPI.closeExportStream(streamId);
 		if (!closeResult.success || !closeResult.tempPath) {
 			throw new Error(closeResult.error || "Failed to close export stream");
 		}
 		return closeResult.tempPath;
 	} catch (error) {
 		try {
-			await window.electronAPI.closeExportStream(streamId, { abort: true });
+			await window.wayloAPI.closeExportStream(streamId, { abort: true });
 		} catch {
 			// Best-effort cleanup; preserve the original error.
 		}
@@ -73,16 +73,16 @@ export async function saveExportBlob(
 	const extension = fileName.split(".").pop()?.toLowerCase() || "bin";
 	const hasExportStreamApi =
 		typeof window !== "undefined" &&
-		typeof window.electronAPI?.openExportStream === "function" &&
-		typeof window.electronAPI?.writeExportStreamChunk === "function" &&
-		typeof window.electronAPI?.closeExportStream === "function";
+		typeof window.wayloAPI?.openExportStream === "function" &&
+		typeof window.wayloAPI?.writeExportStreamChunk === "function" &&
+		typeof window.wayloAPI?.closeExportStream === "function";
 	let streamError: unknown = null;
 
 	try {
 		const tempFilePath = await streamExportBlobToTempFile(blob, extension);
 		if (tempFilePath) {
 			return {
-				saveResult: await window.electronAPI.finalizeExportedVideo({
+				saveResult: await window.wayloAPI.finalizeExportedVideo({
 					tempPath: tempFilePath,
 					fileName,
 					outputPath,
@@ -117,12 +117,12 @@ export async function saveExportBlob(
 	const arrayBuffer = await blob.arrayBuffer();
 	return {
 		saveResult: outputPath
-			? await window.electronAPI.writeExportedVideoToPath(
+			? await window.wayloAPI.writeExportedVideoToPath(
 					arrayBuffer,
 					outputPath,
 					captionSidecar,
 				)
-			: await window.electronAPI.saveExportedVideo(arrayBuffer, fileName, captionSidecar),
+			: await window.wayloAPI.saveExportedVideo(arrayBuffer, fileName, captionSidecar),
 		pendingSave: { fileName, arrayBuffer, captionSidecar } satisfies PendingExportSave,
 	};
 }
@@ -139,10 +139,7 @@ export async function writeSmokeExportReport(
 			reportBytes.byteOffset,
 			reportBytes.byteOffset + reportBytes.byteLength,
 		) as ArrayBuffer;
-		await window.electronAPI.writeExportedVideoToPath(
-			reportBuffer,
-			`${outputPath}.report.json`,
-		);
+		await window.wayloAPI.writeExportedVideoToPath(reportBuffer, `${outputPath}.report.json`);
 	} catch (error) {
 		console.error("[smoke-export] Failed to write report", error);
 	}

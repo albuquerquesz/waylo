@@ -228,12 +228,12 @@ function LaunchWindowContent() {
 	});
 
 	useEffect(() => {
-		window.electronAPI?.hudOverlaySetWebcamPreviewVisible?.(showRecordingWebcamPreview);
+		window.wayloAPI?.hudOverlaySetWebcamPreviewVisible?.(showRecordingWebcamPreview);
 	}, [showRecordingWebcamPreview]);
 
 	useEffect(() => {
 		return () => {
-			window.electronAPI?.hudOverlaySetWebcamPreviewVisible?.(false);
+			window.wayloAPI?.hudOverlaySetWebcamPreviewVisible?.(false);
 		};
 	}, []);
 
@@ -262,11 +262,11 @@ function LaunchWindowContent() {
 	useEffect(() => {
 		let mounted = true;
 
-		void window.electronAPI.getSelectedSource().then((source) => {
+		void window.wayloAPI.getSelectedSource().then((source) => {
 			if (mounted) syncSelectedSource(source);
 		});
 
-		const cleanup = window.electronAPI.onSelectedSourceChanged((source) => {
+		const cleanup = window.wayloAPI.onSelectedSourceChanged((source) => {
 			if (mounted) syncSelectedSource(source);
 		});
 
@@ -289,7 +289,7 @@ function LaunchWindowContent() {
 			onToggleMicrophone={() => setMicrophoneEnabled(!microphoneEnabled)}
 			onPauseResume={paused ? resumeRecording : pauseRecording}
 			onStopRecording={toggleRecording}
-			onHideHud={() => window.electronAPI?.hudOverlayHide?.()}
+			onHideHud={() => window.wayloAPI?.hudOverlayHide?.()}
 			onCancelRecording={cancelRecording}
 			formatTime={formatTime}
 		/>
@@ -466,7 +466,7 @@ function LaunchWindowContent() {
 				showDevUpdatePreview={SHOW_DEV_UPDATE_PREVIEW}
 				onPreviewUpdateUi={() => {
 					if (openId) requestClose(openId);
-					void window.electronAPI.previewUpdateToast().catch((error) => {
+					void window.wayloAPI.previewUpdateToast().catch((error) => {
 						console.warn("Failed to preview update toast:", error);
 					});
 				}}
@@ -482,7 +482,7 @@ function LaunchWindowContent() {
 				variant="ghost"
 				size="icon"
 				iconSize="lg"
-				onClick={() => window.electronAPI?.hudOverlayHide?.()}
+				onClick={() => window.wayloAPI?.hudOverlayHide?.()}
 				title={t("recording.hideHud")}
 			>
 				<MinusIcon size={16} />
@@ -492,7 +492,7 @@ function LaunchWindowContent() {
 				variant="ghost"
 				size="icon"
 				iconSize="lg"
-				onClick={() => window.electronAPI?.hudOverlayClose?.()}
+				onClick={() => window.wayloAPI?.hudOverlayClose?.()}
 				title={t("recording.closeApp")}
 			>
 				<XIcon size={16} />

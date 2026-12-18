@@ -1090,7 +1090,7 @@ export class ModernVideoExporter {
 	}
 
 	private async loadNativeStaticLayoutVideoInfo(): Promise<DecodedVideoInfo | null> {
-		if (typeof window === "undefined" || !window.electronAPI?.probeNativeVideoMetadata) {
+		if (typeof window === "undefined" || !window.wayloAPI?.probeNativeVideoMetadata) {
 			return null;
 		}
 
@@ -1101,7 +1101,7 @@ export class ModernVideoExporter {
 
 		const startedAt = this.getNowMs();
 		try {
-			const result = await window.electronAPI.probeNativeVideoMetadata(sourcePath);
+			const result = await window.wayloAPI.probeNativeVideoMetadata(sourcePath);
 			this.metadataLoadTimeMs = this.getNowMs() - startedAt;
 			if (!result.success || !result.metadata) {
 				console.info("[VideoExporter] Native metadata probe unavailable", {
@@ -1518,8 +1518,8 @@ export class ModernVideoExporter {
 		const reasons: string[] = [];
 		if (
 			typeof window === "undefined" ||
-			!window.electronAPI?.nativeStaticLayoutExport ||
-			!window.electronAPI?.nativeStaticLayoutExportCancel
+			!window.wayloAPI?.nativeStaticLayoutExport ||
+			!window.wayloAPI?.nativeStaticLayoutExportCancel
 		) {
 			reasons.push("native-static-api-unavailable");
 		}
@@ -1863,7 +1863,7 @@ export class ModernVideoExporter {
 			return null;
 		}
 
-		const api = window.electronAPI;
+		const api = window.wayloAPI;
 		if (
 			!api?.openExportStream ||
 			!api.writeExportStreamChunk ||
@@ -1907,7 +1907,7 @@ export class ModernVideoExporter {
 		}
 
 		try {
-			await window.electronAPI?.discardExportedTemp?.(temporaryPath);
+			await window.wayloAPI?.discardExportedTemp?.(temporaryPath);
 		} catch {
 			// Best-effort cleanup for temporary materialized background assets.
 		}
@@ -1932,7 +1932,7 @@ export class ModernVideoExporter {
 		}
 
 		try {
-			const result = await window.electronAPI?.listAssetDirectory?.(assetDirectory);
+			const result = await window.wayloAPI?.listAssetDirectory?.(assetDirectory);
 			if (
 				result?.success &&
 				result.files &&
@@ -1947,7 +1947,7 @@ export class ModernVideoExporter {
 			// Keep native export opportunistic when directory probing is unavailable.
 		}
 
-		const assetBasePath = await window.electronAPI?.getAssetBasePath?.();
+		const assetBasePath = await window.wayloAPI?.getAssetBasePath?.();
 		if (!assetBasePath) {
 			return null;
 		}
@@ -2395,7 +2395,7 @@ export class ModernVideoExporter {
 				: "static-layout-h264-nvenc";
 		this.reportProgress(0, totalFrames, "preparing");
 		let unsubscribeNativeProgress: (() => void) | undefined;
-		unsubscribeNativeProgress = window.electronAPI.onNativeStaticLayoutExportProgress?.(
+		unsubscribeNativeProgress = window.wayloAPI.onNativeStaticLayoutExportProgress?.(
 			(progress) => {
 				if (progress.sessionId && progress.sessionId !== sessionId) {
 					return;
@@ -2476,7 +2476,7 @@ export class ModernVideoExporter {
 		);
 
 		try {
-			const result = await window.electronAPI.nativeStaticLayoutExport({
+			const result = await window.wayloAPI.nativeStaticLayoutExport({
 				sessionId,
 				inputPath: sourcePath,
 				width: this.config.width,
@@ -2597,7 +2597,7 @@ export class ModernVideoExporter {
 	private async tryStartNativeVideoExport(): Promise<boolean> {
 		this.lastNativeExportError = null;
 
-		if (typeof window === "undefined" || !window.electronAPI?.nativeVideoExportStart) {
+		if (typeof window === "undefined" || !window.wayloAPI?.nativeVideoExportStart) {
 			this.lastNativeExportError = `${NATIVE_EXPORT_ENGINE_NAME} export is not available in this build.`;
 			return false;
 		}
@@ -2643,7 +2643,7 @@ export class ModernVideoExporter {
 			return false;
 		}
 
-		const result = await window.electronAPI.nativeVideoExportStart({
+		const result = await window.wayloAPI.nativeVideoExportStart({
 			width: this.config.width,
 			height: this.config.height,
 			frameRate: this.config.frameRate,
@@ -2700,7 +2700,7 @@ export class ModernVideoExporter {
 				);
 			}
 			this.nativeExportSessionId = null;
-			await window.electronAPI.nativeVideoExportCancel?.(sessionId);
+			await window.wayloAPI.nativeVideoExportCancel?.(sessionId);
 			console.warn(
 				`[VideoExporter] ${NATIVE_EXPORT_ENGINE_NAME} encoder configure failed`,
 				error,
@@ -2787,7 +2787,7 @@ export class ModernVideoExporter {
 
 		const result = await this.measureFinalizationStage("nativeExportFinalizeMs", async () =>
 			this.awaitWithFinalizationTimeout(
-				window.electronAPI.nativeVideoExportFinish(sessionId, {
+				window.wayloAPI.nativeVideoExportFinish(sessionId, {
 					audioMode: audioPlan.audioMode,
 					audioSourcePath:
 						audioPlan.audioMode === "copy-source" ||
@@ -2900,7 +2900,7 @@ export class ModernVideoExporter {
 		};
 
 		if (videoSource.mode === "stream") {
-			if (!window.electronAPI?.muxExportedVideoAudioFromPath) {
+			if (!window.wayloAPI?.muxExportedVideoAudioFromPath) {
 				return {
 					success: false,
 					error: "FFmpeg audio fallback via temp path is unavailable in this environment.",
@@ -2908,7 +2908,7 @@ export class ModernVideoExporter {
 			}
 			const result = await this.measureFinalizationStage("ffmpegAudioMuxMs", async () =>
 				this.awaitWithFinalizationTimeout(
-					window.electronAPI.muxExportedVideoAudioFromPath(
+					window.wayloAPI.muxExportedVideoAudioFromPath(
 						videoSource.tempFilePath,
 						muxOptions,
 					),
@@ -2928,7 +2928,7 @@ export class ModernVideoExporter {
 			return { success: true, tempFilePath: result.tempPath };
 		}
 
-		if (!window.electronAPI?.muxExportedVideoAudio) {
+		if (!window.wayloAPI?.muxExportedVideoAudio) {
 			return {
 				success: false,
 				error: "FFmpeg audio fallback is unavailable in this environment.",
@@ -2937,7 +2937,7 @@ export class ModernVideoExporter {
 		const videoBuffer = await videoSource.blob.arrayBuffer();
 		const result = await this.measureFinalizationStage("ffmpegAudioMuxMs", async () =>
 			this.awaitWithFinalizationTimeout(
-				window.electronAPI.muxExportedVideoAudio(videoBuffer, muxOptions),
+				window.wayloAPI.muxExportedVideoAudio(videoBuffer, muxOptions),
 				"FFmpeg audio muxing",
 				"audio",
 			),
@@ -3062,7 +3062,7 @@ export class ModernVideoExporter {
 		const chunks = this.pendingNativeWriteChunks;
 		this.pendingNativeWriteChunks = [];
 		this.pendingNativeWriteBytes = 0;
-		const writePromise = window.electronAPI
+		const writePromise = window.wayloAPI
 			.nativeVideoExportWriteFrames(sessionId, chunks)
 			.then((writeResult) => {
 				if (!writeResult.success && !this.cancelled) {
@@ -3525,13 +3525,13 @@ export class ModernVideoExporter {
 		const nativeExportSessionId = this.nativeExportSessionId;
 		this.nativeExportSessionId = null;
 		if (nativeExportSessionId && typeof window !== "undefined") {
-			void window.electronAPI?.nativeVideoExportCancel?.(nativeExportSessionId);
+			void window.wayloAPI?.nativeVideoExportCancel?.(nativeExportSessionId);
 		}
 
 		const nativeStaticLayoutSessionId = this.nativeStaticLayoutSessionId;
 		this.nativeStaticLayoutSessionId = null;
 		if (nativeStaticLayoutSessionId && typeof window !== "undefined") {
-			void window.electronAPI?.nativeStaticLayoutExportCancel?.(nativeStaticLayoutSessionId);
+			void window.wayloAPI?.nativeStaticLayoutExportCancel?.(nativeStaticLayoutSessionId);
 		}
 	}
 
@@ -3571,7 +3571,7 @@ export class ModernVideoExporter {
 		const nativeExportSessionId = this.nativeExportSessionId;
 		this.nativeExportSessionId = null;
 		if (nativeExportSessionId && typeof window !== "undefined") {
-			void window.electronAPI?.nativeVideoExportCancel?.(nativeExportSessionId);
+			void window.wayloAPI?.nativeVideoExportCancel?.(nativeExportSessionId);
 		}
 		this.encodeQueue = 0;
 		this.pendingMuxing = Promise.resolve();

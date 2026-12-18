@@ -33,17 +33,15 @@ export function useRecordingLifecycle({
 	useEffect(() => {
 		let removeTrayListener: (() => void) | undefined;
 
-		if (window.electronAPI?.onStopRecordingFromTray) {
-			removeTrayListener = window.electronAPI.onStopRecordingFromTray(stopRecording);
+		if (window.wayloAPI?.onStopRecordingFromTray) {
+			removeTrayListener = window.wayloAPI.onStopRecordingFromTray(stopRecording);
 		}
 
-		const removeRecordingStateListener = window.electronAPI?.onRecordingStateChanged?.(
-			(state) => {
-				setRecording(state.recording);
-			},
-		);
+		const removeRecordingStateListener = window.wayloAPI?.onRecordingStateChanged?.((state) => {
+			setRecording(state.recording);
+		});
 
-		const removeRecordingInterruptedListener = window.electronAPI?.onRecordingInterrupted?.(
+		const removeRecordingInterruptedListener = window.wayloAPI?.onRecordingInterrupted?.(
 			(state) => {
 				void (async () => {
 					recordingStartGeneration.current += 1;
@@ -51,7 +49,7 @@ export function useRecordingLifecycle({
 					native.isRecording.current = false;
 					native.isWarmStartActive.current = false;
 					cleanupCapturedMedia();
-					await window.electronAPI.setRecordingState(false);
+					await window.wayloAPI.setRecordingState(false);
 
 					if (state.reason !== "window-unavailable") {
 						try {
@@ -70,7 +68,7 @@ export function useRecordingLifecycle({
 					if (state.reason === "window-unavailable" && !hasPromptedForReselect.current) {
 						hasPromptedForReselect.current = true;
 						alert(state.message);
-						await window.electronAPI.openSourceSelector();
+						await window.wayloAPI.openSourceSelector();
 					} else {
 						console.error(state.message);
 						toast.error(state.message);
@@ -90,7 +88,7 @@ export function useRecordingLifecycle({
 					void discardActiveNativeCapture();
 				} else if (!native.stopRequestInFlight.current) {
 					native.stopRequestInFlight.current = true;
-					void window.electronAPI
+					void window.wayloAPI
 						.stopNativeScreenRecording()
 						.then((result) => {
 							if (result.success) {

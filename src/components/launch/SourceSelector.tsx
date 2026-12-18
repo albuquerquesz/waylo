@@ -184,10 +184,10 @@ export const SourceSelector = React.memo(function SourceSelector({
 
 	// Default fetching logic
 	const defaultFetchSources = useCallback(async () => {
-		if (!window.electronAPI) return;
+		if (!window.wayloAPI) return;
 		setInternalLoading(true);
 		try {
-			const rawSources = await window.electronAPI.getSources({
+			const rawSources = await window.wayloAPI.getSources({
 				types: ["screen", "window"],
 				thumbnailSize: { width: 160, height: 90 },
 				fetchWindowIcons: true,
@@ -209,12 +209,12 @@ export const SourceSelector = React.memo(function SourceSelector({
 				propsOnSourceSelect(source);
 				return;
 			}
-			if (!window.electronAPI) return;
+			if (!window.wayloAPI) return;
 			try {
-				const result = await window.electronAPI.selectSource(source);
+				const result = await window.wayloAPI.selectSource(source);
 				if (result) {
 					setInternalSelectedSource(source.name);
-					await window.electronAPI.showSourceHighlight?.(source);
+					await window.wayloAPI.showSourceHighlight?.(source);
 				}
 			} catch (error) {
 				console.error("Failed to select source:", error);

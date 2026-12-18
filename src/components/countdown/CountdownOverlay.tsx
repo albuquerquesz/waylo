@@ -4,13 +4,13 @@ export function CountdownOverlay() {
 	const [countdown, setCountdown] = useState<number | null>(null);
 
 	useEffect(() => {
-		void window.electronAPI.getActiveCountdown().then((result) => {
+		void window.wayloAPI.getActiveCountdown().then((result) => {
 			if (result.success && typeof result.seconds === "number") {
 				setCountdown(result.seconds);
 			}
 		});
 
-		const cleanup = window.electronAPI.onCountdownTick((seconds: number) => {
+		const cleanup = window.wayloAPI.onCountdownTick((seconds: number) => {
 			setCountdown(seconds);
 		});
 
@@ -18,7 +18,7 @@ export function CountdownOverlay() {
 	}, []);
 
 	const handleCancel = useCallback(() => {
-		window.electronAPI.cancelCountdown();
+		window.wayloAPI.cancelCountdown();
 	}, []);
 
 	const handleKeyDown = useCallback(

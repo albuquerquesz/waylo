@@ -66,7 +66,7 @@ export function useProjectOpenActions({
 	const handleOpenProjectFromLibrary = useCallback(
 		async (projectPath: string) => {
 			if (!(await confirmReplaceSourceWithUnsavedChanges("open another project"))) return;
-			const result = await window.electronAPI.openProjectFileAtPath(projectPath);
+			const result = await window.wayloAPI.openProjectFileAtPath(projectPath);
 			if (result.canceled) return;
 			if (!result.success) {
 				toast.error(result.message || "Failed to load project");
@@ -90,7 +90,7 @@ export function useProjectOpenActions({
 
 	const handleImportMediaOrProject = useCallback(async () => {
 		if (!(await confirmReplaceSourceWithUnsavedChanges("import a file"))) return;
-		const result = await window.electronAPI.openVideoFilePicker({ includeProjects: true });
+		const result = await window.wayloAPI.openVideoFilePicker({ includeProjects: true });
 		if (result.canceled) return;
 		if (!result.success) {
 			toast.error(result.message || "Failed to import file");
@@ -112,7 +112,7 @@ export function useProjectOpenActions({
 		}
 
 		const sourcePath = fromFileUrl(result.path);
-		await window.electronAPI.setCurrentVideoPath(sourcePath, { preserveProjectPath: false });
+		await window.wayloAPI.setCurrentVideoPath(sourcePath, { preserveProjectPath: false });
 		const sourceVideoUrl = await resolveVideoUrl(sourcePath);
 		try {
 			videoPlaybackRef.current?.pause();
@@ -165,11 +165,9 @@ export function useProjectOpenActions({
 	}, [project.projectBrowserOpen, project.setProjectBrowserOpen, refreshProjectLibrary]);
 
 	useEffect(() => {
-		const removeLoad = window.electronAPI.onMenuLoadProject(
-			() => void handleOpenProjectBrowser(),
-		);
-		const removeSave = window.electronAPI.onMenuSaveProject(handleSaveProject);
-		const removeSaveAs = window.electronAPI.onMenuSaveProjectAs(handleSaveProjectAs);
+		const removeLoad = window.wayloAPI.onMenuLoadProject(() => void handleOpenProjectBrowser());
+		const removeSave = window.wayloAPI.onMenuSaveProject(handleSaveProject);
+		const removeSaveAs = window.wayloAPI.onMenuSaveProjectAs(handleSaveProjectAs);
 		return () => {
 			removeLoad?.();
 			removeSave?.();

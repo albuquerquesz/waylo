@@ -17,12 +17,12 @@ export function useLaunchHudInteractionState({
 	useEffect(() => {
 		if (openId !== null) {
 			if (timeoutRef.current) clearTimeout(timeoutRef.current);
-			window.electronAPI?.hudOverlaySetIgnoreMouse?.(false);
+			window.wayloAPI?.hudOverlaySetIgnoreMouse?.(false);
 		} else {
 			// Proactively check if we should ignore mouse when popover closes
 			setTimeout(() => {
 				if (!isMouseOverHudRef.current) {
-					window.electronAPI?.hudOverlaySetIgnoreMouse?.(true);
+					window.wayloAPI?.hudOverlaySetIgnoreMouse?.(true);
 				}
 			}, 150);
 		}
@@ -39,7 +39,7 @@ export function useLaunchHudInteractionState({
 			if (isInteractive) {
 				isMouseOverHudRef.current = true;
 				if (timeoutRef.current) clearTimeout(timeoutRef.current);
-				window.electronAPI?.hudOverlaySetIgnoreMouse?.(false);
+				window.wayloAPI?.hudOverlaySetIgnoreMouse?.(false);
 			} else if (openId === null) {
 				isMouseOverHudRef.current = false;
 				if (timeoutRef.current) clearTimeout(timeoutRef.current);
@@ -51,7 +51,7 @@ export function useLaunchHudInteractionState({
 						!webcamPreviewDragStartRef.current &&
 						!isMouseOverHudRef.current
 					) {
-						window.electronAPI?.hudOverlaySetIgnoreMouse?.(true);
+						window.wayloAPI?.hudOverlaySetIgnoreMouse?.(true);
 					}
 				}, 0);
 			}
@@ -63,13 +63,13 @@ export function useLaunchHudInteractionState({
 
 	const beginInteractiveHudAction = useCallback(() => {
 		isMouseOverHudRef.current = true;
-		window.electronAPI?.hudOverlaySetIgnoreMouse?.(false);
+		window.wayloAPI?.hudOverlaySetIgnoreMouse?.(false);
 	}, []);
 
 	const handleHudMouseEnter = useCallback(() => {
 		isMouseOverHudRef.current = true;
 		if (timeoutRef.current) clearTimeout(timeoutRef.current);
-		window.electronAPI?.hudOverlaySetIgnoreMouse?.(false);
+		window.wayloAPI?.hudOverlaySetIgnoreMouse?.(false);
 	}, []);
 
 	const handleHudMouseLeave = useCallback(
@@ -91,7 +91,7 @@ export function useLaunchHudInteractionState({
 					!webcamPreviewDragStartRef.current &&
 					!isMouseOverHudRef.current
 				) {
-					window.electronAPI?.hudOverlaySetIgnoreMouse?.(true);
+					window.wayloAPI?.hudOverlaySetIgnoreMouse?.(true);
 				}
 			}, 0);
 		},

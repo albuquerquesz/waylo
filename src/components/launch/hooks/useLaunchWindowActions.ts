@@ -8,10 +8,10 @@ export function useLaunchWindowActions() {
 	const [projectLibraryEntries, setProjectLibraryEntries] = useState<ProjectLibraryEntry[]>([]);
 
 	const handleSourceSelect = useCallback(async (source: DesktopSource) => {
-		await window.electronAPI.selectSource(source);
+		await window.wayloAPI.selectSource(source);
 		setSelectedSource(source.name);
 		setHasSelectedSource(true);
-		window.electronAPI.showSourceHighlight?.({
+		window.wayloAPI.showSourceHighlight?.({
 			...source,
 			name: source.appName ? `${source.appName} — ${source.name}` : source.name,
 			appName: source.appName,
@@ -19,21 +19,21 @@ export function useLaunchWindowActions() {
 	}, []);
 
 	const openVideoFile = useCallback(async () => {
-		const result = await window.electronAPI.openVideoFilePicker({ includeProjects: true });
+		const result = await window.wayloAPI.openVideoFilePicker({ includeProjects: true });
 		if (result.canceled) return;
 		if (result.success && result.kind === "project") {
-			await window.electronAPI.switchToEditor();
+			await window.wayloAPI.switchToEditor();
 			return;
 		}
 		if (result.success && result.path) {
-			await window.electronAPI.setCurrentVideoPath(result.path);
-			await window.electronAPI.switchToEditor();
+			await window.wayloAPI.setCurrentVideoPath(result.path);
+			await window.wayloAPI.switchToEditor();
 		}
 	}, []);
 
 	const refreshProjectLibrary = useCallback(async () => {
 		try {
-			const result = await window.electronAPI.listProjectFiles();
+			const result = await window.wayloAPI.listProjectFiles();
 			if (!result.success) return;
 			setProjectLibraryEntries(result.entries);
 		} catch (error) {
@@ -42,11 +42,11 @@ export function useLaunchWindowActions() {
 	}, []);
 	const openProjectFromLibrary = useCallback(async (projectPath: string) => {
 		try {
-			const result = await window.electronAPI.openProjectFileAtPath(projectPath);
+			const result = await window.wayloAPI.openProjectFileAtPath(projectPath);
 			if (result.canceled || !result.success) {
 				return;
 			}
-			await window.electronAPI.switchToEditor();
+			await window.wayloAPI.switchToEditor();
 		} catch (error) {
 			console.error("Failed to open project from library:", error);
 		}

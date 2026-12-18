@@ -69,7 +69,7 @@ export function useWebcamPreviewOverlay({
 		const previewRect = event.currentTarget.getBoundingClientRect();
 
 		event.preventDefault();
-		window.electronAPI?.hudOverlaySetIgnoreMouse?.(false);
+		window.wayloAPI?.hudOverlaySetIgnoreMouse?.(false);
 		webcamPreviewDragStartRef.current = {
 			pointerId: event.pointerId,
 			startX: event.clientX,
@@ -163,7 +163,7 @@ export function useWebcamPreviewOverlay({
 			event.currentTarget.releasePointerCapture(event.pointerId);
 		}
 		if (wasDragging) {
-			window.electronAPI?.hudOverlaySetIgnoreMouse?.(true);
+			window.wayloAPI?.hudOverlaySetIgnoreMouse?.(true);
 		}
 	}, []);
 

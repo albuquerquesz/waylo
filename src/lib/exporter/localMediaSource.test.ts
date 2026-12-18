@@ -19,7 +19,7 @@ describe("resolveMediaElementSource", () => {
 		}));
 		Object.assign(globalThis, {
 			window: {
-				electronAPI: {
+				wayloAPI: {
 					readLocalFile,
 					getLocalMediaUrl,
 				},

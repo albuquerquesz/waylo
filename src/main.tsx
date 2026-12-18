@@ -5,13 +5,13 @@ import { PanelErrorBoundary } from "./components/error/PanelErrorBoundary";
 import { I18nProvider } from "./contexts/I18nContext.tsx";
 import { ThemeProvider } from "./contexts/ThemeContext.tsx";
 import { appErrorRing, installGlobalErrorHandlers } from "./lib/errorRing";
-import { installTauriElectronCompat } from "./lib/tauriElectronCompat";
+import { installTauriWayloBridge } from "./lib/tauriWayloBridge";
 import { isTauriRuntime } from "./lib/tauriApi";
 import "./index.css";
 
 installGlobalErrorHandlers(window, appErrorRing);
 const isSupportedRuntime = isTauriRuntime();
-installTauriElectronCompat();
+installTauriWayloBridge();
 
 document.documentElement.dataset.platform = "linux";
 const initialWindowType = new URLSearchParams(window.location.search).get("windowType") || "";
@@ -35,8 +35,7 @@ function UnsupportedRuntime() {
 			<div className="max-w-md rounded-2xl border border-foreground/10 bg-foreground/5 px-6 py-5 text-center shadow-2xl shadow-black/30 backdrop-blur-xl">
 				<h1 className="text-xl font-semibold tracking-tight">Hyprland is required</h1>
 				<p className="mt-2 text-sm text-foreground/65">
-					Waylo runs exclusively as a Tauri desktop app inside a Hyprland
-					Wayland session.
+					Waylo runs exclusively as a Tauri desktop app inside a Hyprland Wayland session.
 				</p>
 			</div>
 		</div>

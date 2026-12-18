@@ -55,7 +55,7 @@ export function useCursorTelemetry({
 				return;
 			}
 			try {
-				const result = await window.electronAPI.getCursorTelemetry(videoSourcePath);
+				const result = await window.wayloAPI.getCursorTelemetry(videoSourcePath);
 				if (!mounted) return;
 				setCursorTelemetry(result.success ? result.samples : []);
 				setCursorTelemetrySourcePath(videoSourcePath);

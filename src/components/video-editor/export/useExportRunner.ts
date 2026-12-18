@@ -88,7 +88,7 @@ export function useExportRunner(input: ExportRunnerInput) {
 				cancelledExportRunIdRef.current === exportRunId;
 			const discardCancelledTemp = async (pending: PendingExportSave) => {
 				if (!pending.tempFilePath) return;
-				await window.electronAPI
+				await window.wayloAPI
 					.discardExportedTemp?.(pending.tempFilePath)
 					.catch(() => undefined);
 			};
@@ -346,7 +346,7 @@ export function useExportRunner(input: ExportRunnerInput) {
 							// Preferred path: main process already holds the finished MP4 on
 							// disk, so we just ask it to move the temp file into place. This
 							// avoids ever allocating a multi-GiB ArrayBuffer in the renderer.
-							saveResult = await window.electronAPI.finalizeExportedVideo({
+							saveResult = await window.wayloAPI.finalizeExportedVideo({
 								tempPath: result.tempFilePath,
 								fileName,
 								outputPath:

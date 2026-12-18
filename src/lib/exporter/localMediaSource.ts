@@ -102,9 +102,9 @@ export async function resolveMediaResourceUrl(resource: string): Promise<string>
 		return resource;
 	}
 
-	if (typeof window !== "undefined" && window.electronAPI?.getLocalMediaUrl) {
+	if (typeof window !== "undefined" && window.wayloAPI?.getLocalMediaUrl) {
 		try {
-			const result = await window.electronAPI.getLocalMediaUrl(localFilePath);
+			const result = await window.wayloAPI.getLocalMediaUrl(localFilePath);
 			if (result.success) {
 				return result.url;
 			}

@@ -27,10 +27,10 @@ export function SourcePopover({
 	const open = isOpen(POPOVER_ID);
 
 	const fetchSources = useCallback(async () => {
-		if (!window.electronAPI) return;
+		if (!window.wayloAPI) return;
 		setLoading(true);
 		try {
-			const rawSources = await window.electronAPI.getSources({
+			const rawSources = await window.wayloAPI.getSources({
 				types: ["screen", "window"],
 				thumbnailSize: { width: 160, height: 90 },
 				fetchWindowIcons: true,

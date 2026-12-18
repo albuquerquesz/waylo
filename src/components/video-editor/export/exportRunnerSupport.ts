@@ -54,7 +54,7 @@ export function useExportSuccessToast() {
 				label: "Show in Folder",
 				onClick: async () => {
 					try {
-						const result = await window.electronAPI.revealInFolder(filePath);
+						const result = await window.wayloAPI.revealInFolder(filePath);
 						if (!result.success) {
 							toast.error(
 								result.error ||

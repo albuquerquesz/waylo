@@ -31,7 +31,7 @@ Nao e problema (verificado no codigo):
 
 - Servidor de midia Rust: serve ranges de bytes, sem carregar o arquivo (`src-tauri/src/media_server.rs`).
 - Gravacao do arquivo exportado: o muxer usa `StreamTarget` com blocos de 4 MiB; o Rust grava cada bloco com `seek` e `write_all` (`write_export_stream_chunk` em `src-tauri/src/commands.rs`). Nem o JS nem o Rust acumulam o arquivo final. O caminho `BufferTarget` (arquivo inteiro em memoria) so existe quando as APIs de stream nao estao disponiveis, o que nao ocorre no Tauri.
-- O caminho de mux nativo (`renderEditedAudioForNativeMux`, `muxExportedVideoAudio`, WAV 16 bit inteiro em `Blob`, 11,5 MB por minuto) depende de funcoes `window.electronAPI.*` que o `tauriApi.ts` nao implementa, entao nao roda no Waylo (INFERIDO por busca no codigo).
+- O caminho de mux nativo (`renderEditedAudioForNativeMux`, `muxExportedVideoAudio`, WAV 16 bit inteiro em `Blob`, 11,5 MB por minuto) depende de funcoes `window.wayloAPI.*` que o `tauriApi.ts` nao implementa, entao nao roda no Waylo (INFERIDO por busca no codigo).
 
 ## 2. O que cada fix mudou
 

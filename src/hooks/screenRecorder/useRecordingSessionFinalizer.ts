@@ -34,7 +34,7 @@ export function useRecordingSessionFinalizer({
 			let persisted = false;
 			try {
 				if (webcamPath) {
-					await window.electronAPI.setCurrentRecordingSession({
+					await window.wayloAPI.setCurrentRecordingSession({
 						videoPath,
 						webcamPath,
 						timeOffsetMs: webcamTimeOffsetMs.current,
@@ -42,7 +42,7 @@ export function useRecordingSessionFinalizer({
 						showOverlayCursorByDefault: showOverlayCursor,
 					});
 				} else {
-					await window.electronAPI.setCurrentRecordingSession({
+					await window.wayloAPI.setCurrentRecordingSession({
 						videoPath,
 						webcamPath: null,
 						timeOffsetMs: 0,
@@ -55,7 +55,7 @@ export function useRecordingSessionFinalizer({
 				console.error("Failed to persist recording session metadata:", error);
 
 				try {
-					await window.electronAPI.setCurrentVideoPath(videoPath, {
+					await window.wayloAPI.setCurrentVideoPath(videoPath, {
 						hideOverlayCursorByDefault: hideOverlayCursor,
 					});
 					persisted = true;
@@ -69,7 +69,7 @@ export function useRecordingSessionFinalizer({
 			}
 
 			setFinalizing(false);
-			await window.electronAPI.switchToEditor();
+			await window.wayloAPI.switchToEditor();
 			console.log(
 				`[PERF:RENDERER] Finalize Session & Switch to Editor: COMPLETED in ${(performance.now() - start).toFixed(2)}ms`,
 			);
@@ -82,11 +82,11 @@ export function useRecordingSessionFinalizer({
 			micFallbackBlobPromise?: Promise<Blob | null> | null,
 			startDelayMs?: number | null,
 		) => {
-			if (typeof window.electronAPI?.recoverNativeScreenRecording !== "function") {
+			if (typeof window.wayloAPI?.recoverNativeScreenRecording !== "function") {
 				return null;
 			}
 
-			const result = await window.electronAPI.recoverNativeScreenRecording();
+			const result = await window.wayloAPI.recoverNativeScreenRecording();
 			if (!result.success || !result.path) {
 				return null;
 			}
@@ -97,8 +97,8 @@ export function useRecordingSessionFinalizer({
 			await storeMicrophoneSidecar(resolvedMicFallbackBlobPromise, result.path, startDelayMs);
 			await finalizeRecordingSession(result.path, webcamPath);
 
-			if (typeof window.electronAPI?.hudOverlayClose === "function") {
-				window.electronAPI.hudOverlayClose();
+			if (typeof window.wayloAPI?.hudOverlayClose === "function") {
+				window.wayloAPI.hudOverlayClose();
 			}
 
 			return result.path;

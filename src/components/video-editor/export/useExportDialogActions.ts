@@ -110,14 +110,14 @@ export function useExportDialogActions({
 		if (!pendingSave) return;
 
 		const saveResult = pendingSave.tempFilePath
-			? await window.electronAPI.finalizeExportedVideo({
+			? await window.wayloAPI.finalizeExportedVideo({
 					tempPath: pendingSave.tempFilePath,
 					fileName: pendingSave.fileName,
 					outputPath: null,
 					captionSidecar: pendingSave.captionSidecar,
 				})
 			: pendingSave.arrayBuffer
-				? await window.electronAPI.saveExportedVideo(
+				? await window.wayloAPI.saveExportedVideo(
 						pendingSave.arrayBuffer,
 						pendingSave.fileName,
 						pendingSave.captionSidecar,
@@ -149,7 +149,7 @@ export function useExportDialogActions({
 	const revealExportedFile = useCallback(async () => {
 		if (!session.exportedFilePath) return;
 		try {
-			const result = await window.electronAPI.revealInFolder(session.exportedFilePath);
+			const result = await window.wayloAPI.revealInFolder(session.exportedFilePath);
 			if (!result.success) {
 				toast.error(result.error || result.message || "Failed to reveal item in folder.");
 			}

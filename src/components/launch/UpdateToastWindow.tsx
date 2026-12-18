@@ -95,14 +95,14 @@ export function UpdateToastWindow() {
 	useEffect(() => {
 		let mounted = true;
 		const refresh = () => {
-			void window.electronAPI.getCurrentUpdateToastPayload().then((nextPayload) => {
+			void window.wayloAPI.getCurrentUpdateToastPayload().then((nextPayload) => {
 				if (mounted) setPayload(nextPayload);
 			});
 		};
 
 		refresh();
 		const pollTimer = setInterval(refresh, 750);
-		const dispose = window.electronAPI.onUpdateToastStateChanged(setPayload);
+		const dispose = window.wayloAPI.onUpdateToastStateChanged(setPayload);
 
 		return () => {
 			mounted = false;
@@ -130,22 +130,22 @@ export function UpdateToastWindow() {
 		if (payload.phase === "downloading") return;
 
 		if (payload.primaryAction === "retry-check") {
-			await window.electronAPI.checkForAppUpdates();
+			await window.wayloAPI.checkForAppUpdates();
 			return;
 		}
 		if (payload.phase === "ready") {
-			await window.electronAPI.installDownloadedUpdate();
+			await window.wayloAPI.installDownloadedUpdate();
 			return;
 		}
-		await window.electronAPI.downloadAvailableUpdate(true);
+		await window.wayloAPI.downloadAvailableUpdate(true);
 	};
 
 	const handleNotNow = async () => {
 		if (payload.isPreview) {
-			await window.electronAPI.dismissUpdateToast();
+			await window.wayloAPI.dismissUpdateToast();
 			return;
 		}
-		await window.electronAPI.deferDownloadedUpdate(payload.delayMs);
+		await window.wayloAPI.deferDownloadedUpdate(payload.delayMs);
 	};
 
 	return (

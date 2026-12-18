@@ -64,7 +64,7 @@ describe("StreamingVideoDecoder local media loading", () => {
 				location: {
 					href: "http://localhost:5173/",
 				},
-				electronAPI: {
+				wayloAPI: {
 					readLocalFile: mockReadLocalFile,
 					getLocalMediaUrl: mockGetLocalMediaUrl,
 				},
@@ -76,7 +76,7 @@ describe("StreamingVideoDecoder local media loading", () => {
 		const decoder = new StreamingVideoDecoder();
 		await decoder.loadMetadata("http://127.0.0.1:43123/video?path=%2Ftmp%2Fcapture.mp4");
 
-		expect(window.electronAPI.readLocalFile).not.toHaveBeenCalled();
+		expect(window.wayloAPI.readLocalFile).not.toHaveBeenCalled();
 		expect(mockDemuxerLoad).toHaveBeenCalledWith(
 			"http://127.0.0.1:43123/video?path=%2Ftmp%2Fcapture.mp4",
 		);
@@ -86,7 +86,7 @@ describe("StreamingVideoDecoder local media loading", () => {
 		const decoder = new StreamingVideoDecoder();
 		await decoder.loadMetadata("/tmp/capture.mp4");
 
-		expect(window.electronAPI.getLocalMediaUrl).toHaveBeenCalledWith("/tmp/capture.mp4");
+		expect(window.wayloAPI.getLocalMediaUrl).toHaveBeenCalledWith("/tmp/capture.mp4");
 		expect(mockDemuxerLoad).toHaveBeenCalledWith(
 			"http://127.0.0.1:4321/video?path=%2Ftmp%2Fcapture.mp4",
 		);
@@ -104,7 +104,7 @@ describe("StreamingVideoDecoder local media loading", () => {
 			2,
 			"http://127.0.0.1:4321/video?path=%2Ftmp%2Ffallback.mp4",
 		);
-		expect(window.electronAPI.readLocalFile).not.toHaveBeenCalled();
+		expect(window.wayloAPI.readLocalFile).not.toHaveBeenCalled();
 	});
 
 	it("keeps an explicit local retry on the range-streamed URL", async () => {
@@ -116,7 +116,7 @@ describe("StreamingVideoDecoder local media loading", () => {
 		expect(mockDemuxerLoad).toHaveBeenCalledWith(
 			"http://127.0.0.1:4321/video?path=%2Ftmp%2Fretry.mp4",
 		);
-		expect(window.electronAPI.readLocalFile).not.toHaveBeenCalled();
+		expect(window.wayloAPI.readLocalFile).not.toHaveBeenCalled();
 	});
 });
 
