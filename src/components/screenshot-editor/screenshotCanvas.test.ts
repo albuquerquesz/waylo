@@ -8,6 +8,23 @@ import { warpCanvas } from "./screenshotWarp";
 const warpedCanvas = { width: 200, height: 100 };
 vi.mock("./screenshotWarp", () => ({ warpCanvas: vi.fn(() => warpedCanvas) }));
 
+// The tile canvas needs real pixels; its building is covered by screenshotBlur.test.ts.
+const blurTileCanvas = { width: 0, height: 0 };
+vi.mock("./screenshotBlur", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("./screenshotBlur")>();
+	return {
+		...actual,
+		getBlurTile: vi.fn((image: HTMLImageElement, annotation) => {
+			const region = actual.normalizeBlurRegion(
+				annotation,
+				image.naturalWidth,
+				image.naturalHeight,
+			);
+			return region ? { canvas: blurTileCanvas, region } : null;
+		}),
+	};
+});
+
 function createMockContext() {
 	return {
 		beginPath: vi.fn(),
@@ -354,6 +371,308 @@ describe("screenshotCanvas", () => {
 			expect(warpCanvas).toHaveBeenCalledWith(card, expect.any(Array), 200, 100);
 			expect(canvas.context.drawImage).toHaveBeenCalledWith(warpedCanvas, 48, 48);
 			expect(canvas.context.strokeRect).not.toHaveBeenCalled();
+		});
+	});
+
+	describe("blur regions", () => {
+		const blur: ScreenshotAnnotation = {
+			id: "blur-new",
+			type: "blur",
+			x: 20,
+			y: 10,
+			width: 60,
+			height: 30,
+			mode: "pixelate",
+			strength: 12,
+			shape: "rect",
+		};
+		const rectangle: ScreenshotAnnotation = {
+			id: "r",
+			type: "rectangle",
+			x: 8,
+			y: 9,
+			width: 30,
+			height: 18,
+		};
+		const frame = {
+			padding: 48,
+			radius: 18,
+			shadow: 24,
+			background: { kind: "solid", color: "#202124" },
+		} as const;
+
+		function documentWith(
+			annotations: ScreenshotAnnotation[],
+			overrides: Partial<ScreenshotDocument["frame"]> = {},
+		): ScreenshotDocument {
+			return {
+				version: 1,
+				source: { path: "image.png", width: 200, height: 100 },
+				frame: { ...frame, ...overrides },
+				annotations,
+			};
+		}
+
+		// Scratch canvases are module state; a fresh module keeps each case isolated.
+		async function loadRenderer() {
+			vi.resetModules();
+			const canvasModule = await import("./screenshotCanvas");
+			const blurModule = await import("./screenshotBlur");
+			vi.mocked(blurModule.getBlurTile).mockClear();
+			return {
+				drawScreenshotDocument: canvasModule.drawScreenshotDocument,
+				drawScreenshotDraft: canvasModule.drawScreenshotDraft,
+				getBlurTile: blurModule.getBlurTile,
+			};
+		}
+
+		function drawImageCalls(context: ReturnType<typeof createMockContext>) {
+			return context.drawImage.mock.calls;
+		}
+
+		afterEach(() => {
+			vi.unstubAllGlobals();
+		});
+
+		it("draws the tile in source pixels with nearest sampling and no ctx.filter", async () => {
+			const r = await loadRenderer();
+			const canvas = createMockCanvas();
+			const image = createImage();
+			r.drawScreenshotDocument(
+				canvas as unknown as HTMLCanvasElement,
+				image,
+				documentWith([blur]),
+			);
+			const calls = drawImageCalls(canvas.context);
+			expect(calls[0]).toEqual([image, 48, 48]);
+			expect(calls[1]).toEqual([blurTileCanvas, 0, 0, 60, 30, 20, 10, 60, 30]);
+			expect(canvas.context.translate).toHaveBeenCalledWith(48, 48);
+			expect(canvas.context.imageSmoothingEnabled).toBe(false);
+			expect(canvas.context.filter).toBe("");
+		});
+
+		it("paints new blur regions before other annotations whatever their order", async () => {
+			const r = await loadRenderer();
+			const canvas = createMockCanvas();
+			const order: string[] = [];
+			canvas.context.drawImage.mockImplementation((source) => {
+				order.push(source === blurTileCanvas ? "blur" : "image");
+			});
+			canvas.context.strokeRect.mockImplementation(() => order.push("rectangle"));
+			r.drawScreenshotDocument(
+				canvas as unknown as HTMLCanvasElement,
+				createImage(),
+				documentWith([rectangle, blur]),
+			);
+			expect(order).toEqual(["image", "blur", "rectangle"]);
+		});
+
+		it("clamps a region that starts outside the image", async () => {
+			const r = await loadRenderer();
+			const canvas = createMockCanvas();
+			r.drawScreenshotDocument(
+				canvas as unknown as HTMLCanvasElement,
+				createImage(),
+				documentWith([{ ...blur, x: -30, y: 80, width: 90, height: 60 }]),
+			);
+			expect(drawImageCalls(canvas.context)[1]).toEqual([
+				blurTileCanvas,
+				0,
+				0,
+				60,
+				20,
+				0,
+				80,
+				60,
+				20,
+			]);
+		});
+
+		it("clips an ellipse region to the drawn ellipse as well as the image", async () => {
+			const r = await loadRenderer();
+			const canvas = createMockCanvas();
+			r.drawScreenshotDocument(
+				canvas as unknown as HTMLCanvasElement,
+				createImage(),
+				documentWith([{ ...blur, shape: "ellipse" }]),
+			);
+			expect(canvas.context.ellipse).toHaveBeenCalledWith(50, 25, 30, 15, 0, 0, Math.PI * 2);
+			expect(canvas.context.rect).toHaveBeenCalledWith(20, 10, 60, 30);
+		});
+
+		it("does not clip a rectangle region to an ellipse", async () => {
+			const r = await loadRenderer();
+			const canvas = createMockCanvas();
+			r.drawScreenshotDocument(
+				canvas as unknown as HTMLCanvasElement,
+				createImage(),
+				documentWith([blur]),
+			);
+			expect(canvas.context.ellipse).not.toHaveBeenCalled();
+		});
+
+		it("draws the same tile pixels on the export canvas as in preview", async () => {
+			const r = await loadRenderer();
+			const scratch = createMockCanvas();
+			vi.stubGlobal("document", { createElement: vi.fn(() => scratch) });
+			const preview = createMockCanvas();
+			const exported = createMockCanvas();
+			const image = createImage();
+			r.drawScreenshotDocument(
+				preview as unknown as HTMLCanvasElement,
+				image,
+				documentWith([blur, rectangle]),
+				"preview",
+			);
+			r.drawScreenshotDocument(
+				exported as unknown as HTMLCanvasElement,
+				image,
+				documentWith([blur, rectangle]),
+				"export",
+			);
+			const tileCall = [blurTileCanvas, 0, 0, 60, 30, 20, 10, 60, 30];
+			expect(drawImageCalls(preview.context)).toContainEqual(tileCall);
+			expect(drawImageCalls(exported.context)).toContainEqual(tileCall);
+			// The supersampled overlay layer never receives the blur or ctx.filter.
+			expect(drawImageCalls(scratch.context)).not.toContainEqual(tileCall);
+			expect(scratch.context.filter).toBe("");
+			expect(exported.context.filter).toBe("");
+		});
+
+		it("keeps legacy blur without mode on the old filter path and order", async () => {
+			const r = await loadRenderer();
+			const canvas = createMockCanvas();
+			const image = createImage();
+			const legacy: ScreenshotAnnotation = {
+				id: "legacy",
+				type: "blur",
+				x: 20,
+				y: 10,
+				width: 60,
+				height: 30,
+			};
+			const filters: string[] = [];
+			canvas.context.drawImage.mockImplementation(() => filters.push(canvas.context.filter));
+			r.drawScreenshotDocument(
+				canvas as unknown as HTMLCanvasElement,
+				image,
+				documentWith([legacy]),
+			);
+			expect(r.getBlurTile).not.toHaveBeenCalled();
+			expect(canvas.context.rect).toHaveBeenCalledWith(20, 10, 60, 30);
+			expect(drawImageCalls(canvas.context)[1]).toEqual([image, 0, 0]);
+			expect(filters[1]).toBe("blur(14px)");
+		});
+
+		it("draws the tile on the offscreen card before the warp when tilted", async () => {
+			const r = await loadRenderer();
+			const card = createMockCanvas();
+			vi.stubGlobal("document", { createElement: vi.fn(() => card) });
+			const canvas = createMockCanvas();
+			const image = createImage();
+			r.drawScreenshotDocument(
+				canvas as unknown as HTMLCanvasElement,
+				image,
+				documentWith([rectangle, blur], { tilt: { x: 5, y: 25, z: 0 } }),
+			);
+			const calls = drawImageCalls(card.context);
+			expect(calls[0]).toEqual([image, 0, 0]);
+			expect(calls[1]).toEqual([blurTileCanvas, 0, 0, 60, 30, 20, 10, 60, 30]);
+			expect(card.context.strokeRect).toHaveBeenCalledWith(8, 9, 30, 18);
+			expect(canvas.context.drawImage).toHaveBeenCalledWith(warpedCanvas, 48, 48);
+			expect(drawImageCalls(canvas.context)).not.toContainEqual([
+				blurTileCanvas,
+				0,
+				0,
+				60,
+				30,
+				20,
+				10,
+				60,
+				30,
+			]);
+		});
+
+		it("scales the tile with the export supersample on the tilted card", async () => {
+			const r = await loadRenderer();
+			const scratch = createMockCanvas();
+			vi.stubGlobal("document", { createElement: vi.fn(() => scratch) });
+			const canvas = createMockCanvas();
+			r.drawScreenshotDocument(
+				canvas as unknown as HTMLCanvasElement,
+				createImage(),
+				documentWith([blur], { tilt: { x: 5, y: 25, z: 0 } }),
+				"export",
+			);
+			expect(scratch.context.setTransform).toHaveBeenCalledWith(4, 0, 0, 4, 0, 0);
+			expect(drawImageCalls(scratch.context)).toContainEqual([
+				blurTileCanvas,
+				0,
+				0,
+				60,
+				30,
+				20,
+				10,
+				60,
+				30,
+			]);
+		});
+
+		it("draws the tile inside the device screen at the placed image origin", async () => {
+			const r = await loadRenderer();
+			const canvas = createMockCanvas();
+			const image = createImage(1913, 1073);
+			const layout = computeDeviceLayout(1913, 1073, 48, { model: "macbook" });
+			const area = { ...blur, x: 100, y: 200, width: 300, height: 120 };
+			r.drawScreenshotDocument(
+				canvas as unknown as HTMLCanvasElement,
+				image,
+				{
+					...documentWith([area], {
+						device: { model: "macbook", contentMode: "fit", panX: 0, panY: 0 },
+					}),
+					source: { path: "image.png", width: 1913, height: 1073 },
+				},
+				"export",
+			);
+			expect(canvas.context.translate).toHaveBeenCalledWith(layout.imageX, layout.imageY);
+			expect(layout.placement.scale).toBe(1);
+			expect(drawImageCalls(canvas.context)).toContainEqual([
+				blurTileCanvas,
+				0,
+				0,
+				300,
+				120,
+				100,
+				200,
+				300,
+				120,
+			]);
+		});
+
+		it("previews a blur draft with the same tile and shape", async () => {
+			const r = await loadRenderer();
+			const canvas = createMockCanvas(296, 196);
+			r.drawScreenshotDraft(
+				canvas as unknown as HTMLCanvasElement,
+				{ ...blur, shape: "ellipse" },
+				createImage(),
+				48,
+			);
+			expect(canvas.context.translate).toHaveBeenCalledWith(48, 48);
+			expect(canvas.context.drawImage).toHaveBeenCalledWith(
+				blurTileCanvas,
+				0,
+				0,
+				60,
+				30,
+				20,
+				10,
+				60,
+				30,
+			);
+			expect(canvas.context.ellipse).toHaveBeenCalledWith(50, 25, 30, 15, 0, 0, Math.PI * 2);
+			expect(canvas.context.filter).toBe("");
 		});
 	});
 });

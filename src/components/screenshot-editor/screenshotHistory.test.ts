@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ScreenshotDocument } from "../../lib/tauriApi";
+import { blurControlSettings, DEFAULT_BLUR_SETTINGS, updateBlurAnnotation } from "./screenshotBlur";
 import { createScreenshotHistory, screenshotHistoryReducer } from "./screenshotHistory";
 
 const document = (): ScreenshotDocument => ({
@@ -116,5 +117,140 @@ describe("screenshotHistory", () => {
 		const loaded = screenshotHistoryReducer(newEdit, { type: "load", document: document() });
 		expect(loaded.past).toEqual([]);
 		expect(loaded.future).toEqual([]);
+	});
+
+	describe("blur level changes", () => {
+		const withBlurs = (): ScreenshotDocument => ({
+			...document(),
+			annotations: [
+				{
+					id: "new",
+					type: "blur",
+					x: 4,
+					y: 5,
+					width: 30,
+					height: 20,
+					mode: "pixelate",
+					strength: 12,
+					shape: "rect",
+				},
+				{ id: "legacy", type: "blur", x: 1, y: 1, width: 9, height: 9 },
+			],
+		});
+
+		it("records a whole slider drag as one undo step", () => {
+			let history = screenshotHistoryReducer(createScreenshotHistory(withBlurs()), {
+				type: "begin",
+			});
+			for (const strength of [8, 20, 500]) {
+				history = screenshotHistoryReducer(history, {
+					type: "preview",
+					update: updateBlurAnnotation("new", { strength }),
+				});
+			}
+			history = screenshotHistoryReducer(history, { type: "finish" });
+			expect(history.past).toHaveLength(1);
+			expect(history.current.annotations[0].strength).toBe(48);
+			const undone = screenshotHistoryReducer(history, { type: "undo" });
+			expect(undone.current.annotations[0].strength).toBe(12);
+			expect(
+				screenshotHistoryReducer(undone, { type: "redo" }).current.annotations[0].strength,
+			).toBe(48);
+		});
+
+		it("changes mode and shape while keeping the region geometry", () => {
+			const history = screenshotHistoryReducer(createScreenshotHistory(withBlurs()), {
+				type: "commit",
+				update: updateBlurAnnotation("new", { mode: "soft", shape: "ellipse" }),
+			});
+			expect(history.current.annotations[0]).toMatchObject({
+				x: 4,
+				y: 5,
+				width: 30,
+				height: 20,
+				mode: "soft",
+				shape: "ellipse",
+				strength: 12,
+			});
+			expect(history.past).toHaveLength(1);
+		});
+
+		it("edits only the selected region and keeps the other regions untouched", () => {
+			const doc = withBlurs();
+			doc.annotations.push({ ...doc.annotations[0], id: "other", x: 60 });
+			let history = screenshotHistoryReducer(createScreenshotHistory(doc), { type: "begin" });
+			history = screenshotHistoryReducer(history, {
+				type: "preview",
+				update: updateBlurAnnotation("other", { strength: 30 }),
+			});
+			history = screenshotHistoryReducer(history, { type: "finish" });
+			expect(history.current.annotations.map((item) => item.strength)).toEqual([
+				12,
+				undefined,
+				30,
+			]);
+			expect(history.current.annotations[0]).toBe(doc.annotations[0]);
+			expect(history.past).toHaveLength(1);
+			// Undo and redo bring the second drag back one step at a time.
+			let again = screenshotHistoryReducer(history, { type: "begin" });
+			again = screenshotHistoryReducer(again, {
+				type: "preview",
+				update: updateBlurAnnotation("other", { strength: 40 }),
+			});
+			again = screenshotHistoryReducer(again, { type: "finish" });
+			expect(again.past).toHaveLength(2);
+			const undone = screenshotHistoryReducer(again, { type: "undo" });
+			expect(undone.current.annotations[2].strength).toBe(30);
+			expect(
+				screenshotHistoryReducer(undone, { type: "redo" }).current.annotations[2].strength,
+			).toBe(40);
+		});
+
+		it("does not leave an undo step when the dragged value ends where it started", () => {
+			let history = screenshotHistoryReducer(createScreenshotHistory(withBlurs()), {
+				type: "begin",
+			});
+			for (const strength of [30, 12]) {
+				history = screenshotHistoryReducer(history, {
+					type: "preview",
+					update: updateBlurAnnotation("new", { strength }),
+				});
+			}
+			history = screenshotHistoryReducer(history, { type: "finish" });
+			expect(history.past).toHaveLength(0);
+		});
+
+		it("shows the selected region values in the controls, or the defaults without one", () => {
+			const [selected, legacy] = withBlurs().annotations;
+			expect(
+				blurControlSettings(
+					{ ...selected, strength: 30, mode: "soft", shape: "ellipse" },
+					DEFAULT_BLUR_SETTINGS,
+				),
+			).toEqual({ strength: 30, mode: "soft", shape: "ellipse" });
+			expect(blurControlSettings(null, DEFAULT_BLUR_SETTINGS)).toBe(DEFAULT_BLUR_SETTINGS);
+			expect(blurControlSettings(legacy, DEFAULT_BLUR_SETTINGS)).toEqual(
+				DEFAULT_BLUR_SETTINGS,
+			);
+		});
+
+		it("leaves legacy blur and missing selections out of the history", () => {
+			let history = createScreenshotHistory(withBlurs());
+			for (const id of ["legacy", "missing", null]) {
+				history = screenshotHistoryReducer(history, {
+					type: "commit",
+					update: updateBlurAnnotation(id, { strength: 40, mode: "soft" }),
+				});
+			}
+			expect(history.past).toHaveLength(0);
+			expect(history.current.annotations[1]).toEqual({
+				id: "legacy",
+				type: "blur",
+				x: 1,
+				y: 1,
+				width: 9,
+				height: 9,
+			});
+		});
 	});
 });

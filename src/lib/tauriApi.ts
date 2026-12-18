@@ -105,6 +105,11 @@ export type ScreenshotAnnotation = {
 	points?: Array<{ x: number; y: number }>;
 	text?: string;
 	color?: string;
+	/** Blur only. Regions without `mode` are legacy blurs and keep the old renderer. */
+	mode?: "pixelate" | "soft";
+	/** Blur cell size in source pixels, 6 to 48. */
+	strength?: number;
+	shape?: "rect" | "ellipse";
 };
 
 export type WebCaptureProfile = "desktop" | "iphone";

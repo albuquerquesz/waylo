@@ -72,6 +72,7 @@ Drag-and-drop timeline tools for zooms, trims, speed regions, annotations, extra
 - Copies the framed capture to the Wayland clipboard and shows a corner thumbnail that does not take focus. Edit opens the Screenshot Editor.
 - Screenshot Editor with annotations, gradients, 3D tilt, padding, and shadow
 - Autosave to a `.waylo.json` sidecar plus a composed `-edited.png`
+- Irreversible blur regions you can select, move and resize; share the `-edited.png`, not the original. See [blur regions](docs/screenshot-blur.md).
 - Pixel-perfect source composition with supersampled effects
 
 Web capture uses a separate temporary browser profile. Scroll, dismiss cookie banners, and return to Waylo to capture. Personal browser sessions are not imported. Only the visible viewport is captured; text size depends on the site's layout, while 2× density improves edge definition. See [web capture packaging and validation](docs/screenshot-web-capture.md).

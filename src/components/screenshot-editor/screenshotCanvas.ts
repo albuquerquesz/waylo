@@ -1,4 +1,5 @@
 import { getScreenshotBackgroundImage } from "./screenshotBackgrounds";
+import { getBlurTile, isTiledBlur, releaseBlurTiles } from "./screenshotBlur";
 import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
 import {
 	computeDeviceLayout,
@@ -37,6 +38,7 @@ export function releaseScreenshotScratchCanvases() {
 		canvas.width = 0;
 		canvas.height = 0;
 	}
+	releaseBlurTiles();
 }
 
 function exportSupersample(width: number, height: number): number {
@@ -61,6 +63,65 @@ function bounds(annotation: ScreenshotAnnotation) {
 		width: Math.abs(annotation.width),
 		height: Math.abs(annotation.height),
 	};
+}
+
+// New blur regions are painted from the shared tile right after the base image.
+function overlayAnnotations(annotations: ScreenshotAnnotation[]) {
+	return annotations.filter((annotation) => !isTiledBlur(annotation));
+}
+
+/** Paints one new-style blur region; `ctx` is already in source pixel coordinates. */
+function paintBlurRegion(
+	ctx: CanvasRenderingContext2D,
+	annotation: ScreenshotAnnotation,
+	image: HTMLImageElement,
+) {
+	const tile = getBlurTile(image, annotation);
+	if (!tile) return;
+	const { x, y, width, height } = tile.region;
+	ctx.save();
+	// The region is already clamped to the image, so this also bounds the ellipse.
+	ctx.beginPath();
+	ctx.rect(x, y, width, height);
+	ctx.clip();
+	if (annotation.shape === "ellipse") {
+		const area = bounds(annotation);
+		ctx.beginPath();
+		ctx.ellipse(
+			area.x + area.width / 2,
+			area.y + area.height / 2,
+			area.width / 2,
+			area.height / 2,
+			0,
+			0,
+			Math.PI * 2,
+		);
+		ctx.clip();
+	}
+	ctx.imageSmoothingEnabled = false;
+	ctx.drawImage(tile.canvas, 0, 0, width, height, x, y, width, height);
+	ctx.restore();
+}
+
+/**
+ * Paints every new-style blur region at the image origin (`offsetX`, `offsetY`, `scale`).
+ * Shared by the flat, tilt and device paths so preview and export use the same tile pixels.
+ */
+function paintBlurRegions(
+	ctx: CanvasRenderingContext2D,
+	annotations: ScreenshotAnnotation[],
+	image: HTMLImageElement,
+	offsetX: number,
+	offsetY: number,
+	scale = 1,
+) {
+	const regions = annotations.filter(isTiledBlur);
+	if (regions.length === 0) return;
+	ctx.save();
+	ctx.translate(offsetX, offsetY);
+	if (scale !== 1) ctx.scale(scale, scale);
+	for (const annotation of regions) paintBlurRegion(ctx, annotation, image);
+	ctx.restore();
 }
 
 export function drawScreenshotAnnotation(
@@ -151,6 +212,10 @@ function paintAnnotation(
 			break;
 		}
 		case "blur": {
+			if (isTiledBlur(annotation)) {
+				paintBlurRegion(ctx, annotation, image);
+				break;
+			}
 			const area = bounds(annotation);
 			if (area.width === 0 || area.height === 0) break;
 			ctx.beginPath();
@@ -241,7 +306,15 @@ function paintDeviceContent(
 		Math.round(layout.placement.width),
 		Math.round(layout.placement.height),
 	);
-	for (const annotation of document.annotations) {
+	paintBlurRegions(
+		ctx,
+		document.annotations,
+		image,
+		layout.imageX,
+		layout.imageY,
+		layout.placement.scale,
+	);
+	for (const annotation of overlayAnnotations(document.annotations)) {
 		drawAnnotationInDeviceLayout(ctx, annotation, image, layout);
 	}
 	ctx.restore();
@@ -391,9 +464,11 @@ export function drawScreenshotDocument(
 		ctx.clip();
 		ctx.imageSmoothingEnabled = false;
 		ctx.drawImage(image, padding, padding);
+		paintBlurRegions(ctx, document.annotations, image, padding, padding);
 		ctx.restore();
 
-		if (renderScale > 1 && document.annotations.length > 0) {
+		const overlays = overlayAnnotations(document.annotations);
+		if (renderScale > 1 && overlays.length > 0) {
 			annotationCanvas = scratchCanvas(
 				annotationCanvas,
 				width * renderScale,
@@ -406,12 +481,12 @@ export function drawScreenshotDocument(
 			annotationCtx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
 			annotationCtx.imageSmoothingEnabled = true;
 			annotationCtx.imageSmoothingQuality = "high";
-			for (const annotation of document.annotations) {
+			for (const annotation of overlays) {
 				drawScreenshotAnnotation(annotationCtx, annotation, image, padding);
 			}
 			compositeDownsampled(ctx, annotationCanvas, width, height);
 		} else {
-			for (const annotation of document.annotations) {
+			for (const annotation of overlays) {
 				drawScreenshotAnnotation(ctx, annotation, image, padding);
 			}
 		}
@@ -444,8 +519,9 @@ export function drawScreenshotDocument(
 	cardCtx.clip();
 	cardCtx.imageSmoothingEnabled = false;
 	cardCtx.drawImage(image, 0, 0);
+	paintBlurRegions(cardCtx, document.annotations, image, 0, 0);
 	cardCtx.restore();
-	for (const annotation of document.annotations) {
+	for (const annotation of overlayAnnotations(document.annotations)) {
 		drawScreenshotAnnotation(cardCtx, annotation, image, 0);
 	}
 	cardCtx.setTransform(1, 0, 0, 1, 0, 0);

@@ -30,6 +30,39 @@ import {
 	screenshotBackgroundLoadUrl,
 } from "./screenshotBackgrounds";
 import {
+	BLUR_LOW_STRENGTH_BELOW,
+	BLUR_STRENGTH_MAX,
+	BLUR_STRENGTH_MIN,
+	type BlurMode,
+	type BlurRegion,
+	type BlurSettings,
+	type BlurShape,
+	blurControlSettings,
+	normalizeBlurRegion,
+	parseBlurSettings,
+	releaseBlurTiles,
+	releaseBlurTilesFor,
+	updateBlurAnnotation,
+} from "./screenshotBlur";
+import {
+	BLUR_HANDLE_DRAW_PX,
+	BLUR_HANDLE_HIT_PX,
+	BLUR_HIT_TOLERANCE_PX,
+	type BlurHandle,
+	type BlurSelectionView,
+	blurRegionOf,
+	centeredBlurRegion,
+	cursorForBlurHandle,
+	drawBlurSelection,
+	findTiledBlur,
+	hitTestBlurHandle,
+	hitTestBlurRegions,
+	moveBlurRegion,
+	removeBlurRegion,
+	resizeBlurRegion,
+	setBlurRegion,
+} from "./screenshotBlurSelection";
+import {
 	canvasSizeForDocument,
 	drawScreenshotDocument,
 	drawScreenshotDraft,
@@ -69,6 +102,18 @@ type DrawingGesture = {
 	end: ScreenshotPoint;
 	points: ScreenshotPoint[];
 	color: string;
+	blur: BlurSettings;
+};
+
+/** Dragging an existing blur region. Lives in a ref: it is view state, not document state. */
+type BlurEditGesture = {
+	pointerId: number;
+	id: string;
+	start: ScreenshotPoint;
+	region: BlurRegion;
+	shape: BlurShape | undefined;
+	/** Set when a resize handle was pressed; otherwise the gesture moves the region. */
+	handle?: BlurHandle;
 };
 
 type PanGesture = {
@@ -115,7 +160,57 @@ function withDevice(device: ScreenshotDevice | null) {
 	});
 }
 
-function gestureAnnotation(gesture: DrawingGesture, id: string): ScreenshotAnnotation {
+const BLUR_SETTINGS_KEY = "waylo.screenshot.blurSettings";
+const BLUR_MODES: Array<{ id: BlurMode; labelKey: string }> = [
+	{ id: "pixelate", labelKey: "screenshot.blurModePixelate" },
+	{ id: "soft", labelKey: "screenshot.blurModeSoft" },
+];
+const BLUR_SHAPES: Array<{ id: BlurShape; labelKey: string }> = [
+	{ id: "rect", labelKey: "screenshot.blurShapeRect" },
+	{ id: "ellipse", labelKey: "screenshot.blurShapeEllipse" },
+];
+
+function loadBlurSettings(): BlurSettings {
+	try {
+		return parseBlurSettings(window.localStorage.getItem(BLUR_SETTINGS_KEY));
+	} catch {
+		return parseBlurSettings(null);
+	}
+}
+
+function saveBlurSettings(settings: BlurSettings) {
+	try {
+		window.localStorage.setItem(BLUR_SETTINGS_KEY, JSON.stringify(settings));
+	} catch {
+		/* the last used level is a convenience only */
+	}
+}
+
+function gestureAnnotation(
+	gesture: DrawingGesture,
+	id: string,
+	imageSize?: { width: number; height: number },
+): ScreenshotAnnotation {
+	if (gesture.type === "blur") {
+		const area = {
+			x: gesture.start.x,
+			y: gesture.start.y,
+			width: gesture.end.x - gesture.start.x,
+			height: gesture.end.y - gesture.start.y,
+		};
+		// New regions are stored inside the image as whole pixels, like the renderer draws them.
+		const region = imageSize
+			? normalizeBlurRegion(area, imageSize.width, imageSize.height)
+			: null;
+		return {
+			id,
+			type: "blur",
+			...(region ?? area),
+			mode: gesture.blur.mode,
+			strength: gesture.blur.strength,
+			shape: gesture.blur.shape,
+		};
+	}
 	return {
 		id,
 		type: gesture.type,
@@ -140,6 +235,26 @@ function isEditableTarget(target: EventTarget | null): boolean {
 	);
 }
 
+/** Keys that belong to focused form controls (sliders, selects, text fields) are never stolen. */
+function isFormControlTarget(target: EventTarget | null): boolean {
+	return (
+		isEditableTarget(target) ||
+		target instanceof HTMLInputElement ||
+		target instanceof HTMLSelectElement ||
+		target instanceof HTMLTextAreaElement
+	);
+}
+
+const NUDGE_KEYS: Record<string, [number, number]> = {
+	ArrowLeft: [-1, 0],
+	ArrowRight: [1, 0],
+	ArrowUp: [0, -1],
+	ArrowDown: [0, 1],
+};
+const BLUR_NEW_REGION_MIN = 48;
+const NUDGE_STEP = 1;
+const NUDGE_STEP_LARGE = 10;
+
 export default function ScreenshotEditor() {
 	const imagePath = new URLSearchParams(window.location.search).get("imagePath") || "";
 	const sidecarPath = imagePath.replace(/\.png$/i, ".waylo.json");
@@ -153,6 +268,18 @@ export default function ScreenshotEditor() {
 	const [tool, setTool] = useState<Tool>("select");
 	const [color, setColor] = useState(COLORS[0]);
 	const [colorOpen, setColorOpen] = useState(false);
+	const [blurSettings, setBlurSettings] = useState(loadBlurSettings);
+	const blurSettingsRef = useRef(blurSettings);
+	blurSettingsRef.current = blurSettings;
+	// Selection is view state: it never enters the document or the undo history.
+	const [selectedBlurState, setSelectedBlurState] = useState<string | null>(null);
+	const selectedBlur = findTiledBlur(document.annotations, selectedBlurState);
+	const selectedBlurId = selectedBlur?.id ?? null;
+	const [hoverCursor, setHoverCursor] = useState("");
+	// Undo, redo, delete or a reload can remove the selected region; never keep a stale id.
+	useEffect(() => {
+		if (selectedBlurState && !selectedBlur) setSelectedBlurState(null);
+	}, [selectedBlurState, selectedBlur]);
 	const [imageUrl, setImageUrl] = useState("");
 	const [imageReady, setImageReady] = useState(false);
 	const [message, setMessage] = useState("");
@@ -165,6 +292,11 @@ export default function ScreenshotEditor() {
 	const imageRef = useRef<HTMLImageElement>(null);
 	const gestureRef = useRef<DrawingGesture | null>(null);
 	const panGestureRef = useRef<PanGesture | null>(null);
+	const blurEditRef = useRef<BlurEditGesture | null>(null);
+	const selectionRef = useRef<{ region: BlurRegion; shape: BlurShape | undefined } | null>(null);
+	const displayScaleRef = useRef(1);
+	const blurKeyRef = useRef<((event: KeyboardEvent) => void) | null>(null);
+	const nudgingRef = useRef(false);
 	const [isPanning, setIsPanning] = useState(false);
 	const previewFrameRef = useRef<number | null>(null);
 	const paddingRef = useRef(document.frame.padding);
@@ -175,6 +307,7 @@ export default function ScreenshotEditor() {
 	const tiltRef = useRef(tilt);
 	tiltRef.current = tilt;
 	const inverseTiltRef = useRef<Homography | null>(null);
+	const forwardTiltRef = useRef<Homography | null>(null);
 	const lastSavedRef = useRef<ScreenshotDocument | null>(null);
 	const [renderedDocument, setRenderedDocument] = useState<ScreenshotDocument | null>(null);
 	const [busy, setBusy] = useState(false);
@@ -207,35 +340,63 @@ export default function ScreenshotEditor() {
 		};
 	}, [backgroundSrc, imagePath]);
 
+	// Gesture draft plus the blur selection outline, both on the throwaway preview layer.
+	const paintPreview = useCallback(() => {
+		const canvas = previewRef.current;
+		const image = imageRef.current;
+		if (!canvas || !image) return;
+		const gesture = gestureRef.current;
+		drawScreenshotDraft(
+			canvas,
+			gesture
+				? gestureAnnotation(gesture, "preview", {
+						width: image.naturalWidth,
+						height: image.naturalHeight,
+					})
+				: null,
+			image,
+			paddingRef.current,
+			tiltRef.current,
+			layoutRef.current,
+		);
+		const selection = selectionRef.current;
+		const ctx = canvas.getContext("2d");
+		if (!selection || !ctx || displayScaleRef.current <= 0) return;
+		const unit = 1 / displayScaleRef.current;
+		const view: BlurSelectionView = {
+			padding: paddingRef.current,
+			layout: layoutRef.current,
+			tilt: forwardTiltRef.current,
+		};
+		drawBlurSelection(
+			ctx,
+			selection.region,
+			selection.shape,
+			view,
+			BLUR_HANDLE_DRAW_PX * unit,
+			1.5 * unit,
+		);
+	}, []);
+
 	const clearPreview = useCallback(() => {
 		if (previewFrameRef.current !== null) {
 			window.cancelAnimationFrame(previewFrameRef.current);
 			previewFrameRef.current = null;
 		}
-		const canvas = previewRef.current;
-		const image = imageRef.current;
-		if (canvas && image)
-			drawScreenshotDraft(
-				canvas,
-				null,
-				image,
-				paddingRef.current,
-				tiltRef.current,
-				layoutRef.current,
-			);
-	}, []);
+		paintPreview();
+	}, [paintPreview]);
 
 	const cancelDrawing = useCallback(() => {
 		const gesture = gestureRef.current;
 		const pan = panGestureRef.current;
+		const edit = blurEditRef.current;
 		gestureRef.current = null;
 		panGestureRef.current = null;
-		if (pan) {
-			dispatch({ type: "cancel" });
-			setIsPanning(false);
-		}
+		blurEditRef.current = null;
+		if (pan || edit) dispatch({ type: "cancel" });
+		if (pan) setIsPanning(false);
 		const canvas = previewRef.current;
-		const pointerId = gesture?.pointerId ?? pan?.pointerId;
+		const pointerId = gesture?.pointerId ?? pan?.pointerId ?? edit?.pointerId;
 		if (pointerId !== undefined && canvas?.hasPointerCapture(pointerId)) {
 			canvas.releasePointerCapture(pointerId);
 		}
@@ -246,20 +407,9 @@ export default function ScreenshotEditor() {
 		if (previewFrameRef.current !== null) return;
 		previewFrameRef.current = window.requestAnimationFrame(() => {
 			previewFrameRef.current = null;
-			const canvas = previewRef.current;
-			const image = imageRef.current;
-			if (!canvas || !image) return;
-			const gesture = gestureRef.current;
-			drawScreenshotDraft(
-				canvas,
-				gesture ? gestureAnnotation(gesture, "preview") : null,
-				image,
-				paddingRef.current,
-				tiltRef.current,
-				layoutRef.current,
-			);
+			paintPreview();
 		});
-	}, []);
+	}, [paintPreview]);
 
 	useEffect(() => {
 		if (!device) return;
@@ -303,6 +453,8 @@ export default function ScreenshotEditor() {
 		};
 	}, [imagePath, sidecarPath, cancelDrawing]);
 
+	useEffect(() => releaseBlurTiles, []);
+
 	// biome-ignore lint/correctness/useExhaustiveDependencies: epochs redraw asynchronously loaded canvas assets.
 	useEffect(() => {
 		const base = canvasRef.current;
@@ -323,10 +475,10 @@ export default function ScreenshotEditor() {
 			drawScreenshotDocument(base, image, document);
 			if (preview.width !== base.width) preview.width = base.width;
 			if (preview.height !== base.height) preview.height = base.height;
-			if (gestureRef.current) schedulePreview();
+			paintPreview();
 		});
 		return () => window.cancelAnimationFrame(frame);
-	}, [document, imageReady, schedulePreview, chromeEpoch, backgroundEpoch]);
+	}, [document, imageReady, paintPreview, chromeEpoch, backgroundEpoch]);
 
 	const editing = history.transactionStart !== null;
 	// biome-ignore lint/correctness/useExhaustiveDependencies: saveEpoch rechecks the saved-document ref after a stale asynchronous write.
@@ -351,12 +503,16 @@ export default function ScreenshotEditor() {
 
 	useEffect(() => {
 		const handleKeyDown = (event: KeyboardEvent) => {
-			if (event.key === "Escape" && (gestureRef.current || panGestureRef.current)) {
+			if (
+				event.key === "Escape" &&
+				(gestureRef.current || panGestureRef.current || blurEditRef.current)
+			) {
 				event.preventDefault();
 				cancelDrawing();
 				return;
 			}
 			if (isEditableTarget(event.target) || event.altKey) return;
+			blurKeyRef.current?.(event);
 			const primary = event.ctrlKey !== event.metaKey;
 			if (!primary) return;
 			const key = event.key.toLowerCase();
@@ -373,9 +529,101 @@ export default function ScreenshotEditor() {
 				dispatch({ type: "redo" });
 			}
 		};
+		// A burst of arrow key repeats is one undo step: it ends when the key is released.
+		const endNudge = () => {
+			if (!nudgingRef.current) return;
+			nudgingRef.current = false;
+			dispatch({ type: "finish" });
+		};
+		const handleKeyUp = (event: KeyboardEvent) => {
+			if (event.key in NUDGE_KEYS) endNudge();
+		};
 		window.addEventListener("keydown", handleKeyDown);
-		return () => window.removeEventListener("keydown", handleKeyDown);
+		window.addEventListener("keyup", handleKeyUp);
+		window.addEventListener("blur", endNudge);
+		return () => {
+			window.removeEventListener("keydown", handleKeyDown);
+			window.removeEventListener("keyup", handleKeyUp);
+			window.removeEventListener("blur", endNudge);
+		};
 	}, [cancelDrawing]);
+
+	const selectBlur = (id: string | null) => {
+		if (id === selectedBlurId) return;
+		setSelectedBlurState(id);
+		const selectedText = t("screenshot.blurRegionSelected");
+		// The selection message goes away with the selection; other messages stay.
+		setMessage((current) => (id ? selectedText : current === selectedText ? "" : current));
+	};
+
+	// Keyboard actions on the selected region; refreshed every render so it sees current state.
+	blurKeyRef.current = (event) => {
+		if (isFormControlTarget(event.target) || event.ctrlKey || event.metaKey) return;
+		if (gestureRef.current || panGestureRef.current || blurEditRef.current) return;
+		const image = imageRef.current;
+		const target = selectedBlur;
+		if (!target || !image || !imageReady) return;
+		if (event.key === "Escape") {
+			event.preventDefault();
+			selectBlur(null);
+		} else if (event.key === "Delete" || event.key === "Backspace") {
+			event.preventDefault();
+			dispatch({ type: "commit", update: removeBlurRegion(target.id) });
+			setSelectedBlurState(null);
+			setMessage(t("screenshot.blurRegionDeleted"));
+		} else if (event.key in NUDGE_KEYS) {
+			event.preventDefault();
+			const [x, y] = NUDGE_KEYS[event.key];
+			const step = event.shiftKey ? NUDGE_STEP_LARGE : NUDGE_STEP;
+			nudgingRef.current = true;
+			dispatch({ type: "begin" });
+			dispatch({
+				type: "preview",
+				update: (current) => {
+					const region = findTiledBlur(current.annotations, target.id);
+					if (!region) return current;
+					return setBlurRegion(
+						target.id,
+						moveBlurRegion(
+							blurRegionOf(region),
+							x * step,
+							y * step,
+							image.naturalWidth,
+							image.naturalHeight,
+						),
+					)(current);
+				},
+			});
+		}
+	};
+
+	const addBlurRegion = () => {
+		const image = imageRef.current;
+		if (!image || !imageReady) return;
+		cancelDrawing();
+		const region = centeredBlurRegion(image.naturalWidth, image.naturalHeight, {
+			width: Math.max(BLUR_NEW_REGION_MIN, Math.round(image.naturalWidth * 0.3)),
+			height: Math.max(BLUR_NEW_REGION_MIN, Math.round(image.naturalHeight * 0.2)),
+		});
+		if (!region) return;
+		const annotation: ScreenshotAnnotation = {
+			id: crypto.randomUUID(),
+			type: "blur",
+			...region,
+			mode: blurSettings.mode,
+			strength: blurSettings.strength,
+			shape: blurSettings.shape,
+		};
+		dispatch({
+			type: "commit",
+			update: (current) => ({
+				...current,
+				annotations: [...current.annotations, annotation],
+			}),
+		});
+		setSelectedBlurState(annotation.id);
+		setMessage(t("screenshot.blurRegionAdded"));
+	};
 
 	const canvasPointFromEvent = (event: ReactPointerEvent<HTMLCanvasElement>) => {
 		const canvas = event.currentTarget;
@@ -418,8 +666,110 @@ export default function ScreenshotEditor() {
 		return inverse ? applyHomography(inverse, point) : point;
 	};
 
+	/** Source pixels per screen pixel, so hit areas keep the same on screen size at any zoom. */
+	const sourcePerScreenPixel = () => {
+		const scale = displayScaleRef.current * (layoutRef.current?.placement.scale ?? 1);
+		return scale > 0 ? 1 / scale : 1;
+	};
+
+	/** Resize handle of the selected region under the pointer (handles may sit just outside it). */
+	const blurHandleFromEvent = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+		const current = findTiledBlur(document.annotations, selectedBlurId);
+		if (!current) return null;
+		const point = pointFromEvent(event);
+		const handle = hitTestBlurHandle(
+			blurRegionOf(current),
+			point,
+			BLUR_HANDLE_HIT_PX * sourcePerScreenPixel(),
+		);
+		return handle ? { handle, point, annotation: current } : null;
+	};
+
+	/** Existing new-style region under the pointer, or null (also null outside a device screen). */
+	const blurHitFromEvent = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+		const layout = layoutRef.current;
+		if (layout) {
+			const at = devicePointFromEvent(event);
+			if (
+				at.x < layout.screenX ||
+				at.x > layout.screenX + layout.screenWidth ||
+				at.y < layout.screenY ||
+				at.y > layout.screenY + layout.screenHeight
+			)
+				return null;
+		}
+		const point = pointFromEvent(event);
+		const tolerance = BLUR_HIT_TOLERANCE_PX * sourcePerScreenPixel();
+		const current = findTiledBlur(document.annotations, selectedBlurId);
+		// A selected region keeps priority when regions overlap.
+		if (current && hitTestBlurRegions([current], point, tolerance)) {
+			return { id: current.id, point };
+		}
+		const id = hitTestBlurRegions(document.annotations, point, tolerance);
+		return id ? { id, point } : null;
+	};
+
+	// Returns true when the press started a resize or a move of an existing blur region.
+	const beginBlurEdit = (event: ReactPointerEvent<HTMLCanvasElement>): boolean => {
+		const grabbed = blurHandleFromEvent(event);
+		const hit = grabbed ? null : blurHitFromEvent(event);
+		const target = grabbed
+			? { annotation: grabbed.annotation, point: grabbed.point }
+			: hit
+				? { annotation: findTiledBlur(document.annotations, hit.id), point: hit.point }
+				: null;
+		if (!target?.annotation) {
+			selectBlur(null);
+			return false;
+		}
+		selectBlur(target.annotation.id);
+		blurEditRef.current = {
+			pointerId: event.pointerId,
+			id: target.annotation.id,
+			start: target.point,
+			region: blurRegionOf(target.annotation),
+			shape: target.annotation.shape,
+			handle: grabbed?.handle,
+		};
+		dispatch({ type: "begin" });
+		event.currentTarget.setPointerCapture(event.pointerId);
+		return true;
+	};
+
+	const updateBlurEdit = (event: ReactPointerEvent<HTMLCanvasElement>, edit: BlurEditGesture) => {
+		const image = imageRef.current;
+		if (!image) return;
+		const point = pointFromEvent(event);
+		const deltaX = point.x - edit.start.x;
+		const deltaY = point.y - edit.start.y;
+		const region = edit.handle
+			? resizeBlurRegion(
+					edit.region,
+					edit.handle,
+					deltaX,
+					deltaY,
+					image.naturalWidth,
+					image.naturalHeight,
+					event.shiftKey && edit.shape === "ellipse",
+				)
+			: moveBlurRegion(edit.region, deltaX, deltaY, image.naturalWidth, image.naturalHeight);
+		dispatch({ type: "preview", update: setBlurRegion(edit.id, region) });
+	};
+
+	const updateHoverCursor = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+		if (tool !== "select" && tool !== "blur") {
+			setHoverCursor("");
+			return;
+		}
+		const grabbed = blurHandleFromEvent(event);
+		setHoverCursor(
+			grabbed ? cursorForBlurHandle(grabbed.handle) : blurHitFromEvent(event) ? "move" : "",
+		);
+	};
+
 	const pointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
 		if (!imageReady || event.button !== 0) return;
+		if ((tool === "select" || tool === "blur") && beginBlurEdit(event)) return;
 		if (tool === "select") {
 			const layout = layoutRef.current;
 			if (!layout || !device) return;
@@ -468,6 +818,7 @@ export default function ScreenshotEditor() {
 			end: point,
 			points: [point],
 			color,
+			blur: blurSettingsRef.current,
 		};
 		event.currentTarget.setPointerCapture(event.pointerId);
 		schedulePreview();
@@ -498,6 +849,12 @@ export default function ScreenshotEditor() {
 	};
 
 	const pointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+		const edit = blurEditRef.current;
+		if (edit?.pointerId === event.pointerId) {
+			updateBlurEdit(event, edit);
+			return;
+		}
+		if (!edit && !gestureRef.current && !panGestureRef.current) updateHoverCursor(event);
 		const pan = panGestureRef.current;
 		if (pan?.pointerId === event.pointerId) {
 			updatePan(event, pan);
@@ -517,6 +874,16 @@ export default function ScreenshotEditor() {
 	};
 
 	const pointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+		const edit = blurEditRef.current;
+		if (edit?.pointerId === event.pointerId) {
+			updateBlurEdit(event, edit);
+			blurEditRef.current = null;
+			dispatch({ type: "finish" });
+			if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+				event.currentTarget.releasePointerCapture(event.pointerId);
+			}
+			return;
+		}
 		const pan = panGestureRef.current;
 		if (pan?.pointerId === event.pointerId) {
 			updatePan(event, pan);
@@ -538,11 +905,20 @@ export default function ScreenshotEditor() {
 				gesture.points.push(end);
 			}
 		}
-		const annotation = gestureAnnotation(gesture, crypto.randomUUID());
+		const image = imageRef.current;
+		const annotation = gestureAnnotation(
+			gesture,
+			crypto.randomUUID(),
+			image ? { width: image.naturalWidth, height: image.naturalHeight } : undefined,
+		);
 		cancelDrawing();
 		const isStroke = gesture.type === "pen" || gesture.type === "highlighter";
 		const isArrow = gesture.type === "arrow";
-		if (
+		if (gesture.type === "blur") {
+			// The annotation is already clamped and rounded; regions that vanish are dropped.
+			if (!image || !normalizeBlurRegion(annotation, image.naturalWidth, image.naturalHeight))
+				return;
+		} else if (
 			!isStroke &&
 			!isArrow &&
 			(Math.abs(annotation.width) < 2 || Math.abs(annotation.height) < 2)
@@ -613,6 +989,19 @@ export default function ScreenshotEditor() {
 			setBusy(false);
 		}
 	};
+	// With a region selected the controls edit only that region, through the history so a slider
+	// drag is one undo step. With nothing selected they set the defaults for new regions, which
+	// persist as UI state and never enter the document or the undo history.
+	const changeBlurSettings = (patch: Partial<BlurSettings>, mode: "preview" | "commit") => {
+		if (selectedBlurId) {
+			dispatch({ type: mode, update: updateBlurAnnotation(selectedBlurId, patch) });
+			return;
+		}
+		const next = parseBlurSettings(JSON.stringify({ ...blurSettings, ...patch }));
+		setBlurSettings(next);
+		saveBlurSettings(next);
+	};
+	const shownBlur = blurControlSettings(selectedBlur, blurSettings);
 	const save = () => renderAndPersist(null, t("screenshot.saved"));
 	const saveRef = useRef(save);
 	saveRef.current = save;
@@ -631,12 +1020,19 @@ export default function ScreenshotEditor() {
 		const layout = computeDeviceLayout(imageWidth, imageHeight, document.frame.padding, device);
 		return { width: layout.deviceWidth, height: layout.deviceHeight };
 	}, [imageWidth, imageHeight, device, document.frame.padding]);
-	inverseTiltRef.current = useMemo(() => {
+	const tiltTransforms = useMemo(() => {
 		const angles = { x: tiltX, y: tiltY, z: tiltZ };
 		if (!warpSize || isFlatTilt(angles)) return null;
 		const quad = tiltQuad(warpSize.width, warpSize.height, angles);
-		return invertHomography(homographyFromRect(warpSize.width, warpSize.height, quad));
+		const forward = homographyFromRect(warpSize.width, warpSize.height, quad);
+		return { forward, inverse: invertHomography(forward) };
 	}, [warpSize, tiltX, tiltY, tiltZ]);
+	inverseTiltRef.current = tiltTransforms?.inverse ?? null;
+	forwardTiltRef.current = tiltTransforms?.forward ?? null;
+	selectionRef.current =
+		selectedBlur && (tool === "select" || tool === "blur")
+			? { region: blurRegionOf(selectedBlur), shape: selectedBlur.shape }
+			: null;
 	const size =
 		imageReady && imageRef.current
 			? canvasSizeForDocument(imageRef.current, document)
@@ -654,6 +1050,13 @@ export default function ScreenshotEditor() {
 		contentWidth,
 		contentHeight,
 	} = useScreenshotViewport(canvasWidth, canvasHeight, cancelDrawing);
+	displayScaleRef.current = displayScale;
+
+	// Selection outline and handles follow zoom, tool and document changes on the preview layer.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: these values are read from refs inside the paint.
+	useEffect(() => {
+		if (imageReady) schedulePreview();
+	}, [imageReady, schedulePreview, document, selectedBlurId, tool, displayScale]);
 
 	return (
 		<main className="flex h-full flex-col bg-[hsl(var(--editor-bg))] text-foreground">
@@ -676,6 +1079,8 @@ export default function ScreenshotEditor() {
 								onClick={() => {
 									cancelDrawing();
 									setTool(id);
+									if (id !== "select" && id !== "blur")
+										setSelectedBlurState(null);
 								}}
 								aria-label={label}
 								aria-pressed={tool === id}
@@ -833,8 +1238,10 @@ export default function ScreenshotEditor() {
 							onPointerDown={pointerDown}
 							onPointerMove={pointerMove}
 							onPointerUp={pointerUp}
+							onPointerLeave={() => setHoverCursor("")}
 							onPointerCancel={cancelDrawing}
 							onLostPointerCapture={cancelDrawing}
+							style={hoverCursor ? { cursor: hoverCursor } : undefined}
 							aria-label={t("screenshot.canvasLabel")}
 							title={
 								tool === "select" && device
@@ -845,6 +1252,74 @@ export default function ScreenshotEditor() {
 					</div>
 				</div>
 			</section>
+			{(tool === "blur" || selectedBlur) && (
+				<div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-white/10 bg-[hsl(var(--editor-panel))] px-4 py-2 text-xs text-white/65">
+					<label className="flex items-center gap-2">
+						{t("screenshot.blurLevel")}
+						<input
+							type="range"
+							min={BLUR_STRENGTH_MIN}
+							max={BLUR_STRENGTH_MAX}
+							step="1"
+							value={shownBlur.strength}
+							aria-label={t("screenshot.blurLevel")}
+							onPointerDown={() => dispatch({ type: "begin" })}
+							onChange={(event) =>
+								changeBlurSettings(
+									{ strength: Number(event.target.value) },
+									"preview",
+								)
+							}
+							onPointerUp={() => dispatch({ type: "finish" })}
+							onPointerCancel={() => dispatch({ type: "finish" })}
+							onBlur={() => dispatch({ type: "finish" })}
+							onKeyUp={() => dispatch({ type: "finish" })}
+							className="w-32 accent-blue-500"
+						/>
+						<span className="w-6 tabular-nums text-white/80">{shownBlur.strength}</span>
+					</label>
+					{(
+						[
+							["screenshot.blurMode", BLUR_MODES, shownBlur.mode, "mode"],
+							["screenshot.blurShape", BLUR_SHAPES, shownBlur.shape, "shape"],
+						] as const
+					).map(([labelKey, options, current, field]) => (
+						<div
+							key={field}
+							role="group"
+							aria-label={t(labelKey)}
+							className="flex shrink-0 items-center gap-1"
+						>
+							{options.map((option) => (
+								<button
+									key={option.id}
+									type="button"
+									aria-pressed={current === option.id}
+									onClick={() =>
+										changeBlurSettings({ [field]: option.id }, "commit")
+									}
+									className={`rounded-md px-2.5 py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 ${current === option.id ? "bg-blue-500/20 text-blue-300 ring-1 ring-blue-400/60" : "bg-white/5 text-white/70 hover:bg-white/10 hover:text-white"}`}
+								>
+									{t(option.labelKey)}
+								</button>
+							))}
+						</div>
+					))}
+					<button
+						type="button"
+						onClick={addBlurRegion}
+						disabled={!imageReady}
+						className="rounded-md bg-white/5 px-2.5 py-1.5 text-white/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 disabled:opacity-40"
+					>
+						{t("screenshot.blurAddRegion")}
+					</button>
+					{shownBlur.strength < BLUR_LOW_STRENGTH_BELOW && (
+						<span role="status" className="text-amber-300/90">
+							{t("screenshot.blurLowLevelHint")}
+						</span>
+					)}
+				</div>
+			)}
 			<div className="flex shrink-0 items-center gap-3 border-t border-white/10 bg-[hsl(var(--editor-panel))] px-4 py-2 text-xs text-white/65">
 				<label className="flex items-center gap-2">
 					{t("screenshot.background")}
@@ -962,7 +1437,10 @@ export default function ScreenshotEditor() {
 			</div>
 			<footer className="flex min-h-10 shrink-0 items-center gap-3 border-t border-white/10 px-4 py-1 text-xs text-white/50">
 				<span className="min-w-0 flex-1 truncate">
-					{message && `${message} · `}
+					<span role="status" aria-live="polite">
+						{message}
+					</span>
+					{message && " · "}
 					{tool === "select" && device
 						? t("screenshot.repositionHint")
 						: `${t("screenshot.tool")}: ${activeToolLabel}`}
@@ -996,7 +1474,11 @@ export default function ScreenshotEditor() {
 					ref={imageRef}
 					crossOrigin="anonymous"
 					src={imageUrl}
-					onLoad={() => setImageReady(true)}
+					onLoad={(event) => {
+						// Tiles of a previous capture must not outlive its pixels.
+						releaseBlurTilesFor(event.currentTarget);
+						setImageReady(true);
+					}}
 					onError={() => setMessage(t("screenshot.loadError"))}
 					alt=""
 					className="hidden"
