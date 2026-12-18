@@ -63,16 +63,12 @@ function getBundledWallpaperFileName(value: string) {
 
 export async function resolveAvailableWallpaperPath(wallpaper: string): Promise<string> {
 	const bundledFileName = getBundledWallpaperFileName(wallpaper);
-	if (
-		!bundledFileName ||
-		typeof window === "undefined" ||
-		!window.electronAPI?.listAssetDirectory
-	) {
+	if (!bundledFileName || typeof window === "undefined" || !window.wayloAPI?.listAssetDirectory) {
 		return wallpaper;
 	}
 
 	try {
-		const result = await window.electronAPI.listAssetDirectory("wallpapers");
+		const result = await window.wayloAPI.listAssetDirectory("wallpapers");
 		if (!result.success || !result.files?.length) {
 			return wallpaper;
 		}
@@ -129,12 +125,12 @@ function createWallpaperEntry(
 export async function getAvailableWallpapers(): Promise<BuiltInWallpaper[]> {
 	const fallbackWallpapers = BUILT_IN_WALLPAPERS;
 
-	if (typeof window === "undefined" || !window.electronAPI?.listAssetDirectory) {
+	if (typeof window === "undefined" || !window.wayloAPI?.listAssetDirectory) {
 		return fallbackWallpapers;
 	}
 
 	try {
-		const result = await window.electronAPI.listAssetDirectory("wallpapers");
+		const result = await window.wayloAPI.listAssetDirectory("wallpapers");
 		if (!result.success || !result.files?.length) {
 			return fallbackWallpapers;
 		}

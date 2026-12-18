@@ -120,7 +120,7 @@ export function useProjectSaveActions({
 							: (currentProjectPath ?? undefined);
 
 						if (!forceSaveAs && !targetPath) {
-							const activeProject = await window.electronAPI.loadCurrentProjectFile();
+							const activeProject = await window.wayloAPI.loadCurrentProjectFile();
 							if (activeProject.success && activeProject.path) {
 								targetPath = activeProject.path;
 								setCurrentProjectPath(activeProject.path);
@@ -134,7 +134,7 @@ export function useProjectSaveActions({
 								currentSourcePath,
 								projectDisplayName || fileNameBase,
 							);
-							const namedResult = await window.electronAPI.saveProjectFileNamed(
+							const namedResult = await window.wayloAPI.saveProjectFileNamed(
 								projectData,
 								autoName,
 								thumbnail,
@@ -161,7 +161,7 @@ export function useProjectSaveActions({
 							return await openProjectSaveDialog(projectDisplayName || fileNameBase);
 						}
 
-						const result = await window.electronAPI.saveProjectFile(
+						const result = await window.wayloAPI.saveProjectFile(
 							projectData,
 							fileNameBase,
 							targetPath,
@@ -229,10 +229,10 @@ export function useProjectSaveActions({
 	);
 
 	useEffect(() => {
-		window.electronAPI.setHasUnsavedChanges(hasUnsavedChanges);
+		window.wayloAPI.setHasUnsavedChanges(hasUnsavedChanges);
 	}, [hasUnsavedChanges]);
 	useEffect(
-		() => window.electronAPI.onRequestSaveBeforeClose(() => saveProject(false)),
+		() => window.wayloAPI.onRequestSaveBeforeClose(() => saveProject(false)),
 		[saveProject],
 	);
 	useEffect(() => {
@@ -281,7 +281,7 @@ export function useProjectSaveActions({
 								lastSavedSnapshot?.projectId ?? null,
 							);
 				savedSourcePath = projectData.videoPath;
-				const result = await window.electronAPI.saveProjectFileNamed(
+				const result = await window.wayloAPI.saveProjectFileNamed(
 					projectData,
 					trimmedName,
 					await captureProjectThumbnail(),

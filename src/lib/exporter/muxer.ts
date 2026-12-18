@@ -24,10 +24,10 @@ type IpcStreamSink = {
 };
 
 async function openIpcExportStream(): Promise<IpcStreamSink> {
-	if (typeof window === "undefined" || !window.electronAPI?.openExportStream) {
+	if (typeof window === "undefined" || !window.wayloAPI?.openExportStream) {
 		throw new Error("openExportStream IPC is unavailable in this environment");
 	}
-	const result = await window.electronAPI.openExportStream({ extension: "mp4" });
+	const result = await window.wayloAPI.openExportStream({ extension: "mp4" });
 	if (!result.success || !result.streamId || !result.tempPath) {
 		throw new Error(result.error || "Failed to open export stream");
 	}
@@ -45,7 +45,7 @@ async function writeIpcExportStream(
 	// by the muxer immediately after await returns.
 	const copy = new Uint8Array(chunk.byteLength);
 	copy.set(chunk);
-	const result = await window.electronAPI!.writeExportStreamChunk(streamId, position, copy);
+	const result = await window.wayloAPI!.writeExportStreamChunk(streamId, position, copy);
 	if (!result.success) {
 		throw new Error(result.error || "Failed to write export chunk");
 	}
@@ -55,7 +55,7 @@ async function closeIpcExportStream(
 	streamId: string,
 	options?: { abort?: boolean },
 ): Promise<{ tempPath: string; bytesWritten: number }> {
-	const result = await window.electronAPI!.closeExportStream(streamId, options);
+	const result = await window.wayloAPI!.closeExportStream(streamId, options);
 	if (!result.success || !result.tempPath) {
 		throw new Error(result.error || "Failed to close export stream");
 	}
@@ -71,9 +71,9 @@ export type MuxerFinalizeResult =
 function shouldUseStreamTarget(): boolean {
 	return (
 		typeof window !== "undefined" &&
-		typeof window.electronAPI?.openExportStream === "function" &&
-		typeof window.electronAPI?.writeExportStreamChunk === "function" &&
-		typeof window.electronAPI?.closeExportStream === "function"
+		typeof window.wayloAPI?.openExportStream === "function" &&
+		typeof window.wayloAPI?.writeExportStreamChunk === "function" &&
+		typeof window.wayloAPI?.closeExportStream === "function"
 	);
 }
 

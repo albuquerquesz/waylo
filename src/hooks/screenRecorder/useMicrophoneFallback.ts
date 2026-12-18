@@ -361,7 +361,7 @@ export function useMicrophoneFallback({ profile, requestedProfile }: UseMicropho
 							}
 						: {}),
 				};
-				const result = await window.electronAPI.storeMicrophoneSidecar(
+				const result = await window.wayloAPI.storeMicrophoneSidecar(
 					await blob.arrayBuffer(),
 					finalPath,
 					options,

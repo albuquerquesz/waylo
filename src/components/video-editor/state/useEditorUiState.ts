@@ -69,7 +69,7 @@ export function useEditorUiState(
 	const timelineRef = useRef<TimelineEditorHandle>(null);
 
 	useEffect(() => {
-		void window.electronAPI?.getPlatform?.()?.then(setAppPlatform);
+		void window.wayloAPI?.getPlatform?.()?.then(setAppPlatform);
 	}, []);
 	useEffect(() => {
 		if (activeEffectSection === "frame" || activeEffectSection === "crop")

@@ -33,7 +33,7 @@ interface UseTimelineAudioActionsParams {
 }
 
 async function defaultOpenFilePicker(): Promise<AudioFilePickerResult | null | undefined> {
-	return window.electronAPI.openAudioFilePicker();
+	return window.wayloAPI.openAudioFilePicker();
 }
 
 async function defaultProbeAudioDurationMs(audioPath: string): Promise<number> {

@@ -224,7 +224,7 @@ function toBytes(value: ArrayBuffer | Uint8Array) {
 	return value instanceof Uint8Array ? value : new Uint8Array(value);
 }
 
-export function createTauriElectronCompat() {
+export function createTauriWayloBridge() {
 	return {
 		getPlatform: tauriApi.getPlatform,
 		getCaptureCapabilities: tauriApi.getCaptureCapabilities,
@@ -537,15 +537,15 @@ export function createTauriElectronCompat() {
 	};
 }
 
-export function installTauriElectronCompat() {
-	if (!isTauriRuntime() || typeof window === "undefined" || window.electronAPI) {
+export function installTauriWayloBridge() {
+	if (!isTauriRuntime() || typeof window === "undefined" || window.wayloAPI) {
 		return;
 	}
 
-	Object.defineProperty(window, "electronAPI", {
+	Object.defineProperty(window, "wayloAPI", {
 		configurable: true,
 		enumerable: false,
-		value: createTauriElectronCompat(),
+		value: createTauriWayloBridge(),
 		writable: false,
 	});
 }

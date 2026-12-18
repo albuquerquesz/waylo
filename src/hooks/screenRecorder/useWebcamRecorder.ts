@@ -128,7 +128,7 @@ export function useWebcamRecorder({
 						? await fixWebmDuration(webcamBlob, duration)
 						: webcamBlob;
 					const arrayBuffer = await finalBlob.arrayBuffer();
-					const result = await window.electronAPI.storeRecordedVideo(
+					const result = await window.wayloAPI.storeRecordedVideo(
 						arrayBuffer,
 						webcamFileName,
 					);

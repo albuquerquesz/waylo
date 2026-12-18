@@ -13,7 +13,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("resolveVideoUrl", () => {
 	it("does not send an already renderable URL through the local-path IPC", async () => {
 		const getLocalMediaUrl = vi.fn();
-		vi.stubGlobal("window", { electronAPI: { getLocalMediaUrl } });
+		vi.stubGlobal("window", { wayloAPI: { getLocalMediaUrl } });
 
 		await expect(resolveVideoUrl("http://127.0.0.1:1234/video?path=test")).resolves.toBe(
 			"http://127.0.0.1:1234/video?path=test",
@@ -26,7 +26,7 @@ describe("resolveVideoUrl", () => {
 			success: true,
 			url: "http://127.0.0.1:1234/video?path=clip",
 		});
-		vi.stubGlobal("window", { electronAPI: { getLocalMediaUrl } });
+		vi.stubGlobal("window", { wayloAPI: { getLocalMediaUrl } });
 
 		await resolveVideoUrl("file:///Users/demo/My%20Clip.mp4");
 		expect(getLocalMediaUrl).toHaveBeenCalledWith("/Users/demo/My Clip.mp4");

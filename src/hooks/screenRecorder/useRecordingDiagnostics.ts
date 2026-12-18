@@ -21,12 +21,12 @@ export function useRecordingDiagnostics(setFinalizing: Dispatch<SetStateAction<b
 
 	const getDiagnostics = useCallback(
 		async (context: string): Promise<DiagnosticsContext | null> => {
-			if (typeof window.electronAPI?.getLastNativeCaptureDiagnostics !== "function") {
+			if (typeof window.wayloAPI?.getLastNativeCaptureDiagnostics !== "function") {
 				return null;
 			}
 
 			try {
-				const result = await window.electronAPI.getLastNativeCaptureDiagnostics();
+				const result = await window.wayloAPI.getLastNativeCaptureDiagnostics();
 				if (!result.success || !result.diagnostics) {
 					return null;
 				}

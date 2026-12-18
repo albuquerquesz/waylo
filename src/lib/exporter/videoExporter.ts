@@ -485,10 +485,10 @@ export class VideoExporter {
 			typeof window !== "undefined" &&
 			typeof VideoEncoder !== "undefined" &&
 			typeof VideoEncoder.isConfigSupported === "function" &&
-			typeof window.electronAPI?.nativeVideoExportStart === "function" &&
-			typeof window.electronAPI?.nativeVideoExportWriteFrame === "function" &&
-			typeof window.electronAPI?.nativeVideoExportFinish === "function" &&
-			typeof window.electronAPI?.nativeVideoExportCancel === "function"
+			typeof window.wayloAPI?.nativeVideoExportStart === "function" &&
+			typeof window.wayloAPI?.nativeVideoExportWriteFrame === "function" &&
+			typeof window.wayloAPI?.nativeVideoExportFinish === "function" &&
+			typeof window.wayloAPI?.nativeVideoExportCancel === "function"
 		);
 	}
 
@@ -706,7 +706,7 @@ export class VideoExporter {
 			return false;
 		}
 
-		const result = await window.electronAPI.nativeVideoExportStart({
+		const result = await window.wayloAPI.nativeVideoExportStart({
 			width: this.config.width,
 			height: this.config.height,
 			frameRate: this.config.frameRate,
@@ -739,7 +739,7 @@ export class VideoExporter {
 				chunk.copyTo(buffer);
 				const writePromise = this.nativePendingWrite
 					.then(async () => {
-						const writeResult = await window.electronAPI.nativeVideoExportWriteFrame(
+						const writeResult = await window.wayloAPI.nativeVideoExportWriteFrame(
 							sessionId,
 							new Uint8Array(buffer),
 						);
@@ -781,7 +781,7 @@ export class VideoExporter {
 				);
 			}
 			this.nativeExportSessionId = null;
-			await window.electronAPI.nativeVideoExportCancel(sessionId);
+			await window.wayloAPI.nativeVideoExportCancel(sessionId);
 			return false;
 		}
 
@@ -875,7 +875,7 @@ export class VideoExporter {
 
 		const result = await this.measureFinalizationStage("nativeExportFinalizeMs", async () =>
 			this.awaitWithFinalizationTimeout(
-				window.electronAPI.nativeVideoExportFinish(sessionId, {
+				window.wayloAPI.nativeVideoExportFinish(sessionId, {
 					audioMode: audioPlan.audioMode,
 					audioSourcePath:
 						audioPlan.audioMode === "copy-source" ||
@@ -997,7 +997,7 @@ export class VideoExporter {
 		};
 
 		if (videoSource.mode === "stream") {
-			if (!window.electronAPI?.muxExportedVideoAudioFromPath) {
+			if (!window.wayloAPI?.muxExportedVideoAudioFromPath) {
 				return {
 					success: false,
 					error: "FFmpeg audio fallback via temp path is unavailable in this environment.",
@@ -1005,7 +1005,7 @@ export class VideoExporter {
 			}
 			const result = await this.measureFinalizationStage("ffmpegAudioMuxMs", async () =>
 				this.awaitWithFinalizationTimeout(
-					window.electronAPI.muxExportedVideoAudioFromPath(
+					window.wayloAPI.muxExportedVideoAudioFromPath(
 						videoSource.tempFilePath,
 						muxOptions,
 					),
@@ -1025,7 +1025,7 @@ export class VideoExporter {
 			return { success: true, tempFilePath: result.tempPath };
 		}
 
-		if (!window.electronAPI?.muxExportedVideoAudio) {
+		if (!window.wayloAPI?.muxExportedVideoAudio) {
 			return {
 				success: false,
 				error: "FFmpeg audio fallback is unavailable in this environment.",
@@ -1034,7 +1034,7 @@ export class VideoExporter {
 		const videoBuffer = await videoSource.blob.arrayBuffer();
 		const result = await this.measureFinalizationStage("ffmpegAudioMuxMs", async () =>
 			this.awaitWithFinalizationTimeout(
-				window.electronAPI.muxExportedVideoAudio(videoBuffer, muxOptions),
+				window.wayloAPI.muxExportedVideoAudio(videoBuffer, muxOptions),
 				"ffmpeg audio muxing",
 				"audio",
 			),
@@ -1375,7 +1375,7 @@ export class VideoExporter {
 
 		if (this.nativeExportSessionId) {
 			if (typeof window !== "undefined") {
-				void window.electronAPI?.nativeVideoExportCancel?.(this.nativeExportSessionId);
+				void window.wayloAPI?.nativeVideoExportCancel?.(this.nativeExportSessionId);
 			}
 			this.nativeExportSessionId = null;
 		}

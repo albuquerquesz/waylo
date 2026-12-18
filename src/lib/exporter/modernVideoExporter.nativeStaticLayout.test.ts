@@ -17,7 +17,7 @@ const videoInfo: DecodedVideoInfo = {
 
 function createExporter(overrides: Record<string, unknown> = {}) {
 	vi.stubGlobal("window", {
-		electronAPI: {
+		wayloAPI: {
 			nativeStaticLayoutExport: vi.fn(),
 			nativeStaticLayoutExportCancel: vi.fn(),
 		},
@@ -338,12 +338,12 @@ describe("ModernVideoExporter native static-layout eligibility", () => {
 
 	it("uses the default wallpaper for native static-layout when the project has no wallpaper", async () => {
 		const exporter = createExporter({ wallpaper: "" });
-		const electronAPI = window.electronAPI as typeof window.electronAPI & {
+		const wayloAPI = window.wayloAPI as typeof window.wayloAPI & {
 			getAssetBasePath: () => Promise<string>;
 			listAssetDirectory: () => Promise<{ success: true; files: string[] }>;
 		};
-		electronAPI.getAssetBasePath = vi.fn(async () => "file:///C:/Waylo/resources/");
-		electronAPI.listAssetDirectory = vi.fn(async () => ({
+		wayloAPI.getAssetBasePath = vi.fn(async () => "file:///C:/Waylo/resources/");
+		wayloAPI.listAssetDirectory = vi.fn(async () => ({
 			success: true,
 			files: ["tahoe-light.jpg"],
 		}));
@@ -416,18 +416,18 @@ describe("ModernVideoExporter native static-layout eligibility", () => {
 		const jpegBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
 		const dataUrl = `data:image/jpeg;base64,${Buffer.from(jpegBytes).toString("base64")}`;
 		const exporter = createExporter({ wallpaper: dataUrl });
-		const electronAPI = window.electronAPI as typeof window.electronAPI & {
+		const wayloAPI = window.wayloAPI as typeof window.wayloAPI & {
 			openExportStream: ReturnType<typeof vi.fn>;
 			writeExportStreamChunk: ReturnType<typeof vi.fn>;
 			closeExportStream: ReturnType<typeof vi.fn>;
 		};
-		electronAPI.openExportStream = vi.fn(async () => ({
+		wayloAPI.openExportStream = vi.fn(async () => ({
 			success: true,
 			streamId: "background-stream",
 			tempPath: "C:/Temp/unused.jpg",
 		}));
-		electronAPI.writeExportStreamChunk = vi.fn(async () => ({ success: true }));
-		electronAPI.closeExportStream = vi.fn(async () => ({
+		wayloAPI.writeExportStreamChunk = vi.fn(async () => ({ success: true }));
+		wayloAPI.closeExportStream = vi.fn(async () => ({
 			success: true,
 			tempPath: "C:/Temp/waylo-background.jpg",
 			bytesWritten: jpegBytes.byteLength,
@@ -438,12 +438,12 @@ describe("ModernVideoExporter native static-layout eligibility", () => {
 			backgroundImagePath: "C:/Temp/waylo-background.jpg",
 			temporaryPath: "C:/Temp/waylo-background.jpg",
 		});
-		expect(electronAPI.openExportStream).toHaveBeenCalledWith({ extension: "jpg" });
-		expect(electronAPI.writeExportStreamChunk).toHaveBeenCalledTimes(1);
-		const [, position, chunk] = electronAPI.writeExportStreamChunk.mock.calls[0];
+		expect(wayloAPI.openExportStream).toHaveBeenCalledWith({ extension: "jpg" });
+		expect(wayloAPI.writeExportStreamChunk).toHaveBeenCalledTimes(1);
+		const [, position, chunk] = wayloAPI.writeExportStreamChunk.mock.calls[0];
 		expect(position).toBe(0);
 		expect(Array.from(chunk as Uint8Array)).toEqual(Array.from(jpegBytes));
-		expect(electronAPI.closeExportStream).toHaveBeenCalledWith("background-stream");
+		expect(wayloAPI.closeExportStream).toHaveBeenCalledWith("background-stream");
 	});
 
 	it("parses rgba color stops in native gradient backgrounds", () => {

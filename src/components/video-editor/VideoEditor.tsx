@@ -171,7 +171,7 @@ export default function VideoEditor() {
 			const pending = pendingExportSaveRef.current;
 			pendingExportSaveRef.current = null;
 			if (pending?.tempFilePath && typeof window !== "undefined") {
-				void window.electronAPI.discardExportedTemp?.(pending.tempFilePath);
+				void window.wayloAPI.discardExportedTemp?.(pending.tempFilePath);
 			}
 			if (pendingFreshRecordingAutoSuggestTimeoutRef.current !== null) {
 				window.clearTimeout(pendingFreshRecordingAutoSuggestTimeoutRef.current);

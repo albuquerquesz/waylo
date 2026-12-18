@@ -41,7 +41,7 @@ export function useNvidiaCudaExportOptIn({ onEnabled }: { onEnabled?: () => void
 
 		void (async () => {
 			try {
-				const result = await window.electronAPI?.getNativeExportCapabilities?.();
+				const result = await window.wayloAPI?.getNativeExportCapabilities?.();
 				if (cancelled) {
 					return;
 				}

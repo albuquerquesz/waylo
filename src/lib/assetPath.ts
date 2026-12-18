@@ -67,8 +67,8 @@ export async function getAssetPath(relativePath: string): Promise<string> {
 
 	try {
 		if (typeof window !== "undefined") {
-			if (typeof window.electronAPI?.getAssetBasePath === "function") {
-				const base = await window.electronAPI.getAssetBasePath();
+			if (typeof window.wayloAPI?.getAssetBasePath === "function") {
+				const base = await window.wayloAPI.getAssetBasePath();
 				if (base) {
 					return new URL(encodedRelativePath, ensureTrailingSlash(base)).toString();
 				}
@@ -157,7 +157,7 @@ export async function getRenderableAssetUrl(asset: string): Promise<string> {
 				: availableAsset;
 
 	const localFilePath = toLocalFilePath(resolvedAsset);
-	if (!localFilePath || typeof window === "undefined" || !window.electronAPI?.readLocalFile) {
+	if (!localFilePath || typeof window === "undefined" || !window.wayloAPI?.readLocalFile) {
 		return resolvedAsset;
 	}
 
@@ -167,7 +167,7 @@ export async function getRenderableAssetUrl(asset: string): Promise<string> {
 	}
 
 	try {
-		const result = await window.electronAPI.readLocalFile(localFilePath);
+		const result = await window.wayloAPI.readLocalFile(localFilePath);
 		if (!result.success || !result.data) {
 			return resolvedAsset;
 		}
@@ -182,9 +182,9 @@ export async function getRenderableAssetUrl(asset: string): Promise<string> {
 }
 
 async function resolveLocalMediaUrl(filePath: string): Promise<string> {
-	if (typeof window !== "undefined" && window.electronAPI?.getLocalMediaUrl) {
+	if (typeof window !== "undefined" && window.wayloAPI?.getLocalMediaUrl) {
 		try {
-			const result = await window.electronAPI.getLocalMediaUrl(filePath);
+			const result = await window.wayloAPI.getLocalMediaUrl(filePath);
 			if (result.success && result.url) {
 				return result.url;
 			}
@@ -296,14 +296,14 @@ export async function getWallpaperThumbnailUrl(asset: string): Promise<string> {
 	if (
 		!localFilePath ||
 		typeof window === "undefined" ||
-		!window.electronAPI?.generateWallpaperThumbnail
+		!window.wayloAPI?.generateWallpaperThumbnail
 	) {
 		return getRenderableAssetUrl(asset);
 	}
 
 	await acquireThumbSlot();
 	try {
-		const result = await window.electronAPI.generateWallpaperThumbnail(localFilePath);
+		const result = await window.wayloAPI.generateWallpaperThumbnail(localFilePath);
 		if (!result.success || !result.data) {
 			return getRenderableAssetUrl(asset);
 		}

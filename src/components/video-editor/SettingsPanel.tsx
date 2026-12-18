@@ -1133,7 +1133,7 @@ export function SettingsPanel({
 
 	useEffect(() => {
 		let cancelled = false;
-		void window.electronAPI
+		void window.wayloAPI
 			.getExperimentalUpdatesEnabled()
 			.then((enabled) => {
 				if (!cancelled) setExperimentalUpdatesEnabled(enabled);
@@ -1151,7 +1151,7 @@ export function SettingsPanel({
 		setExperimentalUpdatesEnabled(enabled);
 		setSavingExperimentalUpdates(true);
 		try {
-			const result = await window.electronAPI.setExperimentalUpdatesEnabled(enabled);
+			const result = await window.wayloAPI.setExperimentalUpdatesEnabled(enabled);
 			setExperimentalUpdatesEnabled(result.enabled);
 			if (!result.success) {
 				toast.error(
@@ -1706,7 +1706,7 @@ export function SettingsPanel({
 
 	const handleVideoUpload = async () => {
 		try {
-			const result = await window.electronAPI.openVideoFilePicker();
+			const result = await window.wayloAPI.openVideoFilePicker();
 			if (!result?.success || !result.path) return;
 			const filePath = result.path;
 			if (!isVideoWallpaperSource(filePath)) {

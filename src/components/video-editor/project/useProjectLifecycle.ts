@@ -112,7 +112,7 @@ export function useProjectLifecycle(input: Input) {
 		project.setCurrentProjectPath(path ?? null);
 		refs.pendingFreshRecordingAutoZoomPathRef.current = null;
 		if (editor.webcam.sourcePath) {
-			await window.electronAPI.setCurrentRecordingSession?.(
+			await window.wayloAPI.setCurrentRecordingSession?.(
 				{
 					videoPath: sourcePath,
 					webcamPath: editor.webcam.sourcePath,
@@ -120,10 +120,10 @@ export function useProjectLifecycle(input: Input) {
 				},
 				{ preserveProjectPath: Boolean(path) },
 			);
-			const session = await window.electronAPI.getCurrentRecordingSession?.();
+			const session = await window.wayloAPI.getCurrentRecordingSession?.();
 			current.applySessionPresentation(session?.success ? session.session : null);
 		} else {
-			await window.electronAPI.setCurrentVideoPath(sourcePath, {
+			await window.wayloAPI.setCurrentVideoPath(sourcePath, {
 				preserveProjectPath: Boolean(path),
 			});
 			current.applySessionPresentation(null);
@@ -296,8 +296,8 @@ export function useProjectLifecycle(input: Input) {
 
 	const syncRecordingSessionWebcam = useCallback(
 		async (webcamPath: string | null, offset?: number) => {
-			if (!input.currentSourcePath || !window.electronAPI.setCurrentRecordingSession) return;
-			await window.electronAPI.setCurrentRecordingSession(
+			if (!input.currentSourcePath || !window.wayloAPI.setCurrentRecordingSession) return;
+			await window.wayloAPI.setCurrentRecordingSession(
 				{
 					videoPath: input.currentSourcePath,
 					webcamPath,
@@ -316,7 +316,7 @@ export function useProjectLifecycle(input: Input) {
 	const syncActiveVideoSource = useCallback(
 		async (sourcePath: string, webcamPath?: string | null) => {
 			if (webcamPath) {
-				await window.electronAPI.setCurrentRecordingSession?.(
+				await window.wayloAPI.setCurrentRecordingSession?.(
 					{
 						videoPath: sourcePath,
 						webcamPath,
@@ -325,7 +325,7 @@ export function useProjectLifecycle(input: Input) {
 					{ preserveProjectPath: Boolean(project.currentProjectPath) },
 				);
 			} else
-				await window.electronAPI.setCurrentVideoPath(sourcePath, {
+				await window.wayloAPI.setCurrentVideoPath(sourcePath, {
 					preserveProjectPath: Boolean(project.currentProjectPath),
 				});
 		},
@@ -364,7 +364,7 @@ export function useProjectLifecycle(input: Input) {
 		current.resetHistory();
 	}, []);
 	const handleUploadWebcam = useCallback(async () => {
-		const result = await window.electronAPI.openVideoFilePicker();
+		const result = await window.wayloAPI.openVideoFilePicker();
 		if (!result.success || !result.path) return;
 		appearance.setWebcam((previous) => ({
 			...previous,

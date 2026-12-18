@@ -29,7 +29,7 @@ function createStorageMock(initialValues: Record<string, string> = {}): Storage 
 function stubElectronSettings(initialValues: Record<string, unknown> = {}) {
 	const store = new Map(Object.entries(initialValues));
 
-	Object.defineProperty(globalThis, "electronAPI", {
+	Object.defineProperty(globalThis, "wayloAPI", {
 		configurable: true,
 		value: {
 			getAppSetting: (key: string) => (store.has(key) ? store.get(key) : null),
@@ -37,7 +37,7 @@ function stubElectronSettings(initialValues: Record<string, unknown> = {}) {
 				store.set(key, value);
 				return true;
 			},
-		} as Pick<Window["electronAPI"], "getAppSetting" | "setAppSetting">,
+		} as Pick<Window["wayloAPI"], "getAppSetting" | "setAppSetting">,
 	});
 
 	return store;
@@ -46,7 +46,7 @@ function stubElectronSettings(initialValues: Record<string, unknown> = {}) {
 describe("ThemeContext persistence", () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
-		Reflect.deleteProperty(globalThis, "electronAPI");
+		Reflect.deleteProperty(globalThis, "wayloAPI");
 	});
 
 	it("loads the persisted theme preference from Electron app settings", () => {

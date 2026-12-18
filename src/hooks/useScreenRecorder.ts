@@ -132,8 +132,7 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 
 	const prepareRecordingStart = useCallback(async () => {
 		hideEditorOverlayCursorByDefault.current = false;
-		const selectedSource =
-			(await window.electronAPI.getSelectedSource()) ?? LINUX_PORTAL_SOURCE;
+		const selectedSource = (await window.wayloAPI.getSelectedSource()) ?? LINUX_PORTAL_SOURCE;
 		const permissionsReady = await preparePermissions();
 		if (!permissionsReady) {
 			return null;
@@ -150,8 +149,8 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 	const discardActiveNativeCapture = useCallback(
 		() =>
 			discardNativeCapture({
-				stopNativeScreenRecording: () => window.electronAPI.stopNativeScreenRecording(),
-				deleteRecordingFile: (path) => window.electronAPI.deleteRecordingFile(path),
+				stopNativeScreenRecording: () => window.wayloAPI.stopNativeScreenRecording(),
+				deleteRecordingFile: (path) => window.wayloAPI.deleteRecordingFile(path),
 			}),
 		[discardNativeCapture],
 	);

@@ -37,8 +37,7 @@ export function useSourceAudioFallback({
 
 		void (async () => {
 			try {
-				const result =
-					await window.electronAPI.getVideoAudioFallbackPaths(currentSourcePath);
+				const result = await window.wayloAPI.getVideoAudioFallbackPaths(currentSourcePath);
 				if (cancelled) {
 					return;
 				}

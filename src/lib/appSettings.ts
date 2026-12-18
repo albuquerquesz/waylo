@@ -1,8 +1,7 @@
-type ElectronSettingsApi = Pick<Window["electronAPI"], "getAppSetting" | "setAppSetting">;
+type ElectronSettingsApi = Pick<Window["wayloAPI"], "getAppSetting" | "setAppSetting">;
 
 function getElectronSettingsApi(): ElectronSettingsApi | null {
-	const api = (globalThis as typeof globalThis & { electronAPI?: ElectronSettingsApi })
-		.electronAPI;
+	const api = (globalThis as typeof globalThis & { wayloAPI?: ElectronSettingsApi }).wayloAPI;
 	if (
 		!api ||
 		typeof api.getAppSetting !== "function" ||

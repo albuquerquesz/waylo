@@ -17,14 +17,14 @@ export function useLaunchWindowSystemState(
 	);
 
 	useEffect(() => {
-		window.electronAPI?.hudOverlayRendererReady?.();
+		window.wayloAPI?.hudOverlayRendererReady?.();
 	}, []);
 
 	useEffect(() => {
 		let cancelled = false;
 		const load = async () => {
 			try {
-				const result = await window.electronAPI.getRecordingsDirectory();
+				const result = await window.wayloAPI.getRecordingsDirectory();
 				if (!cancelled && result.success) setRecordingsDirectory(result.path);
 			} catch (error) {
 				console.error("Failed to load recordings directory:", error);
@@ -40,7 +40,7 @@ export function useLaunchWindowSystemState(
 		let cancelled = false;
 		const loadPlatform = async () => {
 			try {
-				const nextPlatform = await window.electronAPI.getPlatform();
+				const nextPlatform = await window.wayloAPI.getPlatform();
 				if (!cancelled) setPlatform(nextPlatform);
 			} catch (error) {
 				console.error("Failed to load platform:", error);
@@ -56,7 +56,7 @@ export function useLaunchWindowSystemState(
 		let cancelled = false;
 		const loadSupport = async () => {
 			try {
-				const result = await window.electronAPI.getHudOverlayMousePassthroughSupported();
+				const result = await window.wayloAPI.getHudOverlayMousePassthroughSupported();
 				if (!cancelled && result.success) {
 					setHudOverlayMousePassthroughSupported(result.supported);
 				}
@@ -78,7 +78,7 @@ export function useLaunchWindowSystemState(
 		let cancelled = false;
 		const loadVersion = async () => {
 			try {
-				const version = await window.electronAPI.getAppVersion();
+				const version = await window.wayloAPI.getAppVersion();
 				if (!cancelled) setAppVersion(version);
 			} catch (error) {
 				console.error("Failed to load app version:", error);
@@ -109,7 +109,7 @@ export function useLaunchWindowSystemState(
 		let cancelled = false;
 		const loadCaptureProtection = async () => {
 			try {
-				const result = await window.electronAPI.getHudOverlayCaptureProtection();
+				const result = await window.wayloAPI.getHudOverlayCaptureProtection();
 				if (!cancelled && result.success) {
 					setHideHudFromCapture(result.enabled);
 				}
@@ -125,7 +125,7 @@ export function useLaunchWindowSystemState(
 
 	const chooseRecordingsDirectory = useCallback(async () => {
 		try {
-			const result = await window.electronAPI.chooseRecordingsDirectory();
+			const result = await window.wayloAPI.chooseRecordingsDirectory();
 			if (result.canceled) return;
 			if (result.success && result.path) setRecordingsDirectory(result.path);
 		} catch (error) {
@@ -137,7 +137,7 @@ export function useLaunchWindowSystemState(
 		const nextValue = !hideHudFromCapture;
 		setHideHudFromCapture(nextValue);
 		try {
-			const result = await window.electronAPI.setHudOverlayCaptureProtection(nextValue);
+			const result = await window.wayloAPI.setHudOverlayCaptureProtection(nextValue);
 			if (!result.success) {
 				setHideHudFromCapture(!nextValue);
 				return;

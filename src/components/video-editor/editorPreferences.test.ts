@@ -63,7 +63,7 @@ function createStorageMock(initialValues: Record<string, string> = {}): Storage 
 function stubElectronSettings(initialValues: Record<string, unknown> = {}) {
 	const store = new Map(Object.entries(initialValues));
 
-	Object.defineProperty(globalThis, "electronAPI", {
+	Object.defineProperty(globalThis, "wayloAPI", {
 		configurable: true,
 		value: {
 			getAppSetting: (key: string) => (store.has(key) ? store.get(key) : null),
@@ -71,7 +71,7 @@ function stubElectronSettings(initialValues: Record<string, unknown> = {}) {
 				store.set(key, value);
 				return true;
 			},
-		} as Pick<Window["electronAPI"], "getAppSetting" | "setAppSetting">,
+		} as Pick<Window["wayloAPI"], "getAppSetting" | "setAppSetting">,
 	});
 
 	return store;
@@ -80,7 +80,7 @@ function stubElectronSettings(initialValues: Record<string, unknown> = {}) {
 describe("editorPreferences", () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
-		Reflect.deleteProperty(globalThis, "electronAPI");
+		Reflect.deleteProperty(globalThis, "wayloAPI");
 	});
 
 	it("normalizes invalid values back to safe defaults", () => {
@@ -505,7 +505,7 @@ describe("editorPreferences", () => {
 describe("cursor defaults migration", () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
-		Reflect.deleteProperty(globalThis, "electronAPI");
+		Reflect.deleteProperty(globalThis, "wayloAPI");
 	});
 	it("persists one-time migration through the desktop settings API", () => {
 		stubElectronSettings({
@@ -573,7 +573,7 @@ describe("export quality preferences", () => {
 describe("click effect preference migration", () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
-		Reflect.deleteProperty(globalThis, "electronAPI");
+		Reflect.deleteProperty(globalThis, "wayloAPI");
 	});
 
 	it("enables ripple once and preserves a later explicit disable", () => {

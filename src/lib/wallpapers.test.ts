@@ -26,7 +26,7 @@ describe("wallpapers", () => {
 
 	it("preserves the curated order when asset discovery returns extra files", async () => {
 		vi.stubGlobal("window", {
-			electronAPI: {
+			wayloAPI: {
 				listAssetDirectory: vi.fn(async () => ({
 					success: true,
 					files: [
@@ -54,7 +54,7 @@ describe("wallpapers", () => {
 
 	it("falls back to the default wallpaper when a bundled wallpaper is missing", async () => {
 		vi.stubGlobal("window", {
-			electronAPI: {
+			wayloAPI: {
 				listAssetDirectory: vi.fn().mockResolvedValue({
 					success: true,
 					files: ["wallpaper2.jpg"],
@@ -72,7 +72,7 @@ describe("wallpapers", () => {
 
 	it("strips query strings and fragments before checking bundled wallpaper files", async () => {
 		vi.stubGlobal("window", {
-			electronAPI: {
+			wayloAPI: {
 				listAssetDirectory: vi.fn().mockResolvedValue({
 					success: true,
 					files: ["wispysky.mp4"],

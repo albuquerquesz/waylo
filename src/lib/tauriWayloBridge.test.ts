@@ -1,13 +1,13 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
-import { createTauriElectronCompat } from "./tauriElectronCompat";
+import { createTauriWayloBridge } from "./tauriWayloBridge";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 afterEach(() => vi.clearAllMocks());
 
 it("routes revealInFolder through the registered Tauri command", async () => {
 	vi.mocked(invoke).mockResolvedValue({ success: true });
-	const api = createTauriElectronCompat();
+	const api = createTauriWayloBridge();
 	const path = "/home/user/Videos/export with spaces.mp4";
 	await expect(api.revealInFolder(path)).resolves.toEqual({ success: true });
 	expect(invoke).toHaveBeenCalledWith("reveal_in_folder", { path });
@@ -15,7 +15,7 @@ it("routes revealInFolder through the registered Tauri command", async () => {
 
 it("propagates reveal failure to existing UI error handling", async () => {
 	vi.mocked(invoke).mockRejectedValue(new Error("exported file does not exist"));
-	await expect(createTauriElectronCompat().revealInFolder("/missing.mp4")).rejects.toThrow(
+	await expect(createTauriWayloBridge().revealInFolder("/missing.mp4")).rejects.toThrow(
 		"exported file does not exist",
 	);
 });
@@ -38,7 +38,7 @@ it("streams export chunks as raw Uint8Array payloads without JSON number-array c
 			path: "/home/user/Videos/ScreenRecorder/export.mp4",
 		});
 
-	const api = createTauriElectronCompat();
+	const api = createTauriWayloBridge();
 	const opened = await api.openExportStream({ extension: "mp4" });
 	expect(opened).toEqual({
 		success: true,
@@ -85,7 +85,7 @@ it("sends raw Uint8Array body for saveExportedVideo instead of JSON number array
 		success: true,
 		path: "/home/user/Videos/ScreenRecorder/out.mp4",
 	});
-	const api = createTauriElectronCompat();
+	const api = createTauriWayloBridge();
 	const raw = new Uint8Array([1, 2, 3]);
 	await api.saveExportedVideo(raw.buffer, "out.mp4");
 	expect(invoke).toHaveBeenCalledWith("save_exported_video", expect.any(Uint8Array), {

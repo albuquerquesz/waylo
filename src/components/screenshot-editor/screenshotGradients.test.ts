@@ -10,7 +10,7 @@ import {
 
 function stubAppSettings(initialValues: Record<string, unknown> = {}) {
 	const store = new Map(Object.entries(initialValues));
-	Object.defineProperty(globalThis, "electronAPI", {
+	Object.defineProperty(globalThis, "wayloAPI", {
 		configurable: true,
 		value: {
 			getAppSetting: (key: string) => (store.has(key) ? store.get(key) : null),
@@ -18,14 +18,14 @@ function stubAppSettings(initialValues: Record<string, unknown> = {}) {
 				store.set(key, value);
 				return true;
 			},
-		} as Pick<Window["electronAPI"], "getAppSetting" | "setAppSetting">,
+		} as Pick<Window["wayloAPI"], "getAppSetting" | "setAppSetting">,
 	});
 	return store;
 }
 
 describe("screenshotGradients", () => {
 	afterEach(() => {
-		Reflect.deleteProperty(globalThis, "electronAPI");
+		Reflect.deleteProperty(globalThis, "wayloAPI");
 	});
 
 	it("ships a valid built-in catalog", () => {

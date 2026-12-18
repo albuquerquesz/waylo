@@ -101,7 +101,7 @@ describe("VideoMuxer target selection", () => {
 		(globalThis as any).window = originalWindow;
 	});
 
-	it("defaults to BufferTarget when no electronAPI stream IPC is available", async () => {
+	it("defaults to BufferTarget when no wayloAPI stream IPC is available", async () => {
 		// biome-ignore lint/suspicious/noExplicitAny: isolating the muxer from Electron.
 		(globalThis as any).window = undefined;
 		const muxer = new VideoMuxer(baseConfig);
@@ -140,7 +140,7 @@ describe("VideoMuxer target selection", () => {
 		};
 
 		// biome-ignore lint/suspicious/noExplicitAny: mocking the Electron bridge.
-		(globalThis as any).window = { electronAPI: fakeApi } as any;
+		(globalThis as any).window = { wayloAPI: fakeApi } as any;
 
 		const muxer = new VideoMuxer(baseConfig);
 		expect(muxer.getTargetMode()).toBe<MuxerTargetMode>("stream");
@@ -175,7 +175,7 @@ describe("VideoMuxer target selection", () => {
 			closeExportStream: closeSpy,
 		};
 		// biome-ignore lint/suspicious/noExplicitAny: mocking the Electron bridge.
-		(globalThis as any).window = { electronAPI: fakeApi } as any;
+		(globalThis as any).window = { wayloAPI: fakeApi } as any;
 
 		const muxer = new VideoMuxer(baseConfig);
 		await muxer.initialize();

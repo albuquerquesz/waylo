@@ -40,7 +40,7 @@ export function ShortcutsProvider({ children }: { children: ReactNode }) {
 
 		void (async () => {
 			try {
-				const saved = await window.electronAPI?.getShortcuts?.();
+				const saved = await window.wayloAPI?.getShortcuts?.();
 				if (saved) {
 					setShortcuts(mergeWithDefaults(saved as Partial<ShortcutsConfig>));
 				}
@@ -52,7 +52,7 @@ export function ShortcutsProvider({ children }: { children: ReactNode }) {
 
 	const persistShortcuts = useCallback(
 		async (config?: ShortcutsConfig) => {
-			await window.electronAPI?.saveShortcuts?.(config ?? shortcuts);
+			await window.wayloAPI?.saveShortcuts?.(config ?? shortcuts);
 		},
 		[shortcuts],
 	);

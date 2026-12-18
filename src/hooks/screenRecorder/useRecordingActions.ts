@@ -132,7 +132,7 @@ export function useRecordingActions({
 				await Promise.allSettled([
 					stopMicFallbackRecorder(),
 					webcam.stopWebcamRecorder(),
-					window.electronAPI?.setRecordingState(false),
+					window.wayloAPI?.setRecordingState(false),
 				]);
 			})();
 			return;
@@ -164,7 +164,7 @@ export function useRecordingActions({
 			console.log("[PERF:RENDERER] IPC: stopNativeScreenRecording: STARTED");
 			let result: NativeCaptureStopResult;
 			try {
-				result = await window.electronAPI.stopNativeScreenRecording();
+				result = await window.wayloAPI.stopNativeScreenRecording();
 			} catch (error) {
 				result = { success: false, error: getErrorMessage(error) };
 			}
@@ -178,7 +178,7 @@ export function useRecordingActions({
 			}
 
 			try {
-				await window.electronAPI?.setRecordingState(false);
+				await window.wayloAPI?.setRecordingState(false);
 			} catch (stateError) {
 				console.warn("Failed to reset main-process recording state:", stateError);
 			}
@@ -237,7 +237,7 @@ export function useRecordingActions({
 
 						if (webcamPath) {
 							try {
-								await window.electronAPI.setCurrentRecordingSession({
+								await window.wayloAPI.setCurrentRecordingSession({
 									videoPath: finalPath,
 									webcamPath,
 									timeOffsetMs: webcamTimeOffsetMs.current,
@@ -285,7 +285,7 @@ export function useRecordingActions({
 						webcamPath,
 					});
 
-					await window.electronAPI.setCurrentRecordingSession({
+					await window.wayloAPI.setCurrentRecordingSession({
 						videoPath: finalPath,
 						webcamPath,
 						timeOffsetMs: webcamTimeOffsetMs.current,
@@ -299,11 +299,11 @@ export function useRecordingActions({
 				} catch (backgroundError) {
 					console.error("Error in background finalization:", backgroundError);
 				} finally {
-					if (typeof window.electronAPI?.hudOverlayClose === "function") {
+					if (typeof window.wayloAPI?.hudOverlayClose === "function") {
 						console.log(
 							"[useRecordingActions] All background tasks finished, closing HUD",
 						);
-						window.electronAPI.hudOverlayClose();
+						window.wayloAPI.hudOverlayClose();
 					}
 				}
 			})();
@@ -354,7 +354,7 @@ export function useRecordingActions({
 			if (countdownDelay > 0) {
 				setCountdownActive(true);
 				try {
-					const result = await window.electronAPI.startCountdown(countdownDelay);
+					const result = await window.wayloAPI.startCountdown(countdownDelay);
 					if (!result.success || result.cancelled || startWasCancelled()) {
 						cleanupCapturedMedia();
 						await webcam.stopWebcamRecorder();
@@ -367,7 +367,7 @@ export function useRecordingActions({
 				resetRecordingClock(recordingSessionTimestamp.current);
 			}
 
-			const nativeResult = await window.electronAPI.startNativeScreenRecording(
+			const nativeResult = await window.wayloAPI.startNativeScreenRecording(
 				preparedStart.selectedSource,
 				{
 					capturesSystemAudio: systemAudioEnabled,
@@ -413,7 +413,7 @@ export function useRecordingActions({
 
 			setRecording(true);
 			try {
-				await window.electronAPI?.setRecordingState(true);
+				await window.wayloAPI?.setRecordingState(true);
 			} catch (stateError) {
 				console.warn("Failed to notify main process that recording started:", stateError);
 			}
@@ -429,7 +429,7 @@ export function useRecordingActions({
 				await discardActiveNativeCapture();
 			}
 			try {
-				await window.electronAPI?.setRecordingState(false);
+				await window.wayloAPI?.setRecordingState(false);
 			} catch (stateError) {
 				console.warn("Failed to reset recording state:", stateError);
 			} finally {

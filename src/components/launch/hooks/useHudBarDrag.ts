@@ -92,7 +92,7 @@ export function useHudBarDrag({
 			event.currentTarget.setPointerCapture(event.pointerId);
 			isHudDraggingRef.current = true;
 			setIsHudDragging(true);
-			window.electronAPI?.hudOverlaySetIgnoreMouse?.(false);
+			window.wayloAPI?.hudOverlaySetIgnoreMouse?.(false);
 			if (!hudBarRef.current) {
 				return;
 			}
@@ -221,7 +221,7 @@ export function useHudBarDrag({
 				wasDragging &&
 				shouldRestoreHudMousePassthroughAfterDrag(hudBounds, event.clientX, event.clientY)
 			) {
-				window.electronAPI?.hudOverlaySetIgnoreMouse?.(true);
+				window.wayloAPI?.hudOverlaySetIgnoreMouse?.(true);
 			}
 		},
 		[hudBarRef, hudContentRef, recordingWebcamPreviewContainerRef],

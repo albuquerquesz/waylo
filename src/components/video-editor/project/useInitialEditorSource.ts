@@ -51,7 +51,7 @@ export function useInitialEditorSource({
 		async function loadInitialData() {
 			try {
 				if (smokeConfig.enabled && smokeConfig.projectPath) {
-					const result = await window.electronAPI.openProjectFileAtPath(
+					const result = await window.wayloAPI.openProjectFileAtPath(
 						smokeConfig.projectPath,
 					);
 					if (!result.success || !result.project) {
@@ -81,13 +81,13 @@ export function useInitialEditorSource({
 						? fromFileUrl(devConfig.webcamInputPath)
 						: null;
 					if (webcamPath) {
-						await window.electronAPI.setCurrentRecordingSession?.({
+						await window.wayloAPI.setCurrentRecordingSession?.({
 							videoPath: sourcePath,
 							webcamPath,
 							timeOffsetMs: DEFAULT_WEBCAM_TIME_OFFSET_MS,
 						});
 					} else {
-						await window.electronAPI.setCurrentVideoPath(sourcePath);
+						await window.wayloAPI.setCurrentVideoPath(sourcePath);
 					}
 					const sourceUrl = await resolveVideoUrl(sourcePath);
 					project.setVideoSourcePath(sourcePath);
@@ -117,13 +117,13 @@ export function useInitialEditorSource({
 						? fromFileUrl(smokeConfig.webcamInputPath)
 						: null;
 					if (webcamPath) {
-						await window.electronAPI.setCurrentRecordingSession?.({
+						await window.wayloAPI.setCurrentRecordingSession?.({
 							videoPath: sourcePath,
 							webcamPath,
 							timeOffsetMs: DEFAULT_WEBCAM_TIME_OFFSET_MS,
 						});
 					} else {
-						await window.electronAPI.setCurrentVideoPath(sourcePath);
+						await window.wayloAPI.setCurrentVideoPath(sourcePath);
 					}
 					const sourceUrl = await resolveVideoUrl(sourcePath);
 					project.setVideoSourcePath(sourcePath);
@@ -146,7 +146,7 @@ export function useInitialEditorSource({
 					return;
 				}
 
-				const currentProject = await window.electronAPI.loadCurrentProjectFile();
+				const currentProject = await window.wayloAPI.loadCurrentProjectFile();
 				if (
 					currentProject.success &&
 					currentProject.project &&
@@ -155,7 +155,7 @@ export function useInitialEditorSource({
 					return;
 				}
 
-				const sessionResult = await window.electronAPI.getCurrentRecordingSession?.();
+				const sessionResult = await window.wayloAPI.getCurrentRecordingSession?.();
 				if (sessionResult?.success && sessionResult.session?.videoPath) {
 					const sourcePath = fromFileUrl(sessionResult.session.videoPath);
 					const sourceUrl = await resolveVideoUrl(sourcePath);
@@ -177,7 +177,7 @@ export function useInitialEditorSource({
 					return;
 				}
 
-				const currentVideo = await window.electronAPI.getCurrentVideoPath();
+				const currentVideo = await window.wayloAPI.getCurrentVideoPath();
 				if (!currentVideo.success || !currentVideo.path) {
 					project.setError("No video to load. Please record or select a video.");
 					return;
@@ -212,8 +212,8 @@ export function useInitialEditorSource({
 	]);
 
 	useEffect(() => {
-		if (!window.electronAPI.onRecordingSessionChanged) return;
-		return window.electronAPI.onRecordingSessionChanged((session) => {
+		if (!window.wayloAPI.onRecordingSessionChanged) return;
+		return window.wayloAPI.onRecordingSessionChanged((session) => {
 			const sessionSourcePath = session?.videoPath ? fromFileUrl(session.videoPath) : null;
 			const webcamPath = session?.webcamPath ? fromFileUrl(session.webcamPath) : null;
 			if (!session || sessionSourcePath !== videoSourcePath) return;

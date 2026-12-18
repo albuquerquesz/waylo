@@ -333,7 +333,7 @@ export async function resolveVideoUrl(sourcePath: string): Promise<string> {
 	}
 	const localPath = fromFileUrl(trimmedSourcePath);
 	try {
-		const result = await window.electronAPI.getLocalMediaUrl(localPath);
+		const result = await window.wayloAPI.getLocalMediaUrl(localPath);
 		if (result.success) {
 			return result.url;
 		}

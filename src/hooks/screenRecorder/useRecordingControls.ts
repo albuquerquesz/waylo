@@ -58,7 +58,7 @@ export function useRecordingControls({
 		}
 
 		void (async () => {
-			const result = await window.electronAPI.pauseNativeScreenRecording();
+			const result = await window.wayloAPI.pauseNativeScreenRecording();
 			if (!result.success) {
 				console.error(
 					"Failed to pause native screen recording:",
@@ -73,7 +73,7 @@ export function useRecordingControls({
 			markRecordingPaused(boundaryMs);
 			setPaused(true);
 			try {
-				await window.electronAPI.pauseCursorCapture(boundaryMs);
+				await window.wayloAPI.pauseCursorCapture(boundaryMs);
 			} catch (error) {
 				console.warn("Failed to pause cursor capture:", error);
 			}
@@ -94,7 +94,7 @@ export function useRecordingControls({
 		}
 
 		void (async () => {
-			const result = await window.electronAPI.resumeNativeScreenRecording();
+			const result = await window.wayloAPI.resumeNativeScreenRecording();
 			if (!result.success) {
 				console.error(
 					"Failed to resume native screen recording:",
@@ -109,7 +109,7 @@ export function useRecordingControls({
 			markRecordingResumed(boundaryMs);
 			setPaused(false);
 			try {
-				await window.electronAPI.resumeCursorCapture(boundaryMs);
+				await window.wayloAPI.resumeCursorCapture(boundaryMs);
 			} catch (error) {
 				console.warn("Failed to resume cursor capture:", error);
 			}
@@ -137,7 +137,7 @@ export function useRecordingControls({
 
 		if (native.isRecording.current) {
 			setRecording(false);
-			void window.electronAPI?.setRecordingState(false);
+			void window.wayloAPI?.setRecordingState(false);
 			void discardActiveNativeCapture();
 		}
 	}, [

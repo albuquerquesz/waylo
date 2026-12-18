@@ -14,7 +14,7 @@ O primeiro marco é:
 HUD Wayland → captura → stop → MP4 válido → editor opaco abre o arquivo
 ```
 
-Esse fluxo deve ser confiável, diagnosticável e testável sem depender de `tauriElectronCompat.ts` como núcleo da aplicação.
+Esse fluxo deve ser confiável, diagnosticável e testável sem depender de `tauriWayloBridge.ts` como núcleo da aplicação.
 
 ## Contexto e evidências
 
@@ -34,7 +34,7 @@ Referências do estado atual:
 - [`src-tauri/src/state.rs`](../src-tauri/src/state.rs)
 - [`src-tauri/src/commands.rs`](../src-tauri/src/commands.rs)
 - [`src/lib/tauriApi.ts`](../src/lib/tauriApi.ts)
-- [`src/lib/tauriElectronCompat.ts`](../src/lib/tauriElectronCompat.ts)
+- [`src/lib/tauriWayloBridge.ts`](../src/lib/tauriWayloBridge.ts)
 - [`src/App.tsx`](../src/App.tsx)
 - [`src/hooks/screenRecorder/useRecordingSessionFinalizer.ts`](../src/hooks/screenRecorder/useRecordingSessionFinalizer.ts)
 
@@ -68,9 +68,9 @@ O runtime nativo será responsável por:
 
 ### 3. Contratos, não simulação de Electron
 
-`tauriElectronCompat.ts` não deve receber novas responsabilidades arquiteturais. Ele permanecerá somente como adaptador temporário para capacidades legadas e será reduzido progressivamente.
+`tauriWayloBridge.ts` não deve receber novas responsabilidades arquiteturais. Ele permanecerá somente como adaptador temporário para capacidades legadas e será reduzido progressivamente.
 
-O editor e o fluxo de gravação devem depender de interfaces de domínio, não de `window.electronAPI` nem de detalhes de `invoke` espalhados pelos componentes.
+O editor e o fluxo de gravação devem depender de interfaces de domínio, não de `window.wayloAPI` nem de detalhes de `invoke` espalhados pelos componentes.
 
 ### 4. Editor sempre em janela própria
 
@@ -549,7 +549,7 @@ Antes de integrar uma fase:
 - `npm run build:tauri:frontend`;
 - smoke test do fluxo alterado;
 - nenhum novo `unwrap`/`expect` em caminho de runtime sem justificativa;
-- nenhuma nova dependência direta de `window.electronAPI` no core Wayland;
+- nenhuma nova dependência direta de `window.wayloAPI` no core Wayland;
 - logs e erros revisados para diagnóstico e privacidade.
 
 Os comandos existentes que já passam devem continuar passando; avisos de bundle não são critério de falha neste marco, mas devem permanecer documentados.
@@ -627,7 +627,7 @@ Arquivos centrais:
 
 - `src-tauri/src/runtime/`;
 - `src-tauri/src/capture.rs`, `src-tauri/src/media.rs`, `src-tauri/src/state.rs` e `src-tauri/src/commands.rs`;
-- `src/lib/runtime/`, `src/lib/waylandRuntime.ts` e `src/lib/tauriElectronCompat.ts`.
+- `src/lib/runtime/`, `src/lib/waylandRuntime.ts` e `src/lib/tauriWayloBridge.ts`.
 
 Validação executada:
 

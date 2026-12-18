@@ -63,7 +63,7 @@ export function useAutoCaptionController({
 	const captionGenerationInFlightRef = useRef(false);
 
 	useEffect(() => {
-		const unsubscribe = window.electronAPI.onWhisperSmallModelDownloadProgress((state) => {
+		const unsubscribe = window.wayloAPI.onWhisperSmallModelDownloadProgress((state) => {
 			setWhisperModelDownloadStatus(state.status);
 			setWhisperModelDownloadProgress(state.progress);
 			if (state.status === "downloaded") {
@@ -76,7 +76,7 @@ export function useAutoCaptionController({
 			}
 		});
 
-		void window.electronAPI.getWhisperSmallModelStatus().then((result) => {
+		void window.wayloAPI.getWhisperSmallModelStatus().then((result) => {
 			if (!result.success) return;
 			if (result.exists && result.path) {
 				setDownloadedWhisperModelPath(result.path);
@@ -99,7 +99,7 @@ export function useAutoCaptionController({
 	]);
 
 	const handlePickWhisperExecutable = useCallback(async () => {
-		const result = await window.electronAPI.openWhisperExecutablePicker();
+		const result = await window.wayloAPI.openWhisperExecutablePicker();
 		if (!result.success || !result.path) return;
 		setWhisperExecutablePath(result.path);
 		toast.success("Whisper executable selected");
@@ -109,7 +109,7 @@ export function useAutoCaptionController({
 		if (whisperModelDownloadStatus === "downloading") return;
 		setWhisperModelDownloadStatus("downloading");
 		setWhisperModelDownloadProgress(0);
-		const result = await window.electronAPI.downloadWhisperSmallModel();
+		const result = await window.wayloAPI.downloadWhisperSmallModel();
 		if (!result.success) {
 			setWhisperModelDownloadStatus("error");
 			toast.error(result.error || "Failed to download Whisper small model");
@@ -128,14 +128,14 @@ export function useAutoCaptionController({
 	]);
 
 	const handlePickWhisperModel = useCallback(async () => {
-		const result = await window.electronAPI.openWhisperModelPicker();
+		const result = await window.wayloAPI.openWhisperModelPicker();
 		if (!result.success || !result.path) return;
 		setWhisperModelPath(result.path);
 		toast.success("Whisper model selected");
 	}, [setWhisperModelPath]);
 
 	const handleDeleteWhisperSmallModel = useCallback(async () => {
-		const result = await window.electronAPI.deleteWhisperSmallModel();
+		const result = await window.wayloAPI.deleteWhisperSmallModel();
 		if (!result.success) {
 			toast.error(result.error || "Failed to delete Whisper small model");
 			return;
@@ -160,8 +160,8 @@ export function useAutoCaptionController({
 		try {
 			let sourcePath = resolveAutoCaptionSourcePath({ videoSourcePath, videoPath });
 			if (!sourcePath) {
-				const sessionResult = await window.electronAPI.getCurrentRecordingSession?.();
-				const currentVideoResult = await window.electronAPI.getCurrentVideoPath();
+				const sessionResult = await window.wayloAPI.getCurrentRecordingSession?.();
+				const currentVideoResult = await window.wayloAPI.getCurrentVideoPath();
 				sourcePath = resolveAutoCaptionSourcePath({
 					recordingSessionVideoPath:
 						sessionResult?.success && sessionResult.session?.videoPath
@@ -186,7 +186,7 @@ export function useAutoCaptionController({
 				return;
 			}
 
-			const result = await window.electronAPI.generateAutoCaptions({
+			const result = await window.wayloAPI.generateAutoCaptions({
 				videoPath: sourcePath,
 				whisperExecutablePath: whisperExecutablePath ?? undefined,
 				whisperModelPath,
