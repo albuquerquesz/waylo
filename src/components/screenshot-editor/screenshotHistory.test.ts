@@ -10,26 +10,23 @@ const document = (): ScreenshotDocument => ({
 });
 
 describe("screenshotHistory", () => {
-	it("commits a crop drag once and restores its position through undo and redo", () => {
+	it("commits a padding drag once and restores its value through undo and redo", () => {
 		const initial = document();
-		initial.frame.device = { model: "macbook", contentMode: "fill", panX: 0, panY: -1 };
 		let history = screenshotHistoryReducer(createScreenshotHistory(initial), { type: "begin" });
-		for (const panX of [0.1, 0.3, 0.7]) {
+		for (const padding of [60, 80, 100]) {
 			history = screenshotHistoryReducer(history, {
 				type: "preview",
 				update: (current) => ({
 					...current,
-					frame: { ...current.frame, device: { ...current.frame.device!, panX } },
+					frame: { ...current.frame, padding },
 				}),
 			});
 		}
 		history = screenshotHistoryReducer(history, { type: "finish" });
 		expect(history.past).toHaveLength(1);
 		const undone = screenshotHistoryReducer(history, { type: "undo" });
-		expect(undone.current.frame.device?.panX).toBe(0);
-		expect(screenshotHistoryReducer(undone, { type: "redo" }).current.frame.device?.panX).toBe(
-			0.7,
-		);
+		expect(undone.current.frame.padding).toBe(48);
+		expect(screenshotHistoryReducer(undone, { type: "redo" }).current.frame.padding).toBe(100);
 	});
 
 	it("rolls back a cancelled drag without modifying undo or redo", () => {

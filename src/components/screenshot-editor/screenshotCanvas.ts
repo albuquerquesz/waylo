@@ -1,11 +1,5 @@
 import { getScreenshotBackgroundImage } from "./screenshotBackgrounds";
 import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
-import {
-	computeDeviceLayout,
-	type DeviceLayout,
-	getCachedDeviceChrome,
-	normalizeScreenshotDevice,
-} from "./screenshotDevices";
 import { isFlatTilt, normalizeTilt, type ScreenshotTilt, tiltQuad } from "./screenshotPerspective";
 import { warpCanvas } from "./screenshotWarp";
 
@@ -169,94 +163,14 @@ function paintAnnotation(
 	}
 }
 
-function drawAnnotationInDeviceLayout(
-	ctx: CanvasRenderingContext2D,
-	annotation: ScreenshotAnnotation,
-	image: HTMLImageElement,
-	layout: DeviceLayout,
-) {
-	ctx.save();
-	ctx.translate(layout.imageX, layout.imageY);
-	ctx.scale(layout.placement.scale, layout.placement.scale);
-	paintAnnotation(ctx, annotation, image);
-	ctx.restore();
-}
-
 export function canvasSizeForDocument(
 	image: HTMLImageElement,
 	document: ScreenshotDocument,
 ): { width: number; height: number } {
-	const device = normalizeScreenshotDevice(document.frame.device);
-	if (!device) {
-		return {
-			width: image.naturalWidth + document.frame.padding * 2,
-			height: image.naturalHeight + document.frame.padding * 2,
-		};
-	}
-	const layout = computeDeviceLayout(
-		image.naturalWidth,
-		image.naturalHeight,
-		document.frame.padding,
-		device,
-	);
-	return { width: layout.canvasWidth, height: layout.canvasHeight };
-}
-
-function clipDeviceScreen(ctx: CanvasRenderingContext2D, layout: DeviceLayout) {
-	ctx.beginPath();
-	if (layout.template.model === "macbook") {
-		// The PNG supplies the actual corners and notch; its bottom cutout is square.
-		ctx.rect(layout.screenX, layout.screenY, layout.screenWidth, layout.screenHeight);
-	} else {
-		ctx.roundRect(
-			layout.screenX,
-			layout.screenY,
-			layout.screenWidth,
-			layout.screenHeight,
-			layout.screenRadius,
-		);
-	}
-	ctx.clip();
-}
-
-function paintDeviceContent(
-	ctx: CanvasRenderingContext2D,
-	image: HTMLImageElement,
-	document: ScreenshotDocument,
-	layout: DeviceLayout,
-) {
-	const model = layout.template.model;
-	const chrome = getCachedDeviceChrome(model);
-
-	ctx.save();
-	clipDeviceScreen(ctx, layout);
-	ctx.fillStyle = "#000";
-	ctx.fillRect(layout.screenX, layout.screenY, layout.screenWidth, layout.screenHeight);
-	ctx.imageSmoothingEnabled = layout.placement.scale < 0.999;
-	ctx.imageSmoothingQuality = "high";
-	ctx.drawImage(
-		image,
-		Math.round(layout.imageX),
-		Math.round(layout.imageY),
-		Math.round(layout.placement.width),
-		Math.round(layout.placement.height),
-	);
-	for (const annotation of document.annotations) {
-		drawAnnotationInDeviceLayout(ctx, annotation, image, layout);
-	}
-	ctx.restore();
-
-	if (chrome) {
-		ctx.imageSmoothingEnabled = true;
-		ctx.imageSmoothingQuality = "high";
-		ctx.drawImage(
-			chrome,
-			layout.deviceX,
-			layout.deviceY,
-			layout.deviceWidth,
-			layout.deviceHeight,
-		);
-	}
+	return {
+		width: image.naturalWidth + document.frame.padding * 2,
+		height: image.naturalHeight + document.frame.padding * 2,
+	};
 }
 
 /** Gradient line matching CSS `linear-gradient(<angle>deg, ...)`: 0deg points up, clockwise. */
@@ -348,12 +262,6 @@ export function drawScreenshotDocument(
 	document: ScreenshotDocument,
 	quality: ScreenshotRenderQuality = "preview",
 ) {
-	const device = normalizeScreenshotDevice(document.frame.device);
-	if (device) {
-		drawScreenshotDocumentWithDevice(canvas, image, document, device, quality);
-		return;
-	}
-
 	const { padding, background, radius, shadow } = document.frame;
 	const cardWidth = image.naturalWidth;
 	const cardHeight = image.naturalHeight;
@@ -481,149 +389,18 @@ export function drawScreenshotDocument(
 	}
 }
 
-function drawScreenshotDocumentWithDevice(
-	canvas: HTMLCanvasElement,
-	image: HTMLImageElement,
-	document: ScreenshotDocument,
-	device: NonNullable<ReturnType<typeof normalizeScreenshotDevice>>,
-	quality: ScreenshotRenderQuality,
-) {
-	const { padding, background, shadow } = document.frame;
-	const layout = computeDeviceLayout(image.naturalWidth, image.naturalHeight, padding, device);
-	const width = layout.canvasWidth;
-	const height = layout.canvasHeight;
-	if (canvas.width !== width) canvas.width = width;
-	if (canvas.height !== height) canvas.height = height;
-	const ctx = canvas.getContext("2d");
-	if (!ctx) return;
-	ctx.setTransform(1, 0, 0, 1, 0, 0);
-	ctx.clearRect(0, 0, width, height);
-
-	const tilt = normalizeTilt(document.frame.tilt);
-	const renderScale = quality === "export" ? exportSupersample(width, height) : 1;
-
-	if (isFlatTilt(tilt)) {
-		paintBackground(ctx, width, height, background);
-		paintDeviceContent(ctx, image, document, layout);
-		return;
-	}
-
-	if (renderScale > 1) {
-		effectCanvas = scratchCanvas(effectCanvas, width * renderScale, height * renderScale);
-		const effectCtx = effectCanvas?.getContext("2d");
-		if (!effectCanvas || !effectCtx) return;
-		effectCtx.setTransform(1, 0, 0, 1, 0, 0);
-		effectCtx.clearRect(0, 0, effectCanvas.width, effectCanvas.height);
-		effectCtx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
-		paintBackground(effectCtx, width, height, background);
-		compositeDownsampled(ctx, effectCanvas, width, height);
-	} else {
-		paintBackground(ctx, width, height, background);
-	}
-
-	const physicalW = layout.deviceWidth * renderScale;
-	const physicalH = layout.deviceHeight * renderScale;
-	cardCanvas = scratchCanvas(cardCanvas, physicalW, physicalH);
-	const cardCtx = cardCanvas?.getContext("2d");
-	if (!cardCanvas || !cardCtx) return;
-	cardCtx.setTransform(1, 0, 0, 1, 0, 0);
-	cardCtx.clearRect(0, 0, physicalW, physicalH);
-	cardCtx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
-
-	const deviceLocalLayout: DeviceLayout = {
-		...layout,
-		padding: 0,
-		canvasWidth: layout.deviceWidth,
-		canvasHeight: layout.deviceHeight,
-		deviceX: 0,
-		deviceY: 0,
-		screenX: layout.screenX - layout.deviceX,
-		screenY: layout.screenY - layout.deviceY,
-		imageX: layout.imageX - layout.deviceX,
-		imageY: layout.imageY - layout.deviceY,
-	};
-	paintDeviceContent(cardCtx, image, document, deviceLocalLayout);
-	cardCtx.setTransform(1, 0, 0, 1, 0, 0);
-	const warped = warpCanvas(
-		cardCanvas,
-		tiltQuad(physicalW, physicalH, tilt),
-		physicalW,
-		physicalH,
-	);
-	if (!warped) return;
-	if (renderScale > 1) {
-		effectCanvas = scratchCanvas(effectCanvas, width * renderScale, height * renderScale);
-		const effectCtx = effectCanvas?.getContext("2d");
-		if (!effectCanvas || !effectCtx) return;
-		effectCtx.setTransform(1, 0, 0, 1, 0, 0);
-		effectCtx.clearRect(0, 0, effectCanvas.width, effectCanvas.height);
-		effectCtx.save();
-		effectCtx.shadowColor = "rgba(0,0,0,.38)";
-		effectCtx.shadowBlur = shadow * renderScale;
-		effectCtx.shadowOffsetY = 8 * renderScale;
-		effectCtx.imageSmoothingEnabled = false;
-		effectCtx.drawImage(warped, layout.deviceX * renderScale, layout.deviceY * renderScale);
-		effectCtx.restore();
-		compositeDownsampled(ctx, effectCanvas, width, height);
-	} else {
-		ctx.save();
-		ctx.shadowColor = "rgba(0,0,0,.38)";
-		ctx.shadowBlur = shadow;
-		ctx.shadowOffsetY = 8;
-		ctx.imageSmoothingEnabled = false;
-		ctx.drawImage(warped, layout.deviceX, layout.deviceY);
-		ctx.restore();
-	}
-}
-
 export function drawScreenshotDraft(
 	canvas: HTMLCanvasElement,
 	annotation: ScreenshotAnnotation | null,
 	image: HTMLImageElement,
 	padding: number,
 	tilt?: ScreenshotTilt,
-	layout?: DeviceLayout | null,
 ) {
 	const ctx = canvas.getContext("2d");
 	if (!ctx) return;
 	ctx.setTransform(1, 0, 0, 1, 0, 0);
 	ctx.clearRect(0, 0, canvas.width, canvas.height);
 	if (!annotation) return;
-
-	if (layout) {
-		if (!tilt || isFlatTilt(tilt)) {
-			ctx.save();
-			clipDeviceScreen(ctx, layout);
-			drawAnnotationInDeviceLayout(ctx, annotation, image, layout);
-			ctx.restore();
-			return;
-		}
-		const width = layout.deviceWidth;
-		const height = layout.deviceHeight;
-		draftCanvas = scratchCanvas(draftCanvas, width, height);
-		const draftCtx = draftCanvas?.getContext("2d");
-		if (!draftCanvas || !draftCtx) return;
-		draftCtx.clearRect(0, 0, width, height);
-		const local: DeviceLayout = {
-			...layout,
-			padding: 0,
-			canvasWidth: width,
-			canvasHeight: height,
-			deviceX: 0,
-			deviceY: 0,
-			screenX: layout.screenX - layout.deviceX,
-			screenY: layout.screenY - layout.deviceY,
-			imageX: layout.imageX - layout.deviceX,
-			imageY: layout.imageY - layout.deviceY,
-		};
-		draftCtx.save();
-		clipDeviceScreen(draftCtx, local);
-		drawAnnotationInDeviceLayout(draftCtx, annotation, image, local);
-		draftCtx.restore();
-		const warped = warpCanvas(draftCanvas, tiltQuad(width, height, tilt), width, height);
-		if (warped) ctx.drawImage(warped, layout.deviceX, layout.deviceY);
-		return;
-	}
 
 	if (!tilt || isFlatTilt(tilt)) {
 		drawScreenshotAnnotation(ctx, annotation, image, padding);

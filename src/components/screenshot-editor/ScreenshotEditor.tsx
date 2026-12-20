@@ -16,8 +16,6 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 import { useI18n, useScopedT } from "../../contexts/I18nContext";
 import type {
 	ScreenshotAnnotation,
-	ScreenshotDevice,
-	ScreenshotDeviceModel,
 	ScreenshotDocument,
 } from "../../lib/tauriApi";
 import { tauriApi } from "../../lib/tauriApi";
@@ -36,15 +34,6 @@ import {
 	releaseScreenshotScratchCanvases,
 	type ScreenshotPoint,
 } from "./screenshotCanvas";
-import {
-	canvasPointToImagePoint,
-	computeDeviceLayout,
-	type DeviceLayout,
-	loadDeviceChrome,
-	normalizeScreenshotDevice,
-	normalizeScreenshotDocumentDevice,
-	panScreenshotContent,
-} from "./screenshotDevices";
 import { screenshotExportSize } from "./screenshotExport";
 import { createScreenshotHistory, screenshotHistoryReducer } from "./screenshotHistory";
 import {
@@ -58,7 +47,6 @@ import {
 } from "./screenshotPerspective";
 import { TiltPicker } from "./TiltPicker";
 import { useScreenshotViewport } from "./useScreenshotViewport";
-import { getWebRecaptureRequest } from "./webCaptureProfiles";
 
 type Tool = "select" | "rectangle" | "ellipse" | "arrow" | "pen" | "highlighter" | "blur" | "text";
 type DrawingTool = Exclude<Tool, "select" | "text">;
@@ -69,14 +57,6 @@ type DrawingGesture = {
 	end: ScreenshotPoint;
 	points: ScreenshotPoint[];
 	color: string;
-};
-
-type PanGesture = {
-	pointerId: number;
-	start: ScreenshotPoint;
-	layout: DeviceLayout;
-	device: ScreenshotDevice;
-	moved?: boolean;
 };
 
 const TOOLS = [
@@ -95,11 +75,11 @@ const AUTOSAVE_DELAY_MS = 600;
 
 const COLORS = ["#ff3b30", "#ff9500", "#ffcc00", "#34c759", "#0a84ff", "#af52de", "#ffffff"];
 
-const DEVICE_OPTIONS: Array<{ id: "none" | ScreenshotDeviceModel; labelKey: string }> = [
-	{ id: "none", labelKey: "screenshot.deviceNone" },
-	{ id: "macbook", labelKey: "screenshot.deviceMacbook" },
-	{ id: "iphone", labelKey: "screenshot.deviceIphone" },
-];
+/** Sidecars written by older builds may carry a device frame that no longer exists. */
+function withoutLegacyDevice(document: ScreenshotDocument): ScreenshotDocument {
+	if (!document.frame.device) return document;
+	return { ...document, frame: { ...document.frame, device: null } };
+}
 
 const defaultDocument = (imagePath: string): ScreenshotDocument => ({
 	version: 1,
@@ -107,13 +87,6 @@ const defaultDocument = (imagePath: string): ScreenshotDocument => ({
 	frame: { padding: 48, radius: 18, shadow: 24, background: { kind: "solid", color: "#202124" } },
 	annotations: [],
 });
-
-function withDevice(device: ScreenshotDevice | null) {
-	return (current: ScreenshotDocument): ScreenshotDocument => ({
-		...current,
-		frame: { ...current.frame, device },
-	});
-}
 
 function gestureAnnotation(gesture: DrawingGesture, id: string): ScreenshotAnnotation {
 	return {
@@ -156,21 +129,15 @@ export default function ScreenshotEditor() {
 	const [imageUrl, setImageUrl] = useState("");
 	const [imageReady, setImageReady] = useState(false);
 	const [message, setMessage] = useState("");
-	const [openingRecapture, setOpeningRecapture] = useState(false);
-	const recapturePendingRef = useRef(false);
 	const [saveEpoch, setSaveEpoch] = useState(0);
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const exportCanvasRef = useRef<HTMLCanvasElement | null>(null);
 	const previewRef = useRef<HTMLCanvasElement>(null);
 	const imageRef = useRef<HTMLImageElement>(null);
 	const gestureRef = useRef<DrawingGesture | null>(null);
-	const panGestureRef = useRef<PanGesture | null>(null);
-	const [isPanning, setIsPanning] = useState(false);
 	const previewFrameRef = useRef<number | null>(null);
 	const paddingRef = useRef(document.frame.padding);
 	paddingRef.current = document.frame.padding;
-	const device = normalizeScreenshotDevice(document.frame.device);
-	const layoutRef = useRef<DeviceLayout | null>(null);
 	const tilt = normalizeTilt(document.frame.tilt);
 	const tiltRef = useRef(tilt);
 	tiltRef.current = tilt;
@@ -179,7 +146,6 @@ export default function ScreenshotEditor() {
 	const [renderedDocument, setRenderedDocument] = useState<ScreenshotDocument | null>(null);
 	const [busy, setBusy] = useState(false);
 	const busyRef = useRef(false);
-	const [chromeEpoch, setChromeEpoch] = useState(0);
 	const [backgroundEpoch, setBackgroundEpoch] = useState(0);
 	const backgroundSrc =
 		document.frame.background.kind === "image" ? document.frame.background.src : null;
@@ -221,21 +187,14 @@ export default function ScreenshotEditor() {
 				image,
 				paddingRef.current,
 				tiltRef.current,
-				layoutRef.current,
 			);
 	}, []);
 
 	const cancelDrawing = useCallback(() => {
 		const gesture = gestureRef.current;
-		const pan = panGestureRef.current;
 		gestureRef.current = null;
-		panGestureRef.current = null;
-		if (pan) {
-			dispatch({ type: "cancel" });
-			setIsPanning(false);
-		}
 		const canvas = previewRef.current;
-		const pointerId = gesture?.pointerId ?? pan?.pointerId;
+		const pointerId = gesture?.pointerId;
 		if (pointerId !== undefined && canvas?.hasPointerCapture(pointerId)) {
 			canvas.releasePointerCapture(pointerId);
 		}
@@ -256,25 +215,9 @@ export default function ScreenshotEditor() {
 				image,
 				paddingRef.current,
 				tiltRef.current,
-				layoutRef.current,
 			);
 		});
 	}, []);
-
-	useEffect(() => {
-		if (!device) return;
-		let cancelled = false;
-		void loadDeviceChrome(device.model)
-			.then(() => {
-				if (!cancelled) setChromeEpoch((value) => value + 1);
-			})
-			.catch(() => {
-				/* chrome optional for first paint */
-			});
-		return () => {
-			cancelled = true;
-		};
-	}, [device?.model]);
 
 	useEffect(() => {
 		let active = true;
@@ -286,7 +229,7 @@ export default function ScreenshotEditor() {
 				if (!active) return;
 				cancelDrawing();
 				setImageReady(false);
-				const normalized = normalizeScreenshotDocumentDevice(loaded);
+				const normalized = withoutLegacyDevice(loaded);
 				const isWeb = loaded.capture?.kind === "web";
 				lastSavedRef.current = isWeb ? null : loaded;
 				setRenderedDocument(isWeb ? null : normalized);
@@ -309,15 +252,6 @@ export default function ScreenshotEditor() {
 		const preview = previewRef.current;
 		const image = imageRef.current;
 		if (!imageReady || !base || !preview || !image || image.naturalWidth === 0) return;
-		const activeDevice = normalizeScreenshotDevice(document.frame.device);
-		layoutRef.current = activeDevice
-			? computeDeviceLayout(
-					image.naturalWidth,
-					image.naturalHeight,
-					document.frame.padding,
-					activeDevice,
-				)
-			: null;
 		// Coalesce bursts of slider and color-input previews into one redraw per frame.
 		const frame = window.requestAnimationFrame(() => {
 			drawScreenshotDocument(base, image, document);
@@ -326,7 +260,7 @@ export default function ScreenshotEditor() {
 			if (gestureRef.current) schedulePreview();
 		});
 		return () => window.cancelAnimationFrame(frame);
-	}, [document, imageReady, schedulePreview, chromeEpoch, backgroundEpoch]);
+	}, [document, imageReady, schedulePreview, backgroundEpoch]);
 
 	const editing = history.transactionStart !== null;
 	// biome-ignore lint/correctness/useExhaustiveDependencies: saveEpoch rechecks the saved-document ref after a stale asynchronous write.
@@ -351,7 +285,7 @@ export default function ScreenshotEditor() {
 
 	useEffect(() => {
 		const handleKeyDown = (event: KeyboardEvent) => {
-			if (event.key === "Escape" && (gestureRef.current || panGestureRef.current)) {
+			if (event.key === "Escape" && gestureRef.current) {
 				event.preventDefault();
 				cancelDrawing();
 				return;
@@ -386,30 +320,8 @@ export default function ScreenshotEditor() {
 		};
 	};
 
-	const devicePointFromEvent = (event: ReactPointerEvent<HTMLCanvasElement>): ScreenshotPoint => {
-		const canvasPoint = canvasPointFromEvent(event);
-		const layout = layoutRef.current;
-		const inverse = inverseTiltRef.current;
-		if (layout) {
-			let localX = canvasPoint.x;
-			let localY = canvasPoint.y;
-			if (inverse) {
-				const unwarped = applyHomography(inverse, {
-					x: canvasPoint.x - layout.deviceX,
-					y: canvasPoint.y - layout.deviceY,
-				});
-				localX = unwarped.x + layout.deviceX;
-				localY = unwarped.y + layout.deviceY;
-			}
-			return { x: localX, y: localY };
-		}
-		return canvasPoint;
-	};
-
 	const pointFromEvent = (event: ReactPointerEvent<HTMLCanvasElement>): ScreenshotPoint => {
-		const canvasPoint = devicePointFromEvent(event);
-		const layout = layoutRef.current;
-		if (layout) return canvasPointToImagePoint(canvasPoint.x, canvasPoint.y, layout);
+		const canvasPoint = canvasPointFromEvent(event);
 		const inverse = inverseTiltRef.current;
 		const point = {
 			x: canvasPoint.x - paddingRef.current,
@@ -420,23 +332,7 @@ export default function ScreenshotEditor() {
 
 	const pointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
 		if (!imageReady || event.button !== 0) return;
-		if (tool === "select") {
-			const layout = layoutRef.current;
-			if (!layout || !device) return;
-			const start = devicePointFromEvent(event);
-			if (
-				start.x < layout.screenX ||
-				start.x > layout.screenX + layout.screenWidth ||
-				start.y < layout.screenY ||
-				start.y > layout.screenY + layout.screenHeight
-			)
-				return;
-			panGestureRef.current = { pointerId: event.pointerId, start, layout, device };
-			dispatch({ type: "begin" });
-			setIsPanning(true);
-			event.currentTarget.setPointerCapture(event.pointerId);
-			return;
-		}
+		if (tool === "select") return;
 		const point = pointFromEvent(event);
 		if (tool === "text") {
 			const text = window.prompt(t("screenshot.textPrompt"))?.trim();
@@ -473,36 +369,7 @@ export default function ScreenshotEditor() {
 		schedulePreview();
 	};
 
-	const updatePan = (event: ReactPointerEvent<HTMLCanvasElement>, gesture: PanGesture) => {
-		const point = devicePointFromEvent(event);
-		if (point.x === gesture.start.x && point.y === gesture.start.y && !gesture.moved) return;
-		gesture.moved = true;
-		const position = panScreenshotContent(
-			gesture.layout,
-			point.x - gesture.start.x,
-			point.y - gesture.start.y,
-		);
-		if (point.x === gesture.start.x) position.panX = gesture.device.panX;
-		if (point.y === gesture.start.y) position.panY = gesture.device.panY;
-		dispatch({
-			type: "preview",
-			update: (current) => {
-				const device = normalizeScreenshotDevice(current.frame.device);
-				if (!device) return current;
-				return {
-					...current,
-					frame: { ...current.frame, device: { ...device, ...position } },
-				};
-			},
-		});
-	};
-
 	const pointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-		const pan = panGestureRef.current;
-		if (pan?.pointerId === event.pointerId) {
-			updatePan(event, pan);
-			return;
-		}
 		const gesture = gestureRef.current;
 		if (!gesture || gesture.pointerId !== event.pointerId) return;
 		const point = pointFromEvent(event);
@@ -517,17 +384,6 @@ export default function ScreenshotEditor() {
 	};
 
 	const pointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-		const pan = panGestureRef.current;
-		if (pan?.pointerId === event.pointerId) {
-			updatePan(event, pan);
-			panGestureRef.current = null;
-			setIsPanning(false);
-			dispatch({ type: "finish" });
-			if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-				event.currentTarget.releasePointerCapture(event.pointerId);
-			}
-			return;
-		}
 		const gesture = gestureRef.current;
 		if (!gesture || gesture.pointerId !== event.pointerId) return;
 		const end = pointFromEvent(event);
@@ -627,10 +483,8 @@ export default function ScreenshotEditor() {
 	const { x: tiltX, y: tiltY, z: tiltZ } = tilt;
 	const warpSize = useMemo(() => {
 		if (!imageWidth || !imageHeight) return null;
-		if (!device) return { width: imageWidth, height: imageHeight };
-		const layout = computeDeviceLayout(imageWidth, imageHeight, document.frame.padding, device);
-		return { width: layout.deviceWidth, height: layout.deviceHeight };
-	}, [imageWidth, imageHeight, device, document.frame.padding]);
+		return { width: imageWidth, height: imageHeight };
+	}, [imageWidth, imageHeight]);
 	inverseTiltRef.current = useMemo(() => {
 		const angles = { x: tiltX, y: tiltY, z: tiltZ };
 		if (!warpSize || isFlatTilt(angles)) return null;
@@ -642,7 +496,7 @@ export default function ScreenshotEditor() {
 			? canvasSizeForDocument(imageRef.current, document)
 			: { width: 0, height: 0 };
 	const exportSize = screenshotExportSize(size, document.export?.width);
-	// Match the integer backing dimensions, even when device geometry is fractional.
+	// Match the integer backing dimensions.
 	const canvasWidth = Math.trunc(size.width);
 	const canvasHeight = Math.trunc(size.height);
 	const {
@@ -829,18 +683,13 @@ export default function ScreenshotEditor() {
 						/>
 						<canvas
 							ref={previewRef}
-							className={`absolute inset-0 h-full w-full touch-none ${tool === "select" && device ? (isPanning ? "cursor-grabbing" : "cursor-grab") : ""}`}
+							className="absolute inset-0 h-full w-full touch-none"
 							onPointerDown={pointerDown}
 							onPointerMove={pointerMove}
 							onPointerUp={pointerUp}
 							onPointerCancel={cancelDrawing}
 							onLostPointerCapture={cancelDrawing}
 							aria-label={t("screenshot.canvasLabel")}
-							title={
-								tool === "select" && device
-									? t("screenshot.repositionHint")
-									: undefined
-							}
 						/>
 					</div>
 				</div>
@@ -884,55 +733,6 @@ export default function ScreenshotEditor() {
 					sidecarPath={sidecarPath}
 				/>
 				<label className="ml-2 flex items-center gap-2">
-					{t("screenshot.device")}
-					<select
-						aria-label={t("screenshot.device")}
-						className="rounded border border-white/20 bg-black/30 px-2 py-1 text-white"
-						value={device?.model ?? "none"}
-						disabled={openingRecapture}
-						onChange={async (event) => {
-							const value = event.target.value as "none" | ScreenshotDeviceModel;
-							if (recapturePendingRef.current) return;
-							cancelDrawing();
-							const request = getWebRecaptureRequest(document, value);
-							if (request) {
-								recapturePendingRef.current = true;
-								setOpeningRecapture(true);
-								setMessage(t("webCapture.opening"));
-								try {
-									await tauriApi.openWebRecapture(request);
-									setMessage(t("webCapture.recaptureHelp"));
-								} catch (error) {
-									setMessage(String(error));
-								} finally {
-									recapturePendingRef.current = false;
-									setOpeningRecapture(false);
-								}
-								return;
-							}
-							if (value === "none") {
-								dispatch({ type: "commit", update: withDevice(null) });
-								return;
-							}
-							dispatch({
-								type: "commit",
-								update: withDevice({
-									model: value,
-									contentMode: "fill",
-									panX: 0,
-									panY: -1,
-								}),
-							});
-						}}
-					>
-						{DEVICE_OPTIONS.map((option) => (
-							<option key={option.id} value={option.id}>
-								{t(option.labelKey)}
-							</option>
-						))}
-					</select>
-				</label>
-				<label className="ml-2 flex items-center gap-2">
 					{t("screenshot.padding")}
 					<input
 						type="range"
@@ -963,9 +763,7 @@ export default function ScreenshotEditor() {
 			<footer className="flex min-h-10 shrink-0 items-center gap-3 border-t border-white/10 px-4 py-1 text-xs text-white/50">
 				<span className="min-w-0 flex-1 truncate">
 					{message && `${message} · `}
-					{tool === "select" && device
-						? t("screenshot.repositionHint")
-						: `${t("screenshot.tool")}: ${activeToolLabel}`}
+					{`${t("screenshot.tool")}: ${activeToolLabel}`}
 				</span>
 				<div
 					role="group"

@@ -30,7 +30,6 @@ Capture the full screen or an area with `Ctrl+Print` / `Ctrl+Shift+Print`. The S
 - padding, rounded corners, and drop shadow
 - undo/redo with `Ctrl+Z` / `Ctrl+Shift+Z`
 - fit-to-window preview and a 100% inspection mode that maps one image pixel to one physical display pixel, with scrolling for large captures
-- device mockups that fill the screen with native capture pixels; use Navigate to drag the image and choose the visible crop
 
 Every edit autosaves. The original PNG stays untouched; the composed result lands next to it as `Screenshot-*-edited.png`, with source pixels preserved at their native resolution so text and UI stay crisp.
 
@@ -67,7 +66,7 @@ Drag-and-drop timeline tools for zooms, trims, speed regions, annotations, extra
 
 - Full-screen and area capture from the tray, global shortcuts, or the `waylo screenshot` CLI
 - **Capturar site** in the tray opens an interactive Chromium preview (uses the Chromium installed on your system). Capture the visible section at 1280 × 832 CSS pixels with 2× density, after fonts and visible images load.
-- Web captures open in a MacBook mockup and default to a 1920 px PNG for publication. Choose **Original** to keep the full composition; copying, exporting, and autosave share the selected size.
+- Web captures default to a 1920 px PNG for publication. Choose **Original** to keep the full composition; copying, exporting, and autosave share the selected size.
 - Prefers `grim` on Hyprland, with the XDG Screenshot portal as fallback
 - Copies the framed capture to the Wayland clipboard and shows a corner thumbnail that does not take focus. Edit opens the Screenshot Editor.
 - Screenshot Editor with annotations, gradients, 3D tilt, padding, and shadow

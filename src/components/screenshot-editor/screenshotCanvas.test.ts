@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
 import { drawScreenshotDocument, drawScreenshotDraft, gradientLine } from "./screenshotCanvas";
 import * as backgrounds from "./screenshotBackgrounds";
-import { computeDeviceLayout } from "./screenshotDevices";
 import { warpCanvas } from "./screenshotWarp";
 
 const warpedCanvas = { width: 200, height: 100 };
@@ -108,66 +107,6 @@ describe("screenshotCanvas", () => {
 			quality,
 		);
 		expect(canvas.context.drawImage).toHaveBeenCalledWith(background, -250, 0, 800, 200);
-	});
-
-	it.each([
-		"preview",
-		"export",
-		"publication",
-	] as const)("draws and clips the MacBook source at native pixels in %s", (quality) => {
-		const canvas = createMockCanvas();
-		const image = createImage(1913, 1073);
-		const document: ScreenshotDocument = {
-			version: 1,
-			source: { path: "image.png", width: 1913, height: 1073 },
-			frame: {
-				padding: 48,
-				radius: 18,
-				shadow: 24,
-				background: { kind: "solid", color: "#202124" },
-				device: { model: "macbook", contentMode: "fit", panX: 0, panY: 0 },
-			},
-			annotations: [{ id: "r", type: "rectangle", x: 17, y: 29, width: 30, height: 18 }],
-		};
-		const layout = computeDeviceLayout(1913, 1073, 48, { model: "macbook" });
-		drawScreenshotDocument(canvas as unknown as HTMLCanvasElement, image, document, quality);
-		expect(canvas.width).toBe(layout.canvasWidth);
-		expect(canvas.height).toBe(layout.canvasHeight);
-		expect(canvas.context.drawImage).toHaveBeenCalledWith(
-			image,
-			layout.imageX,
-			layout.imageY,
-			1913,
-			1073,
-		);
-		expect(canvas.context.imageSmoothingEnabled).toBe(false);
-		expect(canvas.context.roundRect).not.toHaveBeenCalled();
-		expect(canvas.context.rect).toHaveBeenCalledWith(
-			layout.screenX,
-			layout.screenY,
-			layout.screenWidth,
-			layout.screenHeight,
-		);
-		expect(canvas.context.fillStyle).toBe("#ff3b30");
-		expect(canvas.context.fillRect).toHaveBeenCalledWith(
-			layout.screenX,
-			layout.screenY,
-			layout.screenWidth,
-			layout.screenHeight,
-		);
-		expect(canvas.context.translate).toHaveBeenCalledWith(layout.imageX, layout.imageY);
-		const draft = createMockCanvas(canvas.width, canvas.height);
-		drawScreenshotDraft(
-			draft as unknown as HTMLCanvasElement,
-			document.annotations[0],
-			image,
-			48,
-			undefined,
-			layout,
-		);
-		expect(draft.context.translate).toHaveBeenCalledWith(layout.imageX, layout.imageY);
-		expect(draft.context.roundRect).not.toHaveBeenCalled();
-		expect(draft.context.strokeRect).toHaveBeenCalledWith(17, 29, 30, 18);
 	});
 
 	it("strokes a live rectangle draft in the selected color without redrawing the screenshot", () => {

@@ -1,8 +1,6 @@
 # Waylo backlog
-
 Owner: Waylo agent. Order is priority, highest first. Status: todo, doing, done, blocked.
 Push, PR, merge, build, tests and AppImage go through the Zeca Coding agent.
-
 | # | Item | Why | Status |
 |---|---|---|---|
 | 1 | Drop foreign-platform scripts, macOS/Windows native binaries, Homebrew docs, legacy upstream storage key | Dead weight for a Linux/Hyprland-only app; keeps upstream traces | done (branch chore/remove-foreign-platform-leftovers) |
@@ -16,10 +14,12 @@ Push, PR, merge, build, tests and AppImage go through the Zeca Coding agent.
 | 9 | Remaining `openscreen-*` names in `electron/ipc/paths/binaries.ts` | Goes away with item 2 | done with item 2 |
 | 10 | Feature ideas: instant replay buffer, region picker speed, local captions (whisper), README-sized GIF preset, screenshot OCR | Fill the gaps in the capture and edit flow | todo |
 | 11 | Shrink the bundle: the AppImage artifact is 1.3 GB because Chrome for Testing is bundled for web capture. Download it on first use instead | Smaller download is the first impression of the release | done (PR #8: AppImage 117 MB, deb 45 MB; needs system Chromium for web capture) |
-
 | 12 | Remove dead announcements code (getAnnouncements returns null, announcements.json, components, docs) | Unused feature inherited from upstream | done (branch chore/remove-announcements) |
 | 15 | README quick install snippet with checksum check and AppImage troubleshooting | First-run friction | done (branch docs/readme-install) |
 | 13 | Strict CSP and narrower asset scope in tauri.conf.json | `csp: null` and `$HOME/**` scope; needs testing in the running app | todo |
 | 14 | Translate the feedback dialog title and description in the 9 locales still using the old contact copy | Misleading text | done (branch fix/i18n-feedback-copy) |
 | 16 | Remove stray upstream file `still on this.md` and the duplicate `.md` issue templates (the `.yml` forms stay) | Two templates per type confuse reporters | done (branch chore/remove-stray-files) |
-| 17 | Apple Product Bezel PNGs (MacBook, iPhone) are embedded in the repo and app; the Apple Design Resources license forbids embedding and non-Apple UI use | Legal risk after launch. Waiting on Luna: option A (remove now, own generic frames later) is the default after 3 days (23/12) | blocked (decision sent 20/12) |
+| 17 | Apple Product Bezel PNGs (MacBook, iPhone) were embedded in the repo and app; the Apple Design Resources license forbids embedding and non-Apple UI use | Legal risk after launch. Luna chose option A on 20/12 (not legal advice). Removed in branch fix/remove-apple-device-frames; v0.1.1 ships without them | doing (code removed; v0.1.1 and v0.1.0 notes pending) |
+| 18 | v0.2: generic device frames drawn in canvas, not copying any Apple product shape | Gives the mockup feature back without third party art | todo |
+| 19 | Remove the now unreachable web recapture path (prepare_recapture, openWebRecapture, mobile profile) or expose a profile selector | Dead code after the device selector was removed | todo |
+| 20 | Audit the repo for other third party assets (fonts, icons, images, sounds) with incompatible licenses; remove `build/` macOS entitlements | Same risk class as item 17 | doing |

@@ -109,17 +109,6 @@ export type ScreenshotAnnotation = {
 
 export type WebCaptureProfile = "desktop" | "iphone";
 
-export type ScreenshotDeviceModel = "macbook" | "iphone";
-export type ScreenshotDeviceContentMode = "fit" | "fill";
-
-export type ScreenshotDevice = {
-	model: ScreenshotDeviceModel;
-	/** Legacy fit is normalized to fill on load. Pan ranges from -1 to 1. */
-	contentMode: ScreenshotDeviceContentMode;
-	panX: number;
-	panY: number;
-};
-
 export type ScreenshotDocument = {
 	version: 1;
 	source: { path: string; width: number; height: number };
@@ -140,7 +129,8 @@ export type ScreenshotDocument = {
 			| { kind: "gradient"; from: string; to: string; angle: number }
 			| { kind: "image"; src: string };
 		tilt?: { x: number; y: number; z: number };
-		device?: ScreenshotDevice | null;
+		/** Legacy field from builds with device frames. Ignored and dropped on load. */
+		device?: unknown;
 	};
 	annotations: ScreenshotAnnotation[];
 };
