@@ -1,9 +1,9 @@
 # Maintainer: Victor Albuquerque <albuquerquesz>
 # Not published and not tested on a real Arch system yet. The release must be public for the sources to download.
-# Checksums are for v0.1.0. For a new version set pkgver and run `updpkgsums`.
+# Checksums are for v0.1.1. For a new version set pkgver and run `updpkgsums`.
 pkgname=waylo-bin
 _pkgname=waylo
-pkgver=0.1.0
+pkgver=0.1.1
 pkgrel=1
 pkgdesc='Screen recorder and screenshot editor for Arch Linux with Hyprland and Wayland'
 arch=('x86_64')
@@ -19,7 +19,7 @@ options=('!strip')
 source=("$_pkgname-$pkgver.AppImage::$url/releases/download/v$pkgver/Waylo_${pkgver}_amd64.AppImage"
         "$_pkgname.desktop"
         "$_pkgname.png::$url/raw/v$pkgver/icons/icons/png/256x256.png")
-sha256sums=('cea4861ed30f647538f321685fa12fcfb6d7894fb42f7cb0bdcaef99f3443c89'
+sha256sums=('a7e9a3417a0c5c52aa9a1f0f62f5b42cc64d0ce39cf7136ed73e8668052ac2f3'
             '3d1d101156b8792245c141ba6090a35b96bfb7e621bcd7d6db2939cd93fcab09'
             '58a3bd0a78d56dfcdf6ed34266a3ef353e39bc446cef385e60346fe1652cb92c')
 
