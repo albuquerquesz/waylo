@@ -275,8 +275,7 @@ async fn real_browser_responsive_recapture_preserves_original_and_effects() {
     let original_sidecar = std::fs::read(&original.sidecar_path).unwrap();
     let frame = serde_json::json!({"padding": 72, "radius": 22, "shadow": 31,
         "background": {"kind": "gradient", "from": "#123456", "to": "#abcdef", "angle": 45},
-        "tilt": {"x": 10, "y": 5, "z": 0},
-        "device": {"model": "macbook", "contentMode": "fill", "panX": 0.3, "panY": -0.2}});
+        "tilt": {"x": 10, "y": 5, "z": 0}});
     let request = WebCaptureRequest {
         url: fixture.url.clone(),
         profile: CaptureProfile::Iphone,
@@ -340,8 +339,6 @@ async fn real_browser_responsive_recapture_preserves_original_and_effects() {
     for field in ["padding", "radius", "shadow"] {
         assert_eq!(document["frame"][field], frame[field]);
     }
-    assert_eq!(document["frame"]["device"]["model"], "iphone");
-    assert_eq!(document["frame"]["device"]["panY"], -1);
     assert_eq!(document["annotations"], serde_json::json!([]));
     assert!(document["export"]["width"].is_null());
     state.cancel().await;

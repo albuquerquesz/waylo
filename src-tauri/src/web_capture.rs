@@ -25,7 +25,7 @@ use crate::screenshot::{self, ScreenshotCaptureResult};
 pub const WIDTH: u32 = 1280;
 pub const HEIGHT: u32 = 832;
 pub const DENSITY: f64 = 2.0;
-/// CSS viewport and pixel density are tied to the device artwork.
+/// CSS viewport and pixel density of the captured page.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum CaptureProfile {
@@ -45,13 +45,6 @@ impl CaptureProfile {
     fn pixels(self) -> (u32, u32) {
         let (width, height, density) = self.dimensions();
         (width * density as u32, height * density as u32)
-    }
-
-    fn device(self) -> &'static str {
-        match self {
-            Self::Desktop => "macbook",
-            Self::Iphone => "iphone",
-        }
     }
 }
 
@@ -454,7 +447,10 @@ fn save_capture(
     let mut frame = request.map(|request| request.frame.clone()).unwrap_or_else(|| serde_json::json!({
         "padding": 48, "radius": 18, "shadow": 24, "background": { "kind": "solid", "color": "#202124" }
     }));
-    frame["device"] = serde_json::json!({"model": profile.device(), "contentMode": "fill", "panX": 0, "panY": -1});
+    // Device frames were removed; never carry one over from an older request.
+    if let Some(object) = frame.as_object_mut() {
+        object.remove("device");
+    }
     let export = request
         .map(|request| request.export.clone())
         .unwrap_or(Some(serde_json::json!({"width": 1920})));
@@ -609,6 +605,6 @@ mod tests {
         assert!(document["source"]["path"].is_string());
         assert_eq!(document["capture"]["density"], 2.0);
         assert_eq!(document["export"]["width"], 1920);
-        assert_eq!(document["frame"]["device"]["contentMode"], "fill");
+        assert!(document["frame"].get("device").is_none());
     }
 }
