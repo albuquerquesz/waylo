@@ -1,3 +1,4 @@
+import { migrateRemovedWallpaper } from "@/lib/wallpapers";
 import { loadAppSetting, saveAppSetting } from "../../lib/appSettings";
 import {
 	getDefaultBorderRadiusPercent,
@@ -9,6 +10,7 @@ import {
 	type ProjectEditorState,
 	stripPersistedDevMotionBlurSettings,
 } from "./projectPersistence";
+import { migrateCursorStyle } from "./types";
 
 type PersistedEditorControls = Pick<
 	ProjectEditorState,
@@ -299,7 +301,7 @@ function normalizeEditorControls(
 ): PersistedEditorControls {
 	const sanitizedRaw = stripPersistedDevMotionBlurSettings(raw);
 	const candidate: PartialEditorControls = {
-		wallpaper: sanitizedRaw.wallpaper ?? fallback.wallpaper,
+		wallpaper: migrateRemovedWallpaper(sanitizedRaw.wallpaper ?? fallback.wallpaper),
 		shadowIntensity: sanitizedRaw.shadowIntensity ?? fallback.shadowIntensity,
 		backgroundBlur: sanitizedRaw.backgroundBlur ?? fallback.backgroundBlur,
 		zoomMotionBlur: sanitizedRaw.zoomMotionBlur ?? fallback.zoomMotionBlur,
@@ -315,7 +317,7 @@ function normalizeEditorControls(
 		connectedZoomEasing: sanitizedRaw.connectedZoomEasing ?? fallback.connectedZoomEasing,
 		showCursor: sanitizedRaw.showCursor ?? fallback.showCursor,
 		loopCursor: sanitizedRaw.loopCursor ?? fallback.loopCursor,
-		cursorStyle: sanitizedRaw.cursorStyle ?? fallback.cursorStyle,
+		cursorStyle: migrateCursorStyle(sanitizedRaw.cursorStyle ?? fallback.cursorStyle),
 		cursorSize: sanitizedRaw.cursorSize ?? fallback.cursorSize,
 		cursorSmoothing: sanitizedRaw.cursorSmoothing ?? fallback.cursorSmoothing,
 		cursorSpringStiffnessMultiplier:

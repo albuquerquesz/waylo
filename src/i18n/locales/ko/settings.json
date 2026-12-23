@@ -32,10 +32,8 @@
 		"loopCursor": "커서 반복",
 		"cursorStyle": "커서 스타일",
 		"cursorStyleOptions": {
-			"macos": "macOS",
-			"tahoe": "Tahoe",
-			"tahoe-inverted": "Tahoe Inverted",
-			"windows11": "Windows 11",
+			"waylo": "Waylo",
+			"waylo-inverted": "Waylo Inverted",
 			"dot": "Dot",
 			"figma": "Minimal",
 			"lavender": "Lavender",

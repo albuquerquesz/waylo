@@ -57,15 +57,22 @@ export interface CursorVisualSettings {
 	style: CursorStyle;
 }
 
-export type CursorStyle =
-	| "macos"
-	| "tahoe"
-	| "tahoe-inverted"
-	| "windows11"
-	| "dot"
-	| "figma"
-	| (string & {});
-export const DEFAULT_CURSOR_STYLE: CursorStyle = "tahoe";
+export type CursorStyle = "waylo" | "waylo-inverted" | "dot" | "figma" | (string & {});
+export const DEFAULT_CURSOR_STYLE: CursorStyle = "waylo";
+
+const REMOVED_CURSOR_STYLES = new Map<string, CursorStyle>(
+	Object.entries({
+		macos: "waylo",
+		tahoe: "waylo",
+		windows11: "waylo",
+		"tahoe-inverted": "waylo-inverted",
+		mono: "waylo-inverted",
+	}),
+);
+
+export function migrateCursorStyle(style: CursorStyle): CursorStyle {
+	return REMOVED_CURSOR_STYLES.get(style) ?? style;
+}
 
 export type CursorClickEffectStyle = "none" | "spotlight" | "ripple" | "echo";
 export const DEFAULT_CURSOR_CLICK_EFFECT: CursorClickEffectStyle = "ripple";

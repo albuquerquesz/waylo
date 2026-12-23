@@ -110,8 +110,8 @@ describe("editorPreferences", () => {
 		expect(DEFAULT_EDITOR_PREFERENCES.exportQuality).toBe("source");
 	});
 
-	it("defaults cursor preferences to Tahoe at 1x with gentler sway", () => {
-		expect(DEFAULT_EDITOR_PREFERENCES.cursorStyle).toBe("tahoe");
+	it("defaults cursor preferences to Waylo at 1x with gentler sway", () => {
+		expect(DEFAULT_EDITOR_PREFERENCES.cursorStyle).toBe("waylo");
 		expect(DEFAULT_EDITOR_PREFERENCES.cursorSize).toBe(1);
 		expect(DEFAULT_EDITOR_PREFERENCES.cursorSway).toBe(0.4);
 	});

@@ -1,25 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { cursorSetAssets, getCursorStyleSizeMultiplier } from "./uploadedCursorAssets";
+import { migrateCursorStyle } from "../types";
+import { cursorSetAssets } from "./uploadedCursorAssets";
 
-describe("Windows system cursor assets", () => {
-	it("uses the native 32px cursor hotspots", () => {
-		expect(cursorSetAssets.windows11.arrow.fallbackAnchor).toEqual({ x: 0, y: 0 });
-		expect(cursorSetAssets.windows11.pointer.fallbackAnchor).toEqual({ x: 6 / 32, y: 0 });
-		expect(cursorSetAssets.windows11["resize-ew"].fallbackAnchor).toEqual({
-			x: 11 / 32,
-			y: 4 / 32,
-		});
-		expect(cursorSetAssets.windows11["resize-ns"].fallbackAnchor).toEqual({
-			x: 4 / 32,
-			y: 11 / 32,
-		});
-		expect(cursorSetAssets.windows11["not-allowed"].fallbackAnchor).toEqual({
-			x: 8 / 32,
-			y: 8 / 32,
-		});
+describe("Waylo cursor assets", () => {
+	it("keeps every hotspot inside its drawing", () => {
+		for (const { url, fallbackAnchor } of Object.values(cursorSetAssets.waylo)) {
+			expect(url).toBeTruthy();
+			expect(fallbackAnchor.x).toBeGreaterThan(0);
+			expect(fallbackAnchor.x).toBeLessThan(1);
+			expect(fallbackAnchor.y).toBeGreaterThan(0);
+			expect(fallbackAnchor.y).toBeLessThan(1);
+		}
 	});
 
-	it("normalizes the Windows cursor set from the measured arrow pixel height", () => {
-		expect(getCursorStyleSizeMultiplier("windows11")).toBeCloseTo(32 / 19.0625, 8);
+	it("migrates removed styles and keeps the others", () => {
+		expect(migrateCursorStyle("tahoe")).toBe("waylo");
+		expect(migrateCursorStyle("windows11")).toBe("waylo");
+		expect(migrateCursorStyle("tahoe-inverted")).toBe("waylo-inverted");
+		expect(migrateCursorStyle("dot")).toBe("dot");
 	});
 });
