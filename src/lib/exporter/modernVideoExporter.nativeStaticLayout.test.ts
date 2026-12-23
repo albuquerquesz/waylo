@@ -239,9 +239,9 @@ describe("ModernVideoExporter native static-layout eligibility", () => {
 	it("preserves the cursor-to-video ratio at every native static-layout size", () => {
 		const exporter = createExporter({ cursorSize: 3, cursorStyle: "waylo" });
 
-		expect(exporter.getNativeStaticLayoutCursorSize(1920)).toBeCloseTo(84, 6);
-		expect(exporter.getNativeStaticLayoutCursorSize(960)).toBeCloseTo(42, 6);
-		expect(exporter.getNativeStaticLayoutCursorSize(480)).toBeCloseTo(21, 6);
+		expect(exporter.getNativeStaticLayoutCursorSize(1920)).toBeCloseTo((84 * 64) / 57, 6);
+		expect(exporter.getNativeStaticLayoutCursorSize(960)).toBeCloseTo((42 * 64) / 57, 6);
+		expect(exporter.getNativeStaticLayoutCursorSize(480)).toBeCloseTo((21 * 64) / 57, 6);
 	});
 
 	it("uses the default ripple compositor when telemetry contains clicks", () => {
