@@ -237,11 +237,11 @@ describe("ModernVideoExporter native static-layout eligibility", () => {
 	});
 
 	it("preserves the cursor-to-video ratio at every native static-layout size", () => {
-		const exporter = createExporter({ cursorSize: 3, cursorStyle: "tahoe" });
+		const exporter = createExporter({ cursorSize: 3, cursorStyle: "waylo" });
 
-		expect(exporter.getNativeStaticLayoutCursorSize(1920)).toBeCloseTo(84, 6);
-		expect(exporter.getNativeStaticLayoutCursorSize(960)).toBeCloseTo(42, 6);
-		expect(exporter.getNativeStaticLayoutCursorSize(480)).toBeCloseTo(21, 6);
+		expect(exporter.getNativeStaticLayoutCursorSize(1920)).toBeCloseTo((84 * 64) / 57, 6);
+		expect(exporter.getNativeStaticLayoutCursorSize(960)).toBeCloseTo((42 * 64) / 57, 6);
+		expect(exporter.getNativeStaticLayoutCursorSize(480)).toBeCloseTo((21 * 64) / 57, 6);
 	});
 
 	it("uses the default ripple compositor when telemetry contains clicks", () => {
@@ -345,12 +345,12 @@ describe("ModernVideoExporter native static-layout eligibility", () => {
 		wayloAPI.getAssetBasePath = vi.fn(async () => "file:///C:/Waylo/resources/");
 		wayloAPI.listAssetDirectory = vi.fn(async () => ({
 			success: true,
-			files: ["tahoe-light.jpg"],
+			files: ["waylo-light.jpg"],
 		}));
 
 		await expect(exporter.resolveNativeStaticLayoutBackground()).resolves.toEqual({
 			backgroundColor: "#101010",
-			backgroundImagePath: "C:/Waylo/resources/wallpapers/tahoe-light.jpg",
+			backgroundImagePath: "C:/Waylo/resources/wallpapers/waylo-light.jpg",
 		});
 	});
 

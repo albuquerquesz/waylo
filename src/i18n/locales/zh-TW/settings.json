@@ -32,10 +32,8 @@
 		"loopCursor": "游標循環",
 		"cursorStyle": "游標樣式",
 		"cursorStyleOptions": {
-			"macos": "macOS",
-			"tahoe": "Tahoe",
-			"tahoe-inverted": "Tahoe 反相",
-			"windows11": "Windows 11",
+			"waylo": "Waylo",
+			"waylo-inverted": "Waylo 反相",
 			"dot": "圓點",
 			"figma": "極簡",
 			"lavender": "Lavender",

@@ -21,8 +21,8 @@ describe("getAssetPath", () => {
 			},
 		});
 
-		await expect(getAssetPath("wallpapers/tahoe-light.jpg")).resolves.toBe(
-			"file:///Applications/Waylo.app/Contents/Resources/assets/wallpapers/tahoe-light.jpg",
+		await expect(getAssetPath("wallpapers/waylo-light.jpg")).resolves.toBe(
+			"file:///Applications/Waylo.app/Contents/Resources/assets/wallpapers/waylo-light.jpg",
 		);
 	});
 
@@ -34,8 +34,8 @@ describe("getAssetPath", () => {
 			},
 		});
 
-		await expect(getAssetPath("wallpapers/tahoe-light.jpg")).resolves.toBe(
-			"/wallpapers/tahoe-light.jpg",
+		await expect(getAssetPath("wallpapers/waylo-light.jpg")).resolves.toBe(
+			"/wallpapers/waylo-light.jpg",
 		);
 	});
 

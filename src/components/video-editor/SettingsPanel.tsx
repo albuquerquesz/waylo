@@ -1,4 +1,3 @@
-import { countRender } from "@/lib/perfProbe";
 import {
 	CursorClick,
 	Palette,
@@ -23,6 +22,7 @@ import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useTheme } from "@/contexts/ThemeContext";
 import { getAssetPath, getRenderableVideoUrl, getWallpaperThumbnailUrl } from "@/lib/assetPath";
+import { countRender } from "@/lib/perfProbe";
 import { cn } from "@/lib/utils";
 import type { BuiltInWallpaper } from "@/lib/wallpapers";
 import {
@@ -92,10 +92,7 @@ import {
 } from "./types";
 import { fromCursorSwaySliderValue, toCursorSwaySliderValue } from "./videoPlayback/cursorSway";
 import { isZeroPadding } from "./videoPlayback/layoutUtils";
-import {
-	cursorSetAssets,
-	getCursorStyleSizeMultiplier,
-} from "./videoPlayback/uploadedCursorAssets";
+import { cursorSetAssets } from "./videoPlayback/uploadedCursorAssets";
 import { WebcamCropControl } from "./WebcamCropControl";
 import {
 	getCropMatchedWebcamHeightPercent,
@@ -104,7 +101,7 @@ import {
 	resolveWebcamCorner,
 } from "./webcamOverlay";
 
-const tahoeCursorUrl = cursorSetAssets.tahoe.arrow.url;
+const wayloCursorUrl = cursorSetAssets.waylo.arrow.url;
 const BUILTIN_CURSOR_PREVIEW_SIZE = 28;
 const BUILTIN_CURSOR_PREVIEW_FRAME_SIZE = 48;
 
@@ -687,10 +684,8 @@ type WallpaperTile = {
 };
 
 const BUILTIN_CURSOR_STYLE_OPTIONS: CursorStyleOption[] = [
-	{ value: "macos", label: "macOS" },
-	{ value: "tahoe", label: "Tahoe" },
-	{ value: "tahoe-inverted", label: "Tahoe Inverted" },
-	{ value: "windows11", label: "Windows 11" },
+	{ value: "waylo", label: "Waylo" },
+	{ value: "waylo-inverted", label: "Waylo Inverted" },
 	{ value: "dot", label: "Dot" },
 	{ value: "figma", label: "Minimal" },
 ];
@@ -870,27 +865,10 @@ function CursorStylePreview({
 	previewSize?: number;
 }) {
 	const previewSrc =
-		style === "macos"
-			? (previewUrls.macos ?? tahoeCursorUrl)
-			: style === "tahoe"
-				? (previewUrls.tahoe ?? tahoeCursorUrl)
-				: style === "windows11"
-					? (previewUrls.windows11 ?? tahoeCursorUrl)
-					: style === "figma"
-						? (previewUrls.figma ?? minimalCursorUrl)
-						: style === "tahoe-inverted"
-							? (previewUrls["tahoe-inverted"] ?? tahoeCursorUrl)
-							: previewUrls[style];
+		style === "figma" ? (previewUrls.figma ?? minimalCursorUrl) : previewUrls[style];
 
-	if (
-		style === "macos" ||
-		style === "tahoe" ||
-		style === "tahoe-inverted" ||
-		style === "windows11"
-	) {
-		const resolvedPreviewSize =
-			(previewSize ?? BUILTIN_CURSOR_PREVIEW_SIZE) *
-			(style === "windows11" ? 1 : getCursorStyleSizeMultiplier(style));
+	if (style === "waylo" || style === "waylo-inverted") {
+		const resolvedPreviewSize = previewSize ?? BUILTIN_CURSOR_PREVIEW_SIZE;
 		return (
 			<div
 				className="flex items-center justify-center"
@@ -900,7 +878,7 @@ function CursorStylePreview({
 				}}
 			>
 				<img
-					src={previewSrc ?? tahoeCursorUrl}
+					src={previewSrc ?? wayloCursorUrl}
 					alt=""
 					className="max-w-none object-contain drop-shadow-[0_8px_12px_rgba(15,23,42,0.18)]"
 					draggable={false}
@@ -959,7 +937,7 @@ function CursorStylePreview({
 			style={{ width: `${frameSize}px`, height: `${frameSize}px` }}
 		>
 			<img
-				src={previewSrc ?? tahoeCursorUrl}
+				src={previewSrc ?? wayloCursorUrl}
 				alt=""
 				className="object-contain"
 				draggable={false}
@@ -1259,31 +1237,23 @@ export function SettingsPanel({
 
 		void (async () => {
 			try {
-				const macosPreview = cursorSetAssets.macos.arrow.url;
-				const tahoePreview = cursorSetAssets.tahoe.arrow.url;
-				const [windows11Preview, minimalPreview] = await Promise.all([
-					createTrimmedSvgPreview(cursorSetAssets.windows11.arrow.url, 512),
-					createTrimmedSvgPreview(minimalCursorUrl, 512),
-				]);
-				const invertedPreview = await createInvertedPreview(tahoePreview);
+				const wayloPreview = await createTrimmedSvgPreview(wayloCursorUrl, 512);
+				const minimalPreview = await createTrimmedSvgPreview(minimalCursorUrl, 512);
+				const invertedPreview = await createInvertedPreview(wayloPreview);
 
 				if (!cancelled) {
 					setBuiltInCursorPreviewUrls({
-						macos: macosPreview,
-						tahoe: tahoePreview,
-						windows11: windows11Preview,
+						waylo: wayloPreview,
 						figma: minimalPreview,
-						"tahoe-inverted": invertedPreview,
+						"waylo-inverted": invertedPreview,
 					});
 				}
 			} catch {
 				if (!cancelled) {
 					setBuiltInCursorPreviewUrls({
-						macos: tahoeCursorUrl,
-						tahoe: tahoeCursorUrl,
-						windows11: tahoeCursorUrl,
+						waylo: wayloCursorUrl,
 						figma: minimalCursorUrl,
-						"tahoe-inverted": tahoeCursorUrl,
+						"waylo-inverted": wayloCursorUrl,
 					});
 				}
 			}

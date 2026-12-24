@@ -18,7 +18,7 @@ import {
 	TEMPORAL_MOTION_BLUR_MIN_SHUTTER_FRACTION,
 } from "@/lib/exporter/temporalMotionBlur";
 import { isValidMp4FrameRate } from "@/lib/exporter/types";
-import { DEFAULT_WALLPAPER_PATH } from "@/lib/wallpapers";
+import { DEFAULT_WALLPAPER_PATH, migrateRemovedWallpaper } from "@/lib/wallpapers";
 import { ASPECT_RATIOS, type AspectRatio, isCustomAspectRatio } from "@/utils/aspectRatioUtils";
 import { CURSOR_MOTION_PRESETS, resolveCursorMotionPresetId } from "./cursorMotionPresets";
 import {
@@ -70,6 +70,7 @@ import {
 	DEFAULT_ZOOM_OUT_EASING,
 	DEFAULT_ZOOM_SMOOTHNESS,
 	getDefaultCaptionFontFamily,
+	migrateCursorStyle,
 	normalizeCursorClickEffectColor,
 	normalizeCursorClickEffectStyle,
 	type Padding,
@@ -845,9 +846,7 @@ export function normalizeProjectEditor(editor: Partial<ProjectEditorState>): Pro
 		: null;
 	const normalizedCursorStyle =
 		typeof editor.cursorStyle === "string" && editor.cursorStyle.trim().length > 0
-			? editor.cursorStyle === "mono"
-				? "tahoe-inverted"
-				: editor.cursorStyle
+			? migrateCursorStyle(editor.cursorStyle)
 			: DEFAULT_CURSOR_STYLE;
 	const normalizedMotionValues = {
 		zoomInDurationMs: normalizedZoomInDurationMs,
@@ -913,7 +912,10 @@ export function normalizeProjectEditor(editor: Partial<ProjectEditorState>): Pro
 		];
 
 	return {
-		wallpaper: typeof editor.wallpaper === "string" ? editor.wallpaper : DEFAULT_WALLPAPER_PATH,
+		wallpaper:
+			typeof editor.wallpaper === "string"
+				? migrateRemovedWallpaper(editor.wallpaper)
+				: DEFAULT_WALLPAPER_PATH,
 		shadowIntensity: typeof editor.shadowIntensity === "number" ? editor.shadowIntensity : 0.67,
 		backgroundBlur: normalizedBackgroundBlur,
 		zoomMotionBlur: normalizedZoomMotionBlur,

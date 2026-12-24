@@ -13,4 +13,6 @@ Libraries installed through npm and Cargo keep their own licenses. See `package.
 
 ## Bundled images and cursors
 
-Waylo's own app icon and `src/assets/cursors/custom/minimal-cursor.svg` are original work of this project. Some other bundled wallpapers and cursor sets do not have a documented source and license. They are being replaced with original work or with assets whose source and license are recorded here (see `BACKLOG.md`, items 21 to 23). Nothing is added to this file until its origin is proven.
+Original work of this project: the app icon, the cursor drawings in `src/assets/cursors/waylo/` and `src/assets/cursors/custom/minimal-cursor.svg`, and the `waylo-light.jpg` and `waylo-dark.jpg` wallpapers (generated gradients).
+
+Some other bundled wallpapers do not have a documented source and license. They are being replaced with original work or with assets whose source and license are recorded here (see `BACKLOG.md`, item 23).

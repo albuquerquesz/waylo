@@ -2103,7 +2103,7 @@ export class ModernVideoExporter {
 	}
 
 	private getNativeStaticLayoutCursorSize(contentWidth: number) {
-		const cursorStyle = this.config.cursorStyle ?? "tahoe";
+		const cursorStyle = this.config.cursorStyle ?? "waylo";
 		const viewportScale = getCursorViewportScale(contentWidth);
 		return (
 			28 *
@@ -2352,7 +2352,7 @@ export class ModernVideoExporter {
 		}
 		const cursorAtlas =
 			cursorTelemetry && cursorTelemetry.length > 0
-				? await buildNativeCursorAtlas(this.config.cursorStyle ?? "tahoe").catch(
+				? await buildNativeCursorAtlas(this.config.cursorStyle ?? "waylo").catch(
 						(error) => {
 							console.warn("[VideoExporter] Native cursor atlas unavailable", error);
 							return null;

@@ -4,6 +4,7 @@ import {
 	DEFAULT_WALLPAPER_PATH,
 	DEFAULT_WALLPAPER_RELATIVE_PATH,
 	getAvailableWallpapers,
+	migrateRemovedWallpaper,
 	resolveAvailableWallpaperPath,
 } from "./wallpapers";
 
@@ -17,11 +18,22 @@ describe("wallpapers", () => {
 	});
 
 	it("keeps the curated wallpaper list and default path aligned", () => {
-		expect(DEFAULT_WALLPAPER_PATH).toBe("/wallpapers/tahoe-light.jpg");
-		expect(DEFAULT_WALLPAPER_RELATIVE_PATH).toBe("wallpapers/tahoe-light.jpg");
+		expect(DEFAULT_WALLPAPER_PATH).toBe("/wallpapers/waylo-light.jpg");
+		expect(DEFAULT_WALLPAPER_RELATIVE_PATH).toBe("wallpapers/waylo-light.jpg");
 		expect(BUILT_IN_WALLPAPERS.at(0)?.publicPath).toBe(DEFAULT_WALLPAPER_PATH);
-		expect(BUILT_IN_WALLPAPERS.at(1)?.publicPath).toBe("/wallpapers/tahoe-dark.jpg");
-		expect(BUILT_IN_WALLPAPERS).toHaveLength(25);
+		expect(BUILT_IN_WALLPAPERS.at(1)?.publicPath).toBe("/wallpapers/waylo-dark.jpg");
+		expect(BUILT_IN_WALLPAPERS).toHaveLength(14);
+	});
+
+	it("migrates removed wallpapers and keeps the others", () => {
+		expect(migrateRemovedWallpaper("/wallpapers/sonoma-light.jpg")).toBe(
+			DEFAULT_WALLPAPER_PATH,
+		);
+		expect(migrateRemovedWallpaper("/wallpapers/ventura-dark.jpg")).toBe(
+			"/wallpapers/waylo-dark.jpg",
+		);
+		expect(migrateRemovedWallpaper("/wallpapers/levels.jpg")).toBe("/wallpapers/levels.jpg");
+		expect(migrateRemovedWallpaper("#123456")).toBe("#123456");
 	});
 
 	it("preserves the curated order when asset discovery returns extra files", async () => {
@@ -36,19 +48,19 @@ describe("wallpapers", () => {
 						"wallpaper4.jpg",
 						"wispysky.mp4",
 						"cityscape.jpg",
-						"ipad-17-light.jpg",
+						"waylo-dark.jpg",
 					],
 				})),
 			},
 		});
 
 		await expect(getAvailableWallpapers()).resolves.toEqual([
+			BUILT_IN_WALLPAPERS[1],
 			BUILT_IN_WALLPAPERS[2],
-			BUILT_IN_WALLPAPERS[4],
-			BUILT_IN_WALLPAPERS[15],
-			BUILT_IN_WALLPAPERS[16],
-			BUILT_IN_WALLPAPERS[23],
-			BUILT_IN_WALLPAPERS[24],
+			BUILT_IN_WALLPAPERS[7],
+			BUILT_IN_WALLPAPERS[8],
+			BUILT_IN_WALLPAPERS[12],
+			BUILT_IN_WALLPAPERS[13],
 		]);
 	});
 

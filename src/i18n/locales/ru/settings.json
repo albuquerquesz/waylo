@@ -32,10 +32,8 @@
 		"loopCursor": "Зациклить курсор",
 		"cursorStyle": "Стиль курсора",
 		"cursorStyleOptions": {
-			"macos": "macOS",
-			"tahoe": "Tahoe",
-			"tahoe-inverted": "Tahoe (инверсия)",
-			"windows11": "Windows 11",
+			"waylo": "Waylo",
+			"waylo-inverted": "Waylo (инверсия)",
 			"dot": "Точка",
 			"figma": "Минималистичный",
 			"lavender": "Лаванда",

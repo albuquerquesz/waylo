@@ -30,7 +30,7 @@ import { cursorSetAssets, getCursorStyleSizeMultiplier } from "./uploadedCursorA
 import { computeDirectionalMotionBlur } from "./zoomTransform";
 
 type CursorAssetKey = NonNullable<CursorTelemetryPoint["cursorType"]>;
-type StatefulCursorStyle = Extract<CursorStyle, "macos" | "tahoe" | "tahoe-inverted" | "windows11">;
+type StatefulCursorStyle = Extract<CursorStyle, "waylo" | "waylo-inverted">;
 type SingleCursorStyle = Extract<CursorStyle, "dot" | "figma">;
 type CursorPackStyle = Exclude<CursorStyle, StatefulCursorStyle | SingleCursorStyle>;
 type CursorPackVariant = "default" | "pointer";
@@ -193,12 +193,7 @@ function buildCursorPackSourcesSignature(sources: Record<string, CursorPackSourc
 }
 
 function isStatefulCursorStyle(style: CursorStyle): style is StatefulCursorStyle {
-	return (
-		style === "macos" ||
-		style === "tahoe" ||
-		style === "tahoe-inverted" ||
-		style === "windows11"
-	);
+	return style === "waylo" || style === "waylo-inverted";
 }
 
 function isSingleCursorStyle(style: CursorStyle): style is SingleCursorStyle {
@@ -217,7 +212,7 @@ async function createCursorStyleAsset(style: SingleCursorStyle): Promise<LoadedC
 		sourceCanvas.height = image.naturalHeight;
 		const sourceCtx = sourceCanvas.getContext("2d")!;
 		sourceCtx.drawImage(image, 0, 0);
-		const trimmed = trimCanvasToAlpha(sourceCanvas, { x: 40, y: 22 });
+		const trimmed = trimCanvasToAlpha(sourceCanvas, { x: 40, y: 32 });
 		await Assets.load(trimmed.dataUrl);
 		const trimmedImage = await loadImage(trimmed.dataUrl);
 		const texture = configureCursorTexture(Texture.from(trimmed.dataUrl));
@@ -499,10 +494,10 @@ function getCursorPackStyleAsset(style: CursorPackStyle, key: CursorAssetKey) {
 		if (!warnedMissingCursorPackStyles.has(style)) {
 			warnedMissingCursorPackStyles.add(style);
 			console.warn(
-				`[CursorRenderer] Missing cursor pack assets for ${style}; falling back to Tahoe cursors.`,
+				`[CursorRenderer] Missing cursor pack assets for ${style}; falling back to Waylo cursors.`,
 			);
 		}
-		return getStatefulCursorAsset("tahoe", key);
+		return getStatefulCursorAsset("waylo", key);
 	}
 
 	const variant = resolveCursorPackVariant(key);
@@ -591,27 +586,21 @@ export async function preloadCursorAssets() {
 				) as Partial<Record<CursorAssetKey, LoadedCursorAsset>>;
 			}
 
-			const [macosAssets, tahoeAssets, windows11Assets] = await Promise.all([
-				loadCursorSet("macos"),
-				loadCursorSet("tahoe"),
-				loadCursorSet("windows11"),
-			]);
+			const wayloAssets = await loadCursorSet("waylo");
 
 			const invertedEntries = await Promise.all(
-				(Object.entries(tahoeAssets) as Array<[CursorAssetKey, LoadedCursorAsset]>).map(
+				(Object.entries(wayloAssets) as Array<[CursorAssetKey, LoadedCursorAsset]>).map(
 					async ([key, asset]) => [key, await createInvertedCursorAsset(asset)] as const,
 				),
 			);
 
 			loadedCursorSetAssets = {
-				macos: macosAssets,
-				tahoe: tahoeAssets,
-				windows11: windows11Assets,
-				"tahoe-inverted": Object.fromEntries(invertedEntries) as Partial<
+				waylo: wayloAssets,
+				"waylo-inverted": Object.fromEntries(invertedEntries) as Partial<
 					Record<CursorAssetKey, LoadedCursorAsset>
 				>,
 			};
-			loadedCursorAssets = tahoeAssets;
+			loadedCursorAssets = wayloAssets;
 
 			const customStyleEntries = await Promise.all(
 				(["dot", "figma"] as const).map(

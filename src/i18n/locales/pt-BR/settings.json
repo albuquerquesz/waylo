@@ -32,10 +32,8 @@
 		"loopCursor": "Loop do cursor",
 		"cursorStyle": "Estilo do cursor",
 		"cursorStyleOptions": {
-			"macos": "macOS",
-			"tahoe": "Tahoe",
-			"tahoe-inverted": "Tahoe invertido",
-			"windows11": "Windows 11",
+			"waylo": "Waylo",
+			"waylo-inverted": "Waylo invertido",
 			"dot": "Dot",
 			"figma": "Minimal",
 			"lavender": "Lavender",

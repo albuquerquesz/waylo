@@ -411,7 +411,7 @@ export class FrameRenderer {
 		if (cursorOverlayEnabled) {
 			this.cursorOverlay = new PixiCursorOverlay({
 				dotRadius: DEFAULT_CURSOR_CONFIG.dotRadius * (this.config.cursorSize ?? 1),
-				style: this.config.cursorStyle ?? "tahoe",
+				style: this.config.cursorStyle ?? "waylo",
 				smoothingFactor:
 					this.config.cursorSmoothing ?? DEFAULT_CURSOR_CONFIG.smoothingFactor,
 				springTuning: {

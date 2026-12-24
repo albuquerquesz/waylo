@@ -38,7 +38,7 @@
     [400, 900, 1], [100, 900, 1], [0, 900, 1],
     [500, 900, 1], [575, 900, 1], [700, 900, 2], [1150, 900, 1], [575, 900, 1],
   ];
-  for (const style of ['tahoe', 'tahoe-inverted', 'macos', 'windows11', 'figma', 'dot']) {
+  for (const style of ['waylo', 'waylo-inverted', 'figma', 'dot']) {
     for (const [time, width, zoom] of cases) {
       const frame = getNativeCursorFrame(style, samples, time, DEFAULT_CURSOR_CONFIG, width, zoom);
       const image = document.createElement('img');
