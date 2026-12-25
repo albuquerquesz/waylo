@@ -16,6 +16,7 @@ mod screenshot_publication;
 #[cfg(target_os = "linux")]
 mod screenshot_shortcuts;
 mod state;
+mod touchpad_tap;
 #[cfg(target_os = "linux")]
 mod tray;
 mod web_capture;
