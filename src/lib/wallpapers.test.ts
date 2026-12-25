@@ -22,7 +22,7 @@ describe("wallpapers", () => {
 		expect(DEFAULT_WALLPAPER_RELATIVE_PATH).toBe("wallpapers/waylo-light.jpg");
 		expect(BUILT_IN_WALLPAPERS.at(0)?.publicPath).toBe(DEFAULT_WALLPAPER_PATH);
 		expect(BUILT_IN_WALLPAPERS.at(1)?.publicPath).toBe("/wallpapers/waylo-dark.jpg");
-		expect(BUILT_IN_WALLPAPERS).toHaveLength(14);
+		expect(BUILT_IN_WALLPAPERS).toHaveLength(12);
 	});
 
 	it("migrates removed wallpapers and keeps the others", () => {
@@ -32,7 +32,12 @@ describe("wallpapers", () => {
 		expect(migrateRemovedWallpaper("/wallpapers/ventura-dark.jpg")).toBe(
 			"/wallpapers/waylo-dark.jpg",
 		);
-		expect(migrateRemovedWallpaper("/wallpapers/levels.jpg")).toBe("/wallpapers/levels.jpg");
+		for (const removed of ["levels.jpg", "wallpaper10.jpg", "lemonade.jpeg", "wispysky.mp4"]) {
+			expect(migrateRemovedWallpaper(`/wallpapers/${removed}`)).toBe(DEFAULT_WALLPAPER_PATH);
+		}
+		for (const { publicPath } of BUILT_IN_WALLPAPERS) {
+			expect(migrateRemovedWallpaper(publicPath)).toBe(publicPath);
+		}
 		expect(migrateRemovedWallpaper("#123456")).toBe("#123456");
 	});
 
@@ -41,27 +46,14 @@ describe("wallpapers", () => {
 			wayloAPI: {
 				listAssetDirectory: vi.fn(async () => ({
 					success: true,
-					files: [
-						"wallpaper1.jpg",
-						"energy-17.jpg",
-						"midnight-8.jpg",
-						"wallpaper4.jpg",
-						"wispysky.mp4",
-						"cityscape.jpg",
-						"waylo-dark.jpg",
-					],
+					files: ["extra.jpg", "waylo-ocean.jpg", "waylo-dark.jpg"],
 				})),
 			},
 		});
 
-		await expect(getAvailableWallpapers()).resolves.toEqual([
-			BUILT_IN_WALLPAPERS[1],
-			BUILT_IN_WALLPAPERS[2],
-			BUILT_IN_WALLPAPERS[7],
-			BUILT_IN_WALLPAPERS[8],
-			BUILT_IN_WALLPAPERS[12],
-			BUILT_IN_WALLPAPERS[13],
-		]);
+		await expect(getAvailableWallpapers()).resolves.toEqual(
+			BUILT_IN_WALLPAPERS.filter(({ id }) => id === "waylo-dark" || id === "waylo-ocean"),
+		);
 	});
 
 	it("falls back to the default wallpaper when a bundled wallpaper is missing", async () => {

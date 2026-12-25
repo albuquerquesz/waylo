@@ -14,11 +14,9 @@ import {
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useI18n, useScopedT } from "../../contexts/I18nContext";
-import type {
-	ScreenshotAnnotation,
-	ScreenshotDocument,
-} from "../../lib/tauriApi";
+import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
 import { tauriApi } from "../../lib/tauriApi";
+import { migrateRemovedWallpaper } from "../../lib/wallpapers";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { GradientPicker } from "./GradientPicker";
 import { ImageBackgroundPicker } from "./ImageBackgroundPicker";
@@ -113,6 +111,15 @@ function isEditableTarget(target: EventTarget | null): boolean {
 	);
 }
 
+// Saved documents may point to a wallpaper that is no longer bundled.
+function withAvailableBackground(document: ScreenshotDocument): ScreenshotDocument {
+	const { background } = document.frame;
+	if (background.kind !== "image") return document;
+	const src = migrateRemovedWallpaper(background.src);
+	if (src === background.src) return document;
+	return { ...document, frame: { ...document.frame, background: { kind: "image", src } } };
+}
+
 export default function ScreenshotEditor() {
 	const imagePath = new URLSearchParams(window.location.search).get("imagePath") || "";
 	const sidecarPath = imagePath.replace(/\.png$/i, ".waylo.json");
@@ -181,13 +188,7 @@ export default function ScreenshotEditor() {
 		const canvas = previewRef.current;
 		const image = imageRef.current;
 		if (canvas && image)
-			drawScreenshotDraft(
-				canvas,
-				null,
-				image,
-				paddingRef.current,
-				tiltRef.current,
-			);
+			drawScreenshotDraft(canvas, null, image, paddingRef.current, tiltRef.current);
 	}, []);
 
 	const cancelDrawing = useCallback(() => {
@@ -229,7 +230,7 @@ export default function ScreenshotEditor() {
 				if (!active) return;
 				cancelDrawing();
 				setImageReady(false);
-				const normalized = withoutLegacyDevice(loaded);
+				const normalized = withAvailableBackground(withoutLegacyDevice(loaded));
 				const isWeb = loaded.capture?.kind === "web";
 				lastSavedRef.current = isWeb ? null : loaded;
 				setRenderedDocument(isWeb ? null : normalized);
