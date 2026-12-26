@@ -11,6 +11,8 @@ Waylo is released under the GNU AGPL v3 (see `LICENSE.md`).
 
 Libraries installed through npm and Cargo keep their own licenses. See `package.json`, `package-lock.json` and `src-tauri/Cargo.lock`.
 
+- **web-demuxer** (https://github.com/bilibili/web-demuxer) is bundled as a WebAssembly module. Its main code is MIT and its `lib/` directory contains FFmpeg-derived code under the LGPL.
+
 ## Bundled images and cursors
 
 Original work of this project: the app icon, the cursor drawings in `src/assets/cursors/waylo/` and `src/assets/cursors/custom/minimal-cursor.svg`, and the `waylo-light.jpg` and `waylo-dark.jpg` wallpapers (generated gradients).
