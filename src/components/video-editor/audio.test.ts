@@ -315,14 +315,14 @@ describe("Dev-only motion blur persistence", () => {
 				maxDirectionalBlurPx: 96,
 				maxRadialBlurStrength: 1.5,
 			},
-			wallpaper: "/wallpapers/wallpaper2.jpg",
+			wallpaper: "/wallpapers/waylo-ocean.jpg",
 		} as any);
 
 		expect(stripped).not.toHaveProperty("zoomMotionBlurTuning");
 
 		const result = normalizeProjectEditor(stripped as any);
 
-		expect(result.wallpaper).toBe("/wallpapers/wallpaper2.jpg");
+		expect(result.wallpaper).toBe("/wallpapers/waylo-ocean.jpg");
 		expect(result.zoomMotionBlurTuning).toEqual(defaults.zoomMotionBlurTuning);
 	});
 });

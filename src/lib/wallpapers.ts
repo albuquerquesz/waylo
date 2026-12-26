@@ -11,18 +11,16 @@ const VIDEO_FILE_PATTERN = /\.(avi|m4v|mkv|mov|mp4|webm)$/i;
 export const BUILT_IN_WALLPAPERS: BuiltInWallpaper[] = [
 	createWallpaperEntry("waylo-light.jpg", "Waylo Light"),
 	createWallpaperEntry("waylo-dark.jpg", "Waylo Dark"),
-	createWallpaperEntry("midnight-8.jpg", "Midnight 8"),
-	createWallpaperEntry("glassmorphism-3.jpg", "Glassmorphism 3"),
-	createWallpaperEntry("glassmorphism-4.jpg", "Glassmorphism 4"),
-	createWallpaperEntry("energy-19.jpg", "Energy 19"),
-	createWallpaperEntry("wallpaper3.jpg", "Wallpaper 3"),
-	createWallpaperEntry("wallpaper4.jpg", "Wallpaper 4"),
-	createWallpaperEntry("cityscape.jpg", "Cityscape"),
-	createWallpaperEntry("levels.jpg", "Levels"),
-	createWallpaperEntry("wallpaper10.jpg", "Wallpaper 10"),
-	createWallpaperEntry("iridescent-9.jpg", "Iridescent 9"),
-	createWallpaperEntry("energy-17.jpg", "Energy 17"),
-	createWallpaperEntry("wispysky.mp4", "Wispy Sky"),
+	createWallpaperEntry("waylo-dawn.jpg", "Waylo Dawn"),
+	createWallpaperEntry("waylo-rose.jpg", "Waylo Rose"),
+	createWallpaperEntry("waylo-ember.jpg", "Waylo Ember"),
+	createWallpaperEntry("waylo-sand.jpg", "Waylo Sand"),
+	createWallpaperEntry("waylo-mint.jpg", "Waylo Mint"),
+	createWallpaperEntry("waylo-forest.jpg", "Waylo Forest"),
+	createWallpaperEntry("waylo-ocean.jpg", "Waylo Ocean"),
+	createWallpaperEntry("waylo-violet.jpg", "Waylo Violet"),
+	createWallpaperEntry("waylo-slate.jpg", "Waylo Slate"),
+	createWallpaperEntry("waylo-midnight.jpg", "Waylo Midnight"),
 ];
 
 export const WALLPAPER_PATHS = BUILT_IN_WALLPAPERS.map((wallpaper) => wallpaper.publicPath);
@@ -33,7 +31,7 @@ export const DEFAULT_WALLPAPER_PATH = "/wallpapers/waylo-light.jpg";
 export const DEFAULT_WALLPAPER_RELATIVE_PATH = "wallpapers/waylo-light.jpg";
 
 const REMOVED_WALLPAPER_PATTERN =
-	/^\/wallpapers\/(?:tahoe|sequoia|sonoma|ventura|ipad)[^/]*\.jpg(?:[?#].*)?$/;
+	/^\/wallpapers\/(?:(?:tahoe|sequoia|sonoma|ventura|ipad)[^/?#]*|wallpaper\d+|bluerays|cherrypop|cityscape|energy-\d+|farmvalley|glassmorphism-\d+|iridescent-9|lemonade|levels|luisdelrio|midnight-8|mountaintrees|wispysky)\.(?:jpe?g|mp4)(?:[?#].*)?$/;
 
 /** Maps a saved value that points to a no longer bundled wallpaper to its replacement. */
 export function migrateRemovedWallpaper(value: string): string {

@@ -220,12 +220,12 @@ describe("editorPreferences", () => {
 			"localStorage",
 			createStorageMock({
 				[EDITOR_PREFERENCES_STORAGE_KEY]: JSON.stringify({
-					wallpaper: "/wallpapers/wallpaper1.jpg",
+					wallpaper: "/wallpapers/waylo-ocean.jpg",
 				}),
 			}),
 		);
 
-		expect(loadEditorPreferences().wallpaper).toBe("/wallpapers/wallpaper1.jpg");
+		expect(loadEditorPreferences().wallpaper).toBe("/wallpapers/waylo-ocean.jpg");
 	});
 
 	it("preserves the last valid custom aspect inputs while typing", () => {
