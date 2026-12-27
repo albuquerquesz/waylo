@@ -24,6 +24,9 @@ const TOOL_NAMES = new Set([
 ]);
 const NOTICE_FILE = /^(licen[sc]e|copying|notice|unlicense)/i;
 
+// Standard SPDX texts, for packages published without a license file.
+const STANDARD_TEXTS = path.join(root, "scripts/licenses");
+
 const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
 
 function noticeTexts(dir) {
@@ -125,6 +128,25 @@ for (const pkg of packages) {
 }
 
 const rule = `\n${"-".repeat(72)}\n`;
+
+// "MIT OR Apache-2.0" lets us pick one: take the first we have the text of.
+const bare = packages.filter((pkg) => pkg.texts.length === 0);
+const byLicense = new Map();
+for (const pkg of bare) {
+	const license = pkg.license
+		.split(/ OR |\//)
+		.find((id) => existsSync(path.join(STANDARD_TEXTS, `${id}.txt`)));
+	if (!license) throw new Error(`No license text for ${pkg.id} (${pkg.license}).`);
+	if (!byLicense.has(license)) byLicense.set(license, []);
+	byLicense.get(license).push(pkg);
+}
+const standard = [...byLicense].map(([license, users]) => {
+	const holders = users.map(
+		(pkg) => `${pkg.id}: ${pkg.author || "no author named in the package"}`,
+	);
+	const text = readFileSync(path.join(STANDARD_TEXTS, `${license}.txt`), "utf8").trim();
+	return `${rule}Standard ${license} text, for libraries published without a license file.\nCopyright holders:\n${holders.join("\n")}\n\n${text}`;
+});
 const lines = [
 	"THIRD PARTY NOTICES",
 	"",
@@ -137,12 +159,12 @@ const lines = [
 			.join(" | "),
 	),
 	...[...byText].map(([text, ids]) => `${rule}Used by: ${[...ids].join(", ")}\n\n${text}`),
+	...standard,
 ];
 
 mkdirSync(path.dirname(output), { recursive: true });
 writeFileSync(output, `${lines.join("\n")}\n`);
 
-const bare = packages.filter((pkg) => pkg.texts.length === 0);
 console.log(
-	`Third party notices: ${packages.length} libraries, ${bare.length} without a license file (listed by name).`,
+	`Third party notices: ${packages.length} libraries, ${bare.length} with the standard license text.`,
 );
