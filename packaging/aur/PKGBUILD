@@ -11,8 +11,9 @@ url='https://github.com/albuquerquesz/waylo'
 license=('AGPL-3.0-only')
 depends=('glibc' 'zlib' 'xdg-desktop-portal' 'xdg-desktop-portal-hyprland' 'pipewire' 'wireplumber'
          'gst-plugin-pipewire' 'gst-plugins-base' 'gst-plugins-good' 'gst-plugins-ugly' 'gst-libav'
-         'grim' 'slurp' 'wl-clipboard')
-optdepends=('chromium: capture a web page with Capturar site')
+         'grim' 'slurp' 'wl-clipboard' 'ffmpeg')
+optdepends=('chromium: capture a web page with Capturar site'
+            'v4l-utils: prefer a 1080p webcam when several are connected')
 provides=("$_pkgname")
 conflicts=("$_pkgname")
 options=('!strip')
