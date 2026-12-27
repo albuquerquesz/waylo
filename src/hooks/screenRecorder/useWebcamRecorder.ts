@@ -1,3 +1,4 @@
+import { isTauriRuntime } from "@/lib/tauriApi";
 import { fixWebmDuration } from "@fix-webm-duration/fix";
 import { useCallback } from "react";
 import type { MutableRefObject } from "react";
@@ -56,7 +57,9 @@ export function useWebcamRecorder({
 	} = refs;
 
 	const prepareWebcamRecorder = useCallback(async () => {
-		if (!enabled) {
+		// On Tauri the runtime records the webcam natively; opening it here
+		// as well would make the V4L2 device busy.
+		if (!enabled || isTauriRuntime()) {
 			resolvedWebcamPath.current = null;
 			pendingWebcamPathPromise.current = Promise.resolve(null);
 			webcamStartTime.current = null;

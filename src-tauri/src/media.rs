@@ -744,8 +744,12 @@ fn select_h264_encoder(width: u32, height: u32, fps: u32) -> Result<String, AppE
     let keyframe_period = fps.saturating_mul(2);
     let bitrate = capture_bitrate(width, height, fps);
     let bitrate_kbps = bitrate / 1000;
+    // Hardware encoders are opt-in (WAYLO_HW_ENCODER=1): with vah264enc the
+    // capture pipeline drops frames on static screens (duration mismatch) and
+    // ignores the bitrate cap. x264 is the validated path.
+    let hardware_opt_in = std::env::var("WAYLO_HW_ENCODER").is_ok_and(|value| value == "1");
     for factory in ["vah264enc", "vaapih264enc", "nvh264enc"] {
-        if gst::ElementFactory::find(factory).is_some() {
+        if hardware_opt_in && gst::ElementFactory::find(factory).is_some() {
             return Ok(format!("{factory} bitrate={bitrate_kbps}"));
         }
     }
@@ -808,6 +812,17 @@ pub fn configure_gstreamer_plugin_path() {
     if let Ok(joined) = std::env::join_paths(paths) {
         std::env::set_var("GST_PLUGIN_PATH_1_0", joined);
     }
+
+    // VA-API decoders hand WebKit frames the editor's WebGL preview cannot
+    // upload (the preview drops to its plain fallback). Keep software decoding
+    // for Waylo's webviews unless the user explicitly overrides the ranks.
+    const VA_DECODER_RANKS: &str = "vah264dec:NONE,vah265dec:NONE,vaav1dec:NONE,vavp9dec:NONE";
+    let ranks = match std::env::var("GST_PLUGIN_FEATURE_RANK") {
+        Ok(existing) if existing.contains("vah264dec") => existing,
+        Ok(existing) if !existing.trim().is_empty() => format!("{VA_DECODER_RANKS},{existing}"),
+        _ => VA_DECODER_RANKS.to_owned(),
+    };
+    std::env::set_var("GST_PLUGIN_FEATURE_RANK", ranks);
 }
 
 fn start_audio_pipeline(node: &str, output_path: &Path) -> Result<gst::Pipeline, AppError> {
