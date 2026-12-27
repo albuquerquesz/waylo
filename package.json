@@ -21,7 +21,7 @@
 		"desktop:dev": "tauri dev",
 		"prepare:web-browser": "node scripts/prepare-web-browser.mjs",
 		"build:tauri:frontend": "npm run prepare:web-browser && tsc && vite build --config vite.tauri.config.ts",
-		"desktop:build": "NO_STRIP=1 APPIMAGE_EXTRACT_AND_RUN=1 tauri build",
+		"desktop:build": "node scripts/generate-third-party-notices.mjs && NO_STRIP=1 APPIMAGE_EXTRACT_AND_RUN=1 tauri build --config src-tauri/tauri.release.conf.json",
 		"test:tauri": "cargo test --manifest-path src-tauri/Cargo.toml",
 		"build": "npm run desktop:build",
 		"lint": "biome lint .",
