@@ -54,6 +54,20 @@ jobs:
           NO_STRIP: 1
           APPIMAGE_EXTRACT_AND_RUN: 1
 
+      - name: Check license notices inside the packages
+        run: |
+          bundle="$PWD/src-tauri/target/release/bundle"
+          work="$(mktemp -d)"
+          dpkg-deb -x "$bundle"/deb/*.deb "$work/deb"
+          (cd "$work" && "$bundle"/appimage/*.AppImage --appimage-extract > /dev/null)
+          for root in "$work/deb" "$work/squashfs-root"; do
+            for file in LICENSE.md ATTRIBUTIONS.md THIRD_PARTY_NOTICES.txt; do
+              found=("$root"/usr/lib/*/"$file")
+              test -s "${found[0]}" || { echo "missing $file in ${root##*/}"; exit 1; }
+              echo "${root##*/}: ${found[0]#"$root"/} ($(wc -c < "${found[0]}") bytes)"
+            done
+          done
+
       # Cópia só para consulta: o release leva os arquivos por conta própria. Se a cota de artefatos da conta estourar,
       # o job não pode cair por isso (foi o que impediu o release da v0.1.0).
       - uses: actions/upload-artifact@v4
