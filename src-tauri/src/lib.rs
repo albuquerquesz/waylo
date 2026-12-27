@@ -20,6 +20,7 @@ mod touchpad_tap;
 #[cfg(target_os = "linux")]
 mod tray;
 mod web_capture;
+mod webcam;
 
 use state::AppState;
 use tauri::Manager;
@@ -61,6 +62,9 @@ pub fn run() {
     #[cfg(target_os = "linux")]
     if cli_mode.is_none() {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if args.iter().any(|arg| arg == "recorder" || arg == "--recorder") {
+                tray::show_recorder(app);
+            }
             if args.iter().any(|arg| arg == "editor" || arg == "--editor") {
                 let _ = commands::open_editor_window(
                     app.clone(),

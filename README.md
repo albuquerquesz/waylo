@@ -175,15 +175,15 @@ If the AppImage fails to start, run it from a terminal and check the error. A mi
 
 ## Arch Linux + Hyprland runtime dependencies
 
-The Wayland capture path intentionally uses system multimedia components. Install the portal, PipeWire session manager, GStreamer plugins, and the screenshot tools before launching Waylo:
+The Wayland capture path intentionally uses system multimedia components. Install the portal, PipeWire session manager, GStreamer plugins, FFmpeg (webcam recording), and the screenshot tools before launching Waylo:
 
 ```bash
 sudo pacman -S xdg-desktop-portal xdg-desktop-portal-hyprland \
   pipewire wireplumber gst-plugin-pipewire gst-plugins-base \
-  gst-plugins-good gst-plugins-ugly gst-libav grim slurp wl-clipboard chromium
+  gst-plugins-good gst-plugins-ugly gst-libav grim slurp wl-clipboard ffmpeg v4l-utils chromium
 ```
 
-Ensure PipeWire/WirePlumber are running in the user session. The encoder prefers an available VA-API/NVENC H.264 plugin and falls back to `x264enc`.
+Ensure PipeWire/WirePlumber are running in the user session. The encoder uses `x264enc`; set `WAYLO_HW_ENCODER=1` to opt into VA-API/NVENC. The webcam is recorded by FFmpeg from V4L2; set `WAYLO_WEBCAM_DEVICE=/dev/videoN` to choose a camera.
 
 ---
 

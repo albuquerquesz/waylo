@@ -24,6 +24,8 @@ export type TauriRecordingConfig = {
 	microphoneNode?: string;
 	systemAudioNode?: string;
 	outputDirectory?: string;
+	webcamEnabled?: boolean;
+	webcamDevice?: string;
 };
 
 export type TauriAudioDevice = {

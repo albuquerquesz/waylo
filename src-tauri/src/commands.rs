@@ -448,8 +448,8 @@ pub fn open_editor_window(
         state.set_current_project_path(None)?;
         state.set_current_session(RecordingSessionData {
             video_path: artifact.video_path,
-            webcam_path: None,
-            time_offset_ms: None,
+            webcam_path: artifact.webcam_path,
+            time_offset_ms: artifact.webcam_time_offset_ms,
             hide_overlay_cursor_by_default: None,
             show_overlay_cursor_by_default: None,
         })?;
