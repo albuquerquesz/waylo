@@ -13,6 +13,34 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
+/// Output settings shared by the capture and the pause trim.
+const ENCODE_ARGS: &[&str] = &[
+    "-an",
+    "-c:v",
+    "libx264",
+    "-preset",
+    "veryfast",
+    "-tune",
+    "zerolatency",
+    "-crf",
+    "21",
+    // Keyframe every 2 frames: WebKit/GStreamer seeks snap to keyframes, and
+    // the editor only shows the bubble when the webcam lands within 120 ms of
+    // the target time.
+    "-g",
+    "2",
+    "-keyint_min",
+    "1",
+    "-pix_fmt",
+    "yuv420p",
+    "-fps_mode",
+    "cfr",
+    "-r",
+    "30",
+    "-movflags",
+    "+faststart",
+];
+
 pub struct WebcamCapture {
     child: Child,
     output_path: PathBuf,
@@ -88,6 +116,79 @@ fn parse_start_seconds(line: &str) -> Option<f64> {
     rest.split(',').next()?.trim().parse::<f64>().ok()
 }
 
+/// Maps screen pauses (Unix ms) onto the webcam file. Returns the ranges to cut,
+/// in seconds from the first webcam frame, and the `timeOffsetMs` of the trimmed
+/// file. The screen recording skips paused time, so the webcam has to as well.
+fn plan_pause_trim(
+    first_frame_ms: f64,
+    screen_started_ms: f64,
+    pauses: &[(f64, f64)],
+) -> (Vec<(f64, f64)>, i64) {
+    let mut cuts = Vec::new();
+    let mut offset_ms = first_frame_ms - screen_started_ms;
+    for &(start, end) in pauses {
+        let cut_start = start.max(first_frame_ms);
+        if end > cut_start {
+            cuts.push((
+                (cut_start - first_frame_ms) / 1000.0,
+                (end - first_frame_ms) / 1000.0,
+            ));
+        }
+        // A pause before the first webcam frame shortens the lead-in instead.
+        offset_ms -= (end.min(first_frame_ms) - start).max(0.0);
+    }
+    (cuts, offset_ms.round() as i64)
+}
+
+fn trim_filter(cuts: &[(f64, f64)]) -> String {
+    let paused = cuts
+        .iter()
+        .map(|(start, end)| format!("gte(t,{start:.3})*lt(t,{end:.3})"))
+        .collect::<Vec<_>>()
+        .join("+");
+    format!("setpts=PTS-STARTPTS,select='not({paused})',setpts=N/30/TB")
+}
+
+fn cut_ranges(path: &Path, cuts: &[(f64, f64)]) -> Result<(), String> {
+    let trimmed = path.with_extension("trimmed.mp4");
+    let status = Command::new("ffmpeg")
+        .args(["-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-i"])
+        .arg(path)
+        .args(["-vf", &trim_filter(cuts)])
+        .args(ENCODE_ARGS)
+        .arg(&trimmed)
+        .stdin(Stdio::null())
+        .status();
+    let result = match status {
+        Ok(status) if status.success() => {
+            std::fs::rename(&trimmed, path).map_err(|error| error.to_string())
+        }
+        Ok(status) => Err(format!("ffmpeg exited with {status}")),
+        Err(error) => Err(error.to_string()),
+    };
+    if result.is_err() {
+        let _ = std::fs::remove_file(&trimmed);
+    }
+    result
+}
+
+impl WebcamResult {
+    /// Removes the paused ranges from the file and returns its `timeOffsetMs`.
+    /// If trimming fails the untouched file is kept.
+    pub fn align_to_screen(&self, screen_started_ms: f64, pauses: &[(f64, f64)]) -> i64 {
+        let Some(first_frame_ms) = self.first_frame_unix_ms else {
+            return 0;
+        };
+        let (cuts, offset_ms) = plan_pause_trim(first_frame_ms, screen_started_ms, pauses);
+        if !cuts.is_empty() {
+            if let Err(error) = cut_ranges(&self.path, &cuts) {
+                tracing::warn!(%error, path = %self.path.display(), "could not cut pauses from the webcam");
+            }
+        }
+        offset_ms
+    }
+}
+
 impl WebcamCapture {
     pub fn start(device: &str, output_path: &Path) -> Result<Self, String> {
         let mut child = Command::new("ffmpeg")
@@ -109,31 +210,8 @@ impl WebcamCapture {
                 "30",
                 "-i",
                 device,
-                "-an",
-                "-c:v",
-                "libx264",
-                "-preset",
-                "veryfast",
-                "-tune",
-                "zerolatency",
-                "-crf",
-                "21",
-                // Keyframe every 2 frames: WebKit/GStreamer seeks snap to
-                // keyframes, and the editor only shows the bubble when the
-                // webcam lands within 120 ms of the target time.
-                "-g",
-                "2",
-                "-keyint_min",
-                "1",
-                "-pix_fmt",
-                "yuv420p",
-                "-fps_mode",
-                "cfr",
-                "-r",
-                "30",
-                "-movflags",
-                "+faststart",
             ])
+            .args(ENCODE_ARGS)
             .arg(output_path)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -215,7 +293,43 @@ impl WebcamCapture {
 
 #[cfg(test)]
 mod tests {
-    use super::parse_start_seconds;
+    use super::{cut_ranges, parse_start_seconds, plan_pause_trim, trim_filter};
+
+    #[test]
+    fn cuts_pauses_relative_to_the_first_webcam_frame() {
+        let (cuts, offset) = plan_pause_trim(1_000.0, 1_500.0, &[(3_000.0, 5_000.0)]);
+        assert_eq!(cuts, vec![(2.0, 4.0)]);
+        assert_eq!(offset, -500);
+    }
+
+    #[test]
+    fn a_pause_before_the_first_frame_shortens_the_lead_in() {
+        let (cuts, offset) = plan_pause_trim(5_000.0, 1_000.0, &[(2_000.0, 3_000.0)]);
+        assert!(cuts.is_empty());
+        assert_eq!(offset, 3_000);
+    }
+
+    #[test]
+    fn a_pause_around_the_first_frame_is_split() {
+        let (cuts, offset) = plan_pause_trim(5_000.0, 1_000.0, &[(4_000.0, 6_000.0)]);
+        assert_eq!(cuts, vec![(0.0, 1.0)]);
+        assert_eq!(offset, 3_000);
+    }
+
+    #[test]
+    fn filter_drops_every_paused_range() {
+        assert_eq!(
+            trim_filter(&[(2.0, 4.0), (6.0, 7.0)]),
+            "setpts=PTS-STARTPTS,select='not(gte(t,2.000)*lt(t,4.000)+gte(t,6.000)*lt(t,7.000))',setpts=N/30/TB"
+        );
+    }
+
+    #[test]
+    #[ignore = "needs ffmpeg and WAYLO_TRIM_SAMPLE pointing to a disposable video"]
+    fn trims_a_real_file() {
+        let path = std::env::var("WAYLO_TRIM_SAMPLE").expect("WAYLO_TRIM_SAMPLE");
+        cut_ranges(std::path::Path::new(&path), &[(2.0, 4.0), (6.0, 7.0)]).expect("trim");
+    }
 
     #[test]
     fn parses_ffmpeg_wallclock_start() {
