@@ -166,6 +166,8 @@ impl MediaStore {
             system_audio_path: existing_path(system_audio_path),
             cursor_telemetry_path: existing_path(Some(&paths.cursor_telemetry)),
             manifest_path: paths.manifest.to_string_lossy().into_owned(),
+            webcam_path: None,
+            webcam_time_offset_ms: None,
         }
     }
 
@@ -623,6 +625,8 @@ mod tests {
             microphone_node: None,
             system_audio_node: None,
             output_directory: Some(root.to_string_lossy().into_owned()),
+            webcam_enabled: false,
+            webcam_device: None,
         };
         let manifest = store
             .initial_manifest("recording-test", &config, &paths)

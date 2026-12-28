@@ -256,6 +256,7 @@ export type NativeCaptureStopResult = {
 	path?: string;
 	error?: string;
 	message?: string;
+	artifact?: { webcamPath?: string; webcamTimeOffsetMs?: number };
 };
 
 export type DiscardNativeCaptureResult = {

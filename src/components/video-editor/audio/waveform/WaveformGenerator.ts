@@ -9,7 +9,12 @@ import {
 	resolveWaveformPeakCount,
 	StreamingPeakAccumulator,
 } from "./waveformPeaks";
-import { createTaskQueue, decideWaveformSource, WaveformSkippedError } from "./waveformPolicy";
+import {
+	createTaskQueue,
+	decideWaveformSource,
+	isMp4WithoutAudio,
+	WaveformSkippedError,
+} from "./waveformPolicy";
 
 const MAX_WAVEFORM_CACHE_ENTRIES = 24;
 
@@ -120,6 +125,10 @@ export class WaveformGenerator {
 				this.peaksCache.setIfCurrent(cacheScope, cacheKey, streamed);
 				this.pending.delete(cacheKey);
 				return streamed;
+			}
+			if (await isMp4WithoutAudio(url)) {
+				void response.body?.cancel().catch(() => undefined);
+				throw new WaveformSkippedError("skip-no-audio");
 			}
 			if (response.bodyUsed) {
 				// Not a WAV, and the sniff consumed the body: fetch again for the decode path.

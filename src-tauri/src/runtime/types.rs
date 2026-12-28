@@ -63,6 +63,10 @@ pub struct RecordingArtifact {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cursor_telemetry_path: Option<String>,
     pub manifest_path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub webcam_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub webcam_time_offset_ms: Option<i64>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]

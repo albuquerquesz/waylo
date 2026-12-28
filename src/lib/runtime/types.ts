@@ -62,6 +62,8 @@ export type RecordingArtifact = {
 	systemAudioPath?: string;
 	cursorTelemetryPath?: string;
 	manifestPath: string;
+	webcamPath?: string;
+	webcamTimeOffsetMs?: number;
 };
 
 export type RecordingSessionState =

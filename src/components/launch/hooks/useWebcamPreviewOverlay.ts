@@ -1,4 +1,5 @@
 import { type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
+import { isTauriRuntime } from "@/lib/tauriApi";
 import { canShowFloatingWebcamPreview } from "../floatingWebcamPreview";
 
 const WEBCAM_PREVIEW_DRAG_THRESHOLD = 6;
@@ -45,8 +46,12 @@ export function useWebcamPreviewOverlay({
 			showFloatingWebcamPreview,
 			hudOverlayMousePassthroughSupported,
 		);
+	// On Tauri the runtime records the webcam natively (V4L2 allows one
+	// streamer), so only stream the preview while the camera popover is open.
 	const shouldStreamWebcamPreview =
-		webcamEnabled && (showRecordingWebcamPreview || (showWebcamControls && webcamPopoverOpen));
+		webcamEnabled &&
+		((showRecordingWebcamPreview && !isTauriRuntime()) ||
+			(showWebcamControls && webcamPopoverOpen));
 
 	useEffect(() => {
 		if (!webcamEnabled) {

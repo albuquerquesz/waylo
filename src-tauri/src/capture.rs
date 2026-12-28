@@ -43,6 +43,10 @@ pub struct RecordingConfig {
     pub system_audio_node: Option<String>,
     #[serde(default)]
     pub output_directory: Option<String>,
+    #[serde(default)]
+    pub webcam_enabled: bool,
+    #[serde(default)]
+    pub webcam_device: Option<String>,
 }
 
 fn default_frame_rate() -> u32 {
@@ -198,7 +202,12 @@ pub struct CaptureSession {
     started: Instant,
     paused: Duration,
     paused_at: Option<Instant>,
+    paused_unix_ms: Option<u128>,
+    pauses_unix_ms: Vec<(f64, f64)>,
     stop_requested: AtomicBool,
+    webcam: Option<crate::webcam::WebcamCapture>,
+    screen_started_unix_ms: u128,
+    webcam_result: Option<(String, i64)>,
 }
 
 impl CaptureSession {
@@ -220,6 +229,25 @@ impl CaptureSession {
         store.write_manifest(&paths, &manifest)?;
         let started_at_ms = unix_time_ms();
         let cursor_geometry = resolve_cursor_geometry(&config.source, &portal_capture.selection);
+        // Start the webcam first so it always covers the first screen frame;
+        // the editor skips the lead-in through a negative timeOffsetMs.
+        let mut webcam = None;
+        if config.webcam_enabled {
+            match crate::webcam::resolve_device(config.webcam_device.as_deref()) {
+                Some(device) => {
+                    match crate::webcam::WebcamCapture::start(&device, &paths.root.join("webcam.mp4")) {
+                        Ok(capture) => webcam = Some(capture),
+                        Err(error) => manifest
+                            .diagnostics
+                            .push(MediaStore::diagnostic("webcam_start_failed", error)),
+                    }
+                }
+                None => manifest.diagnostics.push(MediaStore::diagnostic(
+                    "webcam_unavailable",
+                    "No V4L2 webcam was found".to_owned(),
+                )),
+            }
+        }
         let media = match MediaRecorder::start(
             portal_capture.selection,
             &config.source,
@@ -242,6 +270,9 @@ impl CaptureSession {
         ) {
             Ok(media) => media,
             Err(error) => {
+                if let Some(webcam) = webcam.take() {
+                    webcam.cancel();
+                }
                 mark_manifest_failed(
                     &store,
                     &paths,
@@ -252,6 +283,7 @@ impl CaptureSession {
                 return Err(error);
             }
         };
+        let screen_started_unix_ms = unix_time_ms();
         let cursor_telemetry = cursor_geometry.and_then(|geometry| {
             CursorTelemetryCapture::start(
                 paths.cursor_telemetry.clone(),
@@ -305,7 +337,12 @@ impl CaptureSession {
             started: Instant::now(),
             paused: Duration::ZERO,
             paused_at: None,
+            paused_unix_ms: None,
+            pauses_unix_ms: Vec::new(),
             stop_requested: AtomicBool::new(false),
+            webcam,
+            screen_started_unix_ms,
+            webcam_result: None,
         })
     }
 
@@ -327,6 +364,7 @@ impl CaptureSession {
             cursor_telemetry.pause();
         }
         self.paused_at = Some(Instant::now());
+        self.paused_unix_ms = Some(unix_time_ms());
         self.status.state = RecordingState::Paused;
         transition_manifest_state(&mut self.manifest, SessionState::Paused)?;
         self.store.write_manifest(&self.paths, &self.manifest)?;
@@ -344,6 +382,7 @@ impl CaptureSession {
         }
         self.paused_at = None;
         self.paused += paused_at.elapsed();
+        self.close_webcam_pause();
         self.status.state = RecordingState::Recording;
         transition_manifest_state(&mut self.manifest, SessionState::Recording)?;
         self.store.write_manifest(&self.paths, &self.manifest)?;
@@ -374,7 +413,20 @@ impl CaptureSession {
             cursor_telemetry.request_stop();
         }
 
-        let media_report = match self.media.stop() {
+        // Stopping while paused: the pause runs until the capture ends.
+        self.close_webcam_pause();
+        let media_stop = self.media.stop();
+        if let Some(webcam) = self.webcam.take() {
+            if let Some(result) = webcam.stop() {
+                let offset_ms = result.align_to_screen(
+                    self.screen_started_unix_ms as f64,
+                    &self.pauses_unix_ms,
+                );
+                tracing::info!(offset_ms, path = %result.path.display(), "native webcam capture finished");
+                self.webcam_result = Some((result.path.to_string_lossy().into_owned(), offset_ms));
+            }
+        }
+        let media_report = match media_stop {
             Ok(report) => {
                 for warning in &report.warnings {
                     self.manifest.diagnostics.push(MediaStore::diagnostic(
@@ -462,6 +514,7 @@ impl CaptureSession {
             self.status.microphone_path.as_deref().map(Path::new),
             self.status.system_audio_path.as_deref().map(Path::new),
         ));
+        self.attach_webcam_to_artifact();
         self.status.state = RecordingState::Completed;
         self.stop_requested.store(false, Ordering::Release);
         self.store.write_manifest(&self.paths, &self.manifest)?;
@@ -479,6 +532,9 @@ impl CaptureSession {
         let _ = self.store.write_manifest(&self.paths, &self.manifest);
         if let Some(cursor_telemetry) = self.cursor_telemetry.as_ref() {
             cursor_telemetry.request_stop();
+        }
+        if let Some(webcam) = self.webcam.take() {
+            webcam.cancel();
         }
         let result = self.media.stop();
         if let Some(cursor_telemetry) = self.cursor_telemetry.take() {
@@ -517,6 +573,20 @@ impl CaptureSession {
         Ok(())
     }
 
+    fn close_webcam_pause(&mut self) {
+        if let Some(start) = self.paused_unix_ms.take() {
+            self.pauses_unix_ms
+                .push((start as f64, unix_time_ms() as f64));
+        }
+    }
+
+    fn attach_webcam_to_artifact(&mut self) {
+        if let (Some(artifact), Some((path, offset))) = (self.artifact.as_mut(), self.webcam_result.as_ref()) {
+            artifact.webcam_path = Some(path.clone());
+            artifact.webcam_time_offset_ms = Some(*offset);
+        }
+    }
+
     pub fn artifact(&self) -> Option<RecordingArtifact> {
         self.artifact.clone()
     }
@@ -535,6 +605,7 @@ impl CaptureSession {
             self.status.microphone_path.as_deref().map(Path::new),
             self.status.system_audio_path.as_deref().map(Path::new),
         ));
+        self.attach_webcam_to_artifact();
         let _ = self.store.write_manifest(&self.paths, &self.manifest);
         self.stop_requested.store(false, Ordering::Release);
     }

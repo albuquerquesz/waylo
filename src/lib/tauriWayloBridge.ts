@@ -58,6 +58,15 @@ let recordingPreferences = {
 	webcamEnabled: false,
 	webcamDeviceId: undefined as string | undefined,
 };
+const RECORDING_PREFERENCES_KEY = "waylo.recordingPreferences";
+try {
+	const saved = JSON.parse(localStorage.getItem(RECORDING_PREFERENCES_KEY) ?? "null");
+	if (saved && typeof saved === "object") {
+		recordingPreferences = { ...recordingPreferences, ...saved };
+	}
+} catch {
+	// Preferences are a convenience; fall back to defaults.
+}
 const sourceListeners = new Set<(source: CompatSource | null) => void>();
 const HUD_WINDOW_SIZE = { width: 860, height: 160 };
 const EXPERIMENTAL_UPDATES_SETTING_KEY = "waylo.experimentalUpdates";
@@ -297,6 +306,11 @@ export function createTauriWayloBridge() {
 		getRecordingPreferences: async () => ({ success: true, ...recordingPreferences }),
 		setRecordingPreferences: async (next: Partial<typeof recordingPreferences>) => {
 			recordingPreferences = { ...recordingPreferences, ...next };
+			try {
+				localStorage.setItem(RECORDING_PREFERENCES_KEY, JSON.stringify(recordingPreferences));
+			} catch {
+				// ignore storage failures
+			}
 			return { success: true };
 		},
 		startCountdown: async (seconds: number) => {
@@ -332,6 +346,9 @@ export function createTauriWayloBridge() {
 				// custom assets, smoothing, and click effects. Do not bake the
 				// compositor cursor into the source video as well.
 				cursorMode: "hidden" as const,
+				// Linux webcam is recorded natively (ffmpeg/V4L2) by the runtime;
+				// WebKitGTK's MediaRecorder cannot capture it reliably.
+				webcamEnabled: recordingPreferences.webcamEnabled,
 				...(options.capturesMicrophone
 					? {
 							microphoneNode: await chooseAudioNode(

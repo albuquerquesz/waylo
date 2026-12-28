@@ -217,8 +217,12 @@ export function useRecordingActions({
 			}
 
 			const finalPath = result.path;
+			const nativeWebcamPath = result.artifact?.webcamPath ?? null;
+			if (nativeWebcamPath) {
+				webcamTimeOffsetMs.current = result.artifact?.webcamTimeOffsetMs ?? 0;
+			}
 			try {
-				await finalizeRecordingSession(finalPath, null);
+				await finalizeRecordingSession(finalPath, nativeWebcamPath);
 			} catch (error) {
 				console.error("Failed to hand the recording off to the editor:", error);
 				notifyRecordingFinalizationFailure(
@@ -267,7 +271,8 @@ export function useRecordingActions({
 						microphoneReadyPromise,
 					]);
 					const webcamPath =
-						webcamResult.status === "fulfilled" ? webcamResult.value : null;
+						(webcamResult.status === "fulfilled" ? webcamResult.value : null) ??
+						nativeWebcamPath;
 					for (const [taskName, taskResult] of [
 						["webcam", webcamResult],
 						["microphone sidecar", microphoneResult],
