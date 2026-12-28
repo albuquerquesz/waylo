@@ -202,6 +202,8 @@ pub struct CaptureSession {
     started: Instant,
     paused: Duration,
     paused_at: Option<Instant>,
+    paused_unix_ms: Option<u128>,
+    pauses_unix_ms: Vec<(f64, f64)>,
     stop_requested: AtomicBool,
     webcam: Option<crate::webcam::WebcamCapture>,
     screen_started_unix_ms: u128,
@@ -335,6 +337,8 @@ impl CaptureSession {
             started: Instant::now(),
             paused: Duration::ZERO,
             paused_at: None,
+            paused_unix_ms: None,
+            pauses_unix_ms: Vec::new(),
             stop_requested: AtomicBool::new(false),
             webcam,
             screen_started_unix_ms,
@@ -360,6 +364,7 @@ impl CaptureSession {
             cursor_telemetry.pause();
         }
         self.paused_at = Some(Instant::now());
+        self.paused_unix_ms = Some(unix_time_ms());
         self.status.state = RecordingState::Paused;
         transition_manifest_state(&mut self.manifest, SessionState::Paused)?;
         self.store.write_manifest(&self.paths, &self.manifest)?;
@@ -377,6 +382,7 @@ impl CaptureSession {
         }
         self.paused_at = None;
         self.paused += paused_at.elapsed();
+        self.close_webcam_pause();
         self.status.state = RecordingState::Recording;
         transition_manifest_state(&mut self.manifest, SessionState::Recording)?;
         self.store.write_manifest(&self.paths, &self.manifest)?;
@@ -407,13 +413,15 @@ impl CaptureSession {
             cursor_telemetry.request_stop();
         }
 
+        // Stopping while paused: the pause runs until the capture ends.
+        self.close_webcam_pause();
         let media_stop = self.media.stop();
         if let Some(webcam) = self.webcam.take() {
             if let Some(result) = webcam.stop() {
-                let offset_ms = result
-                    .first_frame_unix_ms
-                    .map(|first| (first - self.screen_started_unix_ms as f64).round() as i64)
-                    .unwrap_or(0);
+                let offset_ms = result.align_to_screen(
+                    self.screen_started_unix_ms as f64,
+                    &self.pauses_unix_ms,
+                );
                 tracing::info!(offset_ms, path = %result.path.display(), "native webcam capture finished");
                 self.webcam_result = Some((result.path.to_string_lossy().into_owned(), offset_ms));
             }
@@ -563,6 +571,13 @@ impl CaptureSession {
         self.store.write_manifest(&self.paths, &self.manifest)?;
         self.status.state = RecordingState::Cancelled;
         Ok(())
+    }
+
+    fn close_webcam_pause(&mut self) {
+        if let Some(start) = self.paused_unix_ms.take() {
+            self.pauses_unix_ms
+                .push((start as f64, unix_time_ms() as f64));
+        }
     }
 
     fn attach_webcam_to_artifact(&mut self) {

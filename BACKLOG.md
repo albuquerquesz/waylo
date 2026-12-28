@@ -31,5 +31,5 @@ Push, PR, merge, build, tests and AppImage go through the Zeca Coding agent.
 | 24 | Default wallpaper as own gradient in v0.1.1 | Not done: no image tools on the agent host and a default swap touches the exporter; moved to item 22 so the legal fix is not delayed | moved to 22 |
 | 25 | Count touchpad taps as clicks for automatic zoom when Hyprland `tap-to-click` is on (approach from Recordly PR 1474). Known limit: does not mimic libinput palm or disable-while-typing filtering, and reads the setting once per recording | Tap users got no click zoom at all | done locally (branch fix/touchpad-tap-click; needs CI and a real touchpad test) |
 | 28 | Native webcam recording with FFmpeg/V4L2, plus software video decoding in the webviews and opt-in hardware encoding | WebKitGTK cannot record the webcam reliably | done (branch feat/native-webcam) |
-| 29 | Native webcam keeps recording while the screen recording is paused, so it drifts out of sync after a pause | Wrong lip sync in paused recordings | todo |
+| 29 | Native webcam keeps recording while the screen recording is paused, so it drifts out of sync after a pause | Wrong lip sync in paused recordings | done (branch agentes/waylo/webcam-pause; needs a check with a real camera) |
 | 30 | Native webcam ignores the camera picked in the UI and requires MJPEG input | Wrong camera or no webcam on some setups | todo |
