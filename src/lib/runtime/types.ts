@@ -53,6 +53,8 @@ export type RecordingConfig = {
 	microphoneNode?: string;
 	systemAudioNode?: string;
 	outputDirectory?: string;
+	webcamEnabled?: boolean;
+	webcamDevice?: string;
 };
 
 export type RecordingArtifact = {

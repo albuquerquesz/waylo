@@ -201,10 +201,24 @@ function LaunchWindowContent() {
 	}, [selectedDeviceId, setMicrophoneDeviceId]);
 
 	useEffect(() => {
-		if (selectedVideoDeviceId && selectedVideoDeviceId !== "default") {
-			setWebcamDeviceId(selectedVideoDeviceId);
+		if (!selectedVideoDeviceId || selectedVideoDeviceId === "default") {
+			return;
 		}
-	}, [selectedVideoDeviceId, setWebcamDeviceId]);
+		// The device list starts on its first camera; keep the saved choice if present.
+		if (webcamDeviceId && videoDevices.some((device) => device.deviceId === webcamDeviceId)) {
+			if (webcamDeviceId !== selectedVideoDeviceId) {
+				setSelectedVideoDeviceId(webcamDeviceId);
+			}
+			return;
+		}
+		setWebcamDeviceId(selectedVideoDeviceId);
+	}, [
+		selectedVideoDeviceId,
+		setSelectedVideoDeviceId,
+		setWebcamDeviceId,
+		videoDevices,
+		webcamDeviceId,
+	]);
 
 	const {
 		showFloatingWebcamPreview,
