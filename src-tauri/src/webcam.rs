@@ -78,8 +78,48 @@ fn supports_1080p(node: &str) -> bool {
         .unwrap_or(false)
 }
 
-/// Picks the webcam device: explicit request, `WAYLO_WEBCAM_DEVICE`, then the
-/// best V4L2 capture node (external 1080p cameras win over built-in ones).
+/// The UI only knows the browser's camera label, such as `HD Webcam (V4L2)`,
+/// which contains the (possibly truncated) V4L2 card name.
+fn match_by_name<'a>(label: &str, nodes: &'a [(String, String)]) -> Option<&'a str> {
+    let label = label.trim().to_lowercase();
+    nodes
+        .iter()
+        .filter(|(_, name)| !name.is_empty() && label.contains(&name.to_lowercase()))
+        // "USB Camera Pro" must not lose to "USB Camera".
+        .rev()
+        .max_by_key(|(_, name)| name.len())
+        .map(|(node, _)| node.as_str())
+}
+
+/// Reads the `-list_formats` output of ffmpeg's V4L2 input.
+fn lists_mjpeg(listing: &str) -> bool {
+    listing
+        .lines()
+        .any(|line| line.contains("Compressed:") && line.contains("mjpeg"))
+}
+
+/// MJPEG allows 720p30 over USB 2, but not every camera offers it.
+fn supports_mjpeg(device: &str) -> bool {
+    Command::new("ffmpeg")
+        .args([
+            "-hide_banner",
+            "-nostdin",
+            "-f",
+            "v4l2",
+            "-list_formats",
+            "all",
+            "-i",
+            device,
+        ])
+        .stdin(Stdio::null())
+        .output()
+        .map(|output| lists_mjpeg(&String::from_utf8_lossy(&output.stderr)))
+        .unwrap_or(false)
+}
+
+/// Picks the webcam device: requested `/dev/video*` path, `WAYLO_WEBCAM_DEVICE`,
+/// requested camera name, then the best V4L2 capture node (external 1080p cameras
+/// win over built-in ones).
 pub fn resolve_device(requested: Option<&str>) -> Option<String> {
     if let Some(device) = requested.filter(|value| value.starts_with("/dev/video")) {
         if Path::new(device).exists() {
@@ -103,6 +143,15 @@ pub fn resolve_device(requested: Option<&str>) -> Option<String> {
             .parse::<u32>()
             .unwrap_or(u32::MAX)
     });
+    if let Some(label) = requested {
+        let named: Vec<(String, String)> = nodes
+            .iter()
+            .map(|node| (node.clone(), sysfs_name(node)))
+            .collect();
+        if let Some(node) = match_by_name(label, &named) {
+            return Some(node.to_owned());
+        }
+    }
     nodes
         .iter()
         .find(|node| supports_1080p(node))
@@ -191,6 +240,11 @@ impl WebcamResult {
 
 impl WebcamCapture {
     pub fn start(device: &str, output_path: &Path) -> Result<Self, String> {
+        let input_format: &[&str] = if supports_mjpeg(device) {
+            &["-input_format", "mjpeg"]
+        } else {
+            &[]
+        };
         let mut child = Command::new("ffmpeg")
             .args([
                 "-hide_banner",
@@ -202,15 +256,9 @@ impl WebcamCapture {
                 "1",
                 "-f",
                 "v4l2",
-                "-input_format",
-                "mjpeg",
-                "-video_size",
-                "1280x720",
-                "-framerate",
-                "30",
-                "-i",
-                device,
             ])
+            .args(input_format)
+            .args(["-video_size", "1280x720", "-framerate", "30", "-i", device])
             .args(ENCODE_ARGS)
             .arg(output_path)
             .stdin(Stdio::null())
@@ -293,7 +341,32 @@ impl WebcamCapture {
 
 #[cfg(test)]
 mod tests {
-    use super::{cut_ranges, parse_start_seconds, plan_pause_trim, trim_filter};
+    use super::{
+        cut_ranges, lists_mjpeg, match_by_name, parse_start_seconds, plan_pause_trim, trim_filter,
+    };
+
+    #[test]
+    fn matches_the_camera_picked_in_the_ui() {
+        let nodes = [
+            ("/dev/video0".to_owned(), "USB Camera".to_owned()),
+            ("/dev/video2".to_owned(), "USB Camera Pro".to_owned()),
+            ("/dev/video4".to_owned(), String::new()),
+        ];
+        assert_eq!(
+            match_by_name("USB Camera (V4L2)", &nodes),
+            Some("/dev/video0")
+        );
+        assert_eq!(match_by_name("usb camera pro", &nodes), Some("/dev/video2"));
+        assert_eq!(match_by_name("Camera 1", &nodes), None);
+    }
+
+    #[test]
+    fn detects_mjpeg_support() {
+        let raw = "[video4linux2,v4l2 @ 0x1] Raw       :     yuyv422 : YUYV 4:2:2 : 640x480";
+        let mjpeg = "[video4linux2,v4l2 @ 0x1] Compressed:       mjpeg : Motion-JPEG : 1280x720";
+        assert!(!lists_mjpeg(raw));
+        assert!(lists_mjpeg(&format!("{raw}\n{mjpeg}")));
+    }
 
     #[test]
     fn cuts_pauses_relative_to_the_first_webcam_frame() {
