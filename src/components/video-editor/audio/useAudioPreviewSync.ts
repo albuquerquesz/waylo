@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { buildResolvedAudioPlan } from "@/lib/exporter/audioRoutingEngine";
+import {
+	buildTimelineSlices,
+	sourceTimeToOutputTime,
+	timelineToSourceTime,
+} from "@/lib/exporter/audioTimelineMapping";
 import { resolveMediaElementSource } from "@/lib/exporter/localMediaSource";
 import {
 	clampMediaTimeToDuration,
@@ -8,7 +13,7 @@ import {
 	getMediaSyncPlaybackRate,
 	resolvePreviewMediaDuration,
 } from "@/lib/mediaTiming";
-import type { AudioRegion, SpeedRegion } from "../types";
+import { type AudioRegion, type ClipRegion, clipsToTrims, type SpeedRegion } from "../types";
 import {
 	getAudioResourceVersionKey,
 	getVersionedAudioResourceUrl,
@@ -21,6 +26,7 @@ const SOURCE_AUDIO_PREVIEW_PAUSED_SEEK_DRIFT_SECONDS = 0.01;
 
 interface UseAudioPreviewSyncParams {
 	audioRegions: AudioRegion[];
+	clipRegions: ClipRegion[];
 	previewVolume: number;
 	isPlaying: boolean;
 	currentTime: number;
@@ -37,6 +43,7 @@ interface UseAudioPreviewSyncParams {
 
 export function useAudioPreviewSync({
 	audioRegions,
+	clipRegions,
 	previewVolume,
 	isPlaying,
 	currentTime,
@@ -348,10 +355,14 @@ export function useAudioPreviewSync({
 
 	useEffect(() => {
 		const currentTimeMs = timelineTime * 1000;
-		const activeSpeedRegion = effectiveSpeedRegions.find(
-			(region) => currentTimeMs >= region.startMs && currentTimeMs < region.endMs,
+		// Imported audio plays at 1x in the export, so follow the output clock here too.
+		const sourceDurationMs = duration * 1000;
+		const slices = buildTimelineSlices(
+			sourceDurationMs,
+			clipsToTrims(clipRegions, sourceDurationMs),
+			effectiveSpeedRegions,
 		);
-		const targetPlaybackRate = activeSpeedRegion ? activeSpeedRegion.speed : 1;
+		const currentOutputMs = sourceTimeToOutputTime(currentTime * 1000, slices);
 
 		for (const track of resolvedUserTracks) {
 			const audio = audioElementsRef.current.get(track.id);
@@ -363,12 +374,16 @@ export function useAudioPreviewSync({
 
 			if (isPlaying && isInRegion) {
 				enablePitchPreservingPlayback(audio);
-				const audioOffset = (currentTimeMs - startMs) / 1000;
+				const startOutputMs = sourceTimeToOutputTime(
+					timelineToSourceTime(startMs, clipRegions),
+					slices,
+				);
+				const audioOffset = Math.max(0, currentOutputMs - startOutputMs) / 1000;
 				if (Math.abs(audio.currentTime - audioOffset) > 0.2) {
 					audio.currentTime = audioOffset;
 				}
 				const syncedPlaybackRate = getMediaSyncPlaybackRate({
-					basePlaybackRate: targetPlaybackRate,
+					basePlaybackRate: 1,
 					currentTime: audio.currentTime,
 					targetTime: audioOffset,
 				});
@@ -382,7 +397,15 @@ export function useAudioPreviewSync({
 				audio.pause();
 			}
 		}
-	}, [effectiveSpeedRegions, isPlaying, resolvedUserTracks, timelineTime]);
+	}, [
+		clipRegions,
+		currentTime,
+		duration,
+		effectiveSpeedRegions,
+		isPlaying,
+		resolvedUserTracks,
+		timelineTime,
+	]);
 
 	useEffect(() => {
 		if (resolvedSourceTracks.length === 0) {
