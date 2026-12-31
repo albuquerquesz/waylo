@@ -1,0 +1,7 @@
+{
+	"bundle": {
+		"resources": {
+			"target/SYSTEM_LIBRARY_NOTICES.txt": "SYSTEM_LIBRARY_NOTICES.txt"
+		}
+	}
+}
