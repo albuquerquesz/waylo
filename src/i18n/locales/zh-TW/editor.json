@@ -9,7 +9,7 @@
 			"arrow": "箭頭",
 			"pen": "畫筆",
 			"highlighter": "螢光筆",
-			"blur": "模糊",
+			"blur": "遮蓋",
 			"text": "文字"
 		},
 		"annotationColor": "新標註顏色",
@@ -69,7 +69,7 @@
 		"text": "文字",
 		"image": "圖片",
 		"arrow": "箭頭",
-		"blur": "模糊",
+		"redact": "遮蓋",
 		"textContent": "文字內容",
 		"textPlaceholder": "輸入文字...",
 		"fontStyle": "字型樣式",
@@ -97,8 +97,8 @@
 		"tipCycleBackward": "使用 Shift+Tab 反向循環切換。",
 		"imageUploadSuccess": "圖片上傳成功！",
 		"imageUploadError": "請上傳 JPG、PNG、GIF 或 WebP 圖片檔案。",
-		"blurStrength": "模糊強度: {{strength}}",
-		"solidColor": "純色 (審查)",
+		"coverColor": "遮蓋顏色",
+		"defaultColor": "預設",
 		"borderRadius": "邊框半徑"
 	},
 	"fontStyles": {

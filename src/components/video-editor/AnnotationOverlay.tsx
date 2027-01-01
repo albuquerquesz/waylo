@@ -1,8 +1,9 @@
 import { useRef } from "react";
 import { Rnd } from "react-rnd";
+import { getCoverColor } from "@/lib/obscureArea";
 import { cn } from "@/lib/utils";
 import { getArrowComponent } from "./ArrowSvgs";
-import { type AnnotationRegion, BASE_PREVIEW_WIDTH, BLUR_ANNOTATION_STRENGTH } from "./types";
+import type { AnnotationRegion } from "./types";
 
 type Rect = {
 	x: number;
@@ -66,8 +67,6 @@ export function AnnotationOverlay({
 	const y = sceneY * sceneTransform.scale + sceneTransform.y;
 	const width = sceneWidth * sceneTransform.scale;
 	const height = sceneHeight * sceneTransform.scale;
-	const sizeScale = safeRecordingRect.width / BASE_PREVIEW_WIDTH;
-	const blurScaleFactor = sizeScale * sceneTransform.scale;
 
 	const isDraggingRef = useRef(false);
 
@@ -179,23 +178,13 @@ export function AnnotationOverlay({
 					</div>
 				);
 
-			case "blur": {
-				const currentBlurStrength = annotation.blurIntensity ?? BLUR_ANNOTATION_STRENGTH;
-				const blurPx = currentBlurStrength * blurScaleFactor;
-				const blurStyle = `blur(${blurPx}px)`;
-
+			case "blur":
 				return (
 					<div
-						className="h-full w-full bg-slate-400/10"
-						style={{
-							backdropFilter: blurStyle,
-							WebkitBackdropFilter: blurStyle,
-							backgroundColor: annotation.blurColor || "transparent",
-							borderRadius: `${(annotation.style.borderRadius ?? 0) * blurScaleFactor}px`,
-						}}
+						className="h-full w-full"
+						style={{ backgroundColor: getCoverColor(annotation.blurColor) }}
 					/>
 				);
-			}
 
 			default:
 				return null;

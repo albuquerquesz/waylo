@@ -9,7 +9,7 @@
 			"arrow": "Seta",
 			"pen": "Caneta",
 			"highlighter": "Marca-texto",
-			"blur": "Desfoque",
+			"blur": "Ocultar",
 			"text": "Texto"
 		},
 		"annotationColor": "Cor das próximas anotações",
@@ -69,7 +69,7 @@
 		"text": "Texto",
 		"image": "Imagem",
 		"arrow": "Seta",
-		"blur": "Blur",
+		"redact": "Ocultar",
 		"textContent": "Conteúdo do texto",
 		"textPlaceholder": "Digite seu texto...",
 		"fontStyle": "Estilo da fonte",
@@ -97,8 +97,8 @@
 		"tipCycleBackward": "Use Shift+Tab para voltar.",
 		"imageUploadSuccess": "Imagem enviada com sucesso!",
 		"imageUploadError": "Envie um arquivo de imagem JPG, PNG, GIF ou WebP.",
-		"blurStrength": "Intensidade do blur: {{strength}}",
-		"solidColor": "Cor sólida (censura)",
+		"coverColor": "Cor da tarja",
+		"defaultColor": "Padrão",
 		"borderRadius": "Raio da borda"
 	},
 	"fontStyles": {

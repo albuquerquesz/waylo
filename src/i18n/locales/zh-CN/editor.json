@@ -9,7 +9,7 @@
 			"arrow": "箭头",
 			"pen": "画笔",
 			"highlighter": "荧光笔",
-			"blur": "模糊",
+			"blur": "遮盖",
 			"text": "文本"
 		},
 		"annotationColor": "新标注颜色",
@@ -69,7 +69,7 @@
 		"text": "文本",
 		"image": "图片",
 		"arrow": "箭头",
-		"blur": "模糊",
+		"redact": "遮盖",
 		"textContent": "文本内容",
 		"textPlaceholder": "输入文本...",
 		"fontStyle": "字体样式",
@@ -97,8 +97,8 @@
 		"tipCycleBackward": "使用 Shift+Tab 反向循环切换。",
 		"imageUploadSuccess": "图片上传成功！",
 		"imageUploadError": "请上传 JPG、PNG、GIF 或 WebP 图片文件。",
-		"blurStrength": "模糊强度: {{strength}}",
-		"solidColor": "纯色 (审查)",
+		"coverColor": "遮盖颜色",
+		"defaultColor": "默认",
 		"borderRadius": "边框半径"
 	},
 	"fontStyles": {

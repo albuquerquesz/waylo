@@ -114,7 +114,6 @@ export function useAnnotationRegionCommands({
 						if (!region.figureData) updated.figureData = { ...DEFAULT_FIGURE_DATA };
 					} else if (type === "blur") {
 						updated.content = "";
-						if (region.blurIntensity === undefined) updated.blurIntensity = 20;
 					}
 					return updated;
 				}),
@@ -146,10 +145,6 @@ export function useAnnotationRegionCommands({
 		(id: string, figureData: FigureData) => updateRegion(id, { figureData }),
 		[updateRegion],
 	);
-	const handleAnnotationBlurIntensityChange = useCallback(
-		(id: string, blurIntensity: number) => updateRegion(id, { blurIntensity }),
-		[updateRegion],
-	);
 	const handleAnnotationBlurColorChange = useCallback(
 		(id: string, blurColor: string) => updateRegion(id, { blurColor }),
 		[updateRegion],
@@ -171,7 +166,6 @@ export function useAnnotationRegionCommands({
 		handleAnnotationTypeChange,
 		handleAnnotationStyleChange,
 		handleAnnotationFigureDataChange,
-		handleAnnotationBlurIntensityChange,
 		handleAnnotationBlurColorChange,
 		handleAnnotationPositionChange,
 		handleAnnotationSizeChange,

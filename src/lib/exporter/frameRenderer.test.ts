@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_WEBCAM_OVERLAY } from "../../components/video-editor/types";
+import { applyZoomTransform } from "../../components/video-editor/videoPlayback/zoomTransform";
 
 const {
 	cancelForwardFrameSourceMock,
@@ -55,7 +56,8 @@ vi.mock("@/components/video-editor/videoPlayback/zoomTransform", () => ({
 	createMotionBlurState: vi.fn(() => ({})),
 }));
 
-vi.mock("./annotationRenderer", () => ({
+vi.mock("./annotationRenderer", async (importOriginal) => ({
+	...(await importOriginal<typeof import("./annotationRenderer")>()),
 	renderAnnotations: vi.fn(),
 }));
 
@@ -490,6 +492,31 @@ describe("FrameRenderer webcam export path", () => {
 		renderer.drawWebcamOverlay(outputContext as unknown as CanvasRenderingContext2D, 1280, 720);
 
 		expect(createdCanvases).toHaveLength(2);
+	});
+
+	it("drops the camera trail while an area is covered", async () => {
+		const renderer = createRenderer() as any;
+		Object.assign(renderer, {
+			app: { renderer: { render: vi.fn() } },
+			videoContainer: {},
+			cameraContainer: {},
+			videoSprite: {},
+			videoTextureSource: { update: vi.fn() },
+			layoutCache: { stageSize: {}, maskRect: {} },
+			updateLayout: vi.fn(),
+			updateAnimationState: vi.fn(),
+			compositeWithShadows: vi.fn(),
+		});
+		renderer.config.zoomMotionBlur = 0.35;
+		renderer.config.annotationRegions = [{ type: "blur", startMs: 0, endMs: 1000 }];
+		const trails: unknown[] = [];
+		vi.mocked(applyZoomTransform).mockImplementation((params) => {
+			trails.push(params.motionBlurAmount);
+			return { scale: 1, x: 0, y: 0 };
+		});
+		await renderer.renderFrame({}, 500_000);
+		await renderer.renderFrame({}, 1_500_000);
+		expect(trails).toEqual([0, 0.35]);
 	});
 
 	it("prefers decoder-backed sync for video wallpapers during export", async () => {

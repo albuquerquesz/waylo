@@ -9,7 +9,7 @@
 			"arrow": "Freccia",
 			"pen": "Penna",
 			"highlighter": "Evidenziatore",
-			"blur": "Sfocatura",
+			"blur": "Oscura",
 			"text": "Testo"
 		},
 		"annotationColor": "Colore per nuove annotazioni",
@@ -69,7 +69,7 @@
 		"text": "Testo",
 		"image": "Immagine",
 		"arrow": "Freccia",
-		"blur": "Sfocatura",
+		"redact": "Oscura",
 		"textContent": "Contenuto del testo",
 		"textPlaceholder": "Inserisci il tuo testo...",
 		"fontStyle": "Stile font",
@@ -97,8 +97,8 @@
 		"tipCycleBackward": "Usa Shift+Tab per scorrere indietro.",
 		"imageUploadSuccess": "Immagine caricata con successo!",
 		"imageUploadError": "Carica un file immagine JPG, PNG, GIF o WebP.",
-		"blurStrength": "Intensità sfocatura: {{strength}}",
-		"solidColor": "Colore pieno (Censura)",
+		"coverColor": "Colore della copertura",
+		"defaultColor": "Predefinito",
 		"borderRadius": "Raggio bordo"
 	},
 	"fontStyles": {
