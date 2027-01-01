@@ -309,9 +309,6 @@ interface Window {
 		readLocalFile: (
 			filePath: string,
 		) => Promise<{ success: boolean; data?: Uint8Array; error?: string }>;
-		generateWallpaperThumbnail: (
-			filePath: string,
-		) => Promise<{ success: boolean; data?: Uint8Array; error?: string }>;
 		probeNativeVideoMetadata: (filePath: string) => Promise<{
 			success: boolean;
 			metadata?: RendererNativeVideoMetadataProbe;
