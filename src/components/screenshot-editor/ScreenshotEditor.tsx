@@ -19,17 +19,16 @@ import { tauriApi } from "../../lib/tauriApi";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { GradientPicker } from "./GradientPicker";
 import { ImageBackgroundPicker } from "./ImageBackgroundPicker";
+import { ScreenshotBackdrop } from "./ScreenshotBackdrop";
 import {
-	getScreenshotBackgroundPreview,
 	loadScreenshotBackgroundImage,
-	loadScreenshotBackgroundPreview,
-	releaseScreenshotBackgroundImages,
 	screenshotBackgroundLoadUrl,
 } from "./screenshotBackgrounds";
 import {
 	canvasSizeForDocument,
-	drawScreenshotDocument,
 	drawScreenshotDraft,
+	drawScreenshotExport,
+	drawScreenshotPreview,
 	releaseScreenshotScratchCanvases,
 	type ScreenshotPoint,
 } from "./screenshotCanvas";
@@ -145,32 +144,7 @@ export default function ScreenshotEditor() {
 	const [renderedDocument, setRenderedDocument] = useState<ScreenshotDocument | null>(null);
 	const [busy, setBusy] = useState(false);
 	const busyRef = useRef(false);
-	const [backgroundEpoch, setBackgroundEpoch] = useState(0);
-	const backgroundSrc =
-		document.frame.background.kind === "image" ? document.frame.background.src : null;
-
-	useEffect(() => {
-		// A cached background is already painted by the document redraw.
-		if (!backgroundSrc || getScreenshotBackgroundPreview(backgroundSrc)) return;
-		let active = true;
-		let loadUrl: string;
-		try {
-			loadUrl = screenshotBackgroundLoadUrl(backgroundSrc, imagePath);
-		} catch (error) {
-			setMessage(String(error));
-			return;
-		}
-		void loadScreenshotBackgroundPreview(backgroundSrc, loadUrl)
-			.then(() => {
-				if (active) setBackgroundEpoch((value) => value + 1);
-			})
-			.catch((error) => {
-				if (active) setMessage(String(error));
-			});
-		return () => {
-			active = false;
-		};
-	}, [backgroundSrc, imagePath]);
+	const showBackgroundError = useCallback((error: unknown) => setMessage(String(error)), []);
 
 	const clearPreview = useCallback(() => {
 		if (previewFrameRef.current !== null) {
@@ -239,7 +213,9 @@ export default function ScreenshotEditor() {
 		};
 	}, [imagePath, sidecarPath, cancelDrawing]);
 
-	// biome-ignore lint/correctness/useExhaustiveDependencies: epochs redraw asynchronously loaded canvas assets.
+	const { annotations } = document;
+	const { padding, radius, shadow, tilt: frameTilt, background } = document.frame;
+	// The background lives in its own layer, so changing it never redraws the capture.
 	useEffect(() => {
 		const base = canvasRef.current;
 		const preview = previewRef.current;
@@ -247,13 +223,16 @@ export default function ScreenshotEditor() {
 		if (!imageReady || !base || !preview || !image || image.naturalWidth === 0) return;
 		// Coalesce bursts of slider and color-input previews into one redraw per frame.
 		const frame = window.requestAnimationFrame(() => {
-			drawScreenshotDocument(base, image, document);
+			drawScreenshotPreview(base, image, {
+				annotations,
+				frame: { padding, radius, shadow, tilt: frameTilt },
+			});
 			if (preview.width !== base.width) preview.width = base.width;
 			if (preview.height !== base.height) preview.height = base.height;
 			if (gestureRef.current) schedulePreview();
 		});
 		return () => window.cancelAnimationFrame(frame);
-	}, [document, imageReady, schedulePreview, backgroundEpoch]);
+	}, [annotations, padding, radius, shadow, frameTilt, imageReady, schedulePreview]);
 
 	const editing = history.transactionStart !== null;
 	// biome-ignore lint/correctness/useExhaustiveDependencies: saveEpoch rechecks the saved-document ref after a stale asynchronous write.
@@ -417,19 +396,21 @@ export default function ScreenshotEditor() {
 			canvas = globalThis.document.createElement("canvas");
 			exportCanvasRef.current = canvas;
 		}
-		if (document.frame.background.kind === "image") {
-			const src = document.frame.background.src;
-			await loadScreenshotBackgroundImage(src, screenshotBackgroundLoadUrl(src, imagePath));
-		}
+		const backgroundImage =
+			background.kind === "image"
+				? await loadScreenshotBackgroundImage(
+						screenshotBackgroundLoadUrl(background.src, imagePath),
+					)
+				: undefined;
 		// Publication starts from the native composition, without an intermediate downsample.
-		drawScreenshotDocument(
+		drawScreenshotExport(
 			canvas,
 			image,
 			document,
-			document.export?.width === 1920 ? "publication" : "export",
+			document.export?.width === 1920 ? "publication" : "original",
+			backgroundImage,
 		);
 		releaseScreenshotScratchCanvases();
-		releaseScreenshotBackgroundImages();
 		const blob = await new Promise<Blob | null>((resolve) =>
 			canvas.toBlob(resolve, "image/png"),
 		);
@@ -671,6 +652,11 @@ export default function ScreenshotEditor() {
 							height: canvasHeight * displayScale,
 						}}
 					>
+						<ScreenshotBackdrop
+							background={background}
+							imagePath={imagePath}
+							onError={showBackgroundError}
+						/>
 						<canvas
 							ref={canvasRef}
 							className="absolute inset-0 h-full w-full rounded-xl"

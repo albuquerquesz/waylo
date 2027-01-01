@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
-import * as backgrounds from "./screenshotBackgrounds";
-import { drawScreenshotDocument, drawScreenshotDraft, gradientLine } from "./screenshotCanvas";
+import {
+	drawScreenshotDraft,
+	drawScreenshotExport,
+	drawScreenshotPreview,
+	gradientLine,
+} from "./screenshotCanvas";
 import { warpCanvas } from "./screenshotWarp";
 
 const warpedCanvas = { width: 200, height: 100 };
@@ -82,38 +86,48 @@ describe("gradientLine", () => {
 });
 
 describe("screenshotCanvas", () => {
-	it.each([
-		"preview",
-		"publication",
-	] as const)("covers and centers an image background in %s", (quality) => {
+	const withImageBackground: ScreenshotDocument = {
+		version: 1,
+		source: { path: "image.png", width: 200, height: 100 },
+		frame: {
+			padding: 50,
+			radius: 0,
+			shadow: 0,
+			background: { kind: "image", src: "wallpaper.jpg" },
+		},
+		annotations: [],
+	};
+
+	it("covers and centers an image background when publishing", () => {
 		const background = createImage(400, 100);
-		const original = vi
-			.spyOn(backgrounds, "getScreenshotBackgroundImage")
-			.mockReturnValue(quality === "preview" ? undefined : background);
-		vi.spyOn(backgrounds, "getScreenshotBackgroundPreview").mockReturnValue(
-			quality === "preview" ? background : undefined,
-		);
 		const canvas = createMockCanvas();
-		const document: ScreenshotDocument = {
-			version: 1,
-			source: { path: "image.png", width: 200, height: 100 },
-			frame: {
-				padding: 50,
-				radius: 0,
-				shadow: 0,
-				background: { kind: "image", src: "wallpaper.jpg" },
-			},
-			annotations: [],
-		};
-		drawScreenshotDocument(
+		drawScreenshotExport(
 			canvas as unknown as HTMLCanvasElement,
 			createImage(),
-			document,
-			quality,
+			withImageBackground,
+			"publication",
+			background,
 		);
 		expect(canvas.context.drawImage).toHaveBeenCalledWith(background, -250, 0, 800, 200);
-		// Editing never decodes the full-size original; only exports do.
-		expect(original).toHaveBeenCalledTimes(quality === "preview" ? 0 : 1);
+	});
+
+	it("refuses to export without the background image", () => {
+		expect(() =>
+			drawScreenshotExport(
+				createMockCanvas() as unknown as HTMLCanvasElement,
+				createImage(),
+				withImageBackground,
+				"publication",
+			),
+		).toThrow("not loaded");
+	});
+
+	it("leaves the background of the preview to its own layer", () => {
+		const canvas = createMockCanvas();
+		const image = createImage();
+		drawScreenshotPreview(canvas as unknown as HTMLCanvasElement, image, withImageBackground);
+		expect(canvas.context.drawImage.mock.calls).toEqual([[image, 50, 50]]);
+		expect(canvas.context.fillRect).not.toHaveBeenCalled();
 	});
 
 	it("strokes a live rectangle draft in the selected color without redrawing the screenshot", () => {
@@ -188,11 +202,10 @@ describe("screenshotCanvas", () => {
 			],
 		};
 
-		drawScreenshotDocument(canvas as unknown as HTMLCanvasElement, image, document);
+		drawScreenshotPreview(canvas as unknown as HTMLCanvasElement, image, document);
 		expect(canvas.width).toBe(296);
 		expect(canvas.height).toBe(196);
 		expect(canvas.context.setTransform).toHaveBeenCalledWith(1, 0, 0, 1, 0, 0);
-		expect(canvas.context.fillRect).toHaveBeenCalledWith(0, 0, 296, 196);
 		expect(canvas.context.drawImage).toHaveBeenCalledWith(image, 48, 48);
 		expect(canvas.context.strokeRect).toHaveBeenCalledWith(8, 9, 30, 18);
 		expect(canvas.context.strokeStyle).toBe("#ff3b30");
@@ -218,7 +231,7 @@ describe("screenshotCanvas", () => {
 			annotations: [],
 		};
 
-		drawScreenshotDocument(canvas as unknown as HTMLCanvasElement, image, document);
+		drawScreenshotPreview(canvas as unknown as HTMLCanvasElement, image, document);
 		expect(canvas.width).toBe(296);
 		expect(canvas.height).toBe(196);
 		expect(canvas.context.imageSmoothingEnabled).toBe(false);
@@ -228,7 +241,6 @@ describe("screenshotCanvas", () => {
 	it("supersamples frame effects without enlarging the exported canvas", () => {
 		const effect = createMockCanvas();
 		const background = createImage(400, 100);
-		vi.spyOn(backgrounds, "getScreenshotBackgroundImage").mockReturnValue(background);
 		vi.stubGlobal("document", { createElement: vi.fn(() => effect) });
 		const canvas = createMockCanvas();
 		const image = createImage();
@@ -244,7 +256,13 @@ describe("screenshotCanvas", () => {
 			annotations: [],
 		};
 
-		drawScreenshotDocument(canvas as unknown as HTMLCanvasElement, image, document, "export");
+		drawScreenshotExport(
+			canvas as unknown as HTMLCanvasElement,
+			image,
+			document,
+			"original",
+			background,
+		);
 
 		expect(canvas.width).toBe(296);
 		expect(canvas.height).toBe(196);
@@ -291,7 +309,7 @@ describe("screenshotCanvas", () => {
 				],
 			};
 
-			drawScreenshotDocument(canvas as unknown as HTMLCanvasElement, image, document);
+			drawScreenshotPreview(canvas as unknown as HTMLCanvasElement, image, document);
 
 			expect(card.width).toBe(200);
 			expect(card.height).toBe(100);

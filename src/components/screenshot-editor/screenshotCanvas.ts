@@ -1,14 +1,11 @@
 import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
-import {
-	getScreenshotBackgroundImage,
-	getScreenshotBackgroundPreview,
-} from "./screenshotBackgrounds";
 import { isFlatTilt, normalizeTilt, type ScreenshotTilt, tiltQuad } from "./screenshotPerspective";
 import { warpCanvas } from "./screenshotWarp";
 
 export type ScreenshotPoint = { x: number; y: number };
 
-export type ScreenshotRenderQuality = "preview" | "export" | "publication";
+/** "publication" is reduced afterwards, so it skips the supersampling of the original size. */
+export type ScreenshotExportQuality = "original" | "publication";
 
 const EXPORT_SUPERSAMPLE = 4;
 const EXPORT_MAX_EDGE = 8192;
@@ -197,28 +194,18 @@ function paintBackground(
 	width: number,
 	height: number,
 	background: ScreenshotDocument["frame"]["background"],
-	quality: ScreenshotRenderQuality,
+	image: HTMLImageElement | undefined,
 ) {
 	if (background.kind === "image") {
-		const image =
-			quality === "preview"
-				? getScreenshotBackgroundPreview(background.src)
-				: getScreenshotBackgroundImage(background.src);
-		ctx.fillStyle = "#202124";
-		ctx.fillRect(0, 0, width, height);
-		if (image) {
-			const sourceWidth = "naturalWidth" in image ? image.naturalWidth : image.width;
-			const sourceHeight = "naturalHeight" in image ? image.naturalHeight : image.height;
-			const scale = Math.max(width / sourceWidth, height / sourceHeight);
-			const w = sourceWidth * scale;
-			const h = sourceHeight * scale;
-			ctx.save();
-			ctx.imageSmoothingEnabled = true;
-			// The preview bitmap is already downscaled in high quality; resampling it again is slow.
-			ctx.imageSmoothingQuality = quality === "preview" ? "low" : "high";
-			ctx.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
-			ctx.restore();
-		}
+		if (!image) throw new Error("Screenshot background is not loaded");
+		const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
+		const w = image.naturalWidth * scale;
+		const h = image.naturalHeight * scale;
+		ctx.save();
+		ctx.imageSmoothingEnabled = true;
+		ctx.imageSmoothingQuality = "high";
+		ctx.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
+		ctx.restore();
 		return;
 	}
 	if (background.kind === "gradient") {
@@ -266,13 +253,42 @@ function compositeDownsampled(
 	ctx.restore();
 }
 
-export function drawScreenshotDocument(
+type ScreenshotForeground = Pick<ScreenshotDocument, "annotations"> & {
+	frame: Omit<ScreenshotDocument["frame"], "background">;
+};
+
+/** Draws the capture on a transparent canvas; the editor shows the background in its own layer. */
+export function drawScreenshotPreview(
+	canvas: HTMLCanvasElement,
+	image: HTMLImageElement,
+	document: ScreenshotForeground,
+) {
+	drawScreenshot(canvas, image, document, 1, () => undefined);
+}
+
+/** Draws the finished capture. Image backgrounds need the original in `backgroundImage`. */
+export function drawScreenshotExport(
 	canvas: HTMLCanvasElement,
 	image: HTMLImageElement,
 	document: ScreenshotDocument,
-	quality: ScreenshotRenderQuality = "preview",
+	quality: ScreenshotExportQuality,
+	backgroundImage?: HTMLImageElement,
 ) {
-	const { padding, background, radius, shadow } = document.frame;
+	const { width, height } = canvasSizeForDocument(image, document);
+	const renderScale = quality === "original" ? exportSupersample(width, height) : 1;
+	drawScreenshot(canvas, image, document, renderScale, (ctx) =>
+		paintBackground(ctx, width, height, document.frame.background, backgroundImage),
+	);
+}
+
+function drawScreenshot(
+	canvas: HTMLCanvasElement,
+	image: HTMLImageElement,
+	document: ScreenshotForeground,
+	renderScale: number,
+	fillBackground: (ctx: CanvasRenderingContext2D) => void,
+) {
+	const { padding, radius, shadow } = document.frame;
 	const cardWidth = image.naturalWidth;
 	const cardHeight = image.naturalHeight;
 	const width = cardWidth + padding * 2;
@@ -285,7 +301,6 @@ export function drawScreenshotDocument(
 	ctx.clearRect(0, 0, width, height);
 
 	const tilt = normalizeTilt(document.frame.tilt);
-	const renderScale = quality === "export" ? exportSupersample(width, height) : 1;
 
 	if (isFlatTilt(tilt)) {
 		if (renderScale > 1) {
@@ -295,11 +310,11 @@ export function drawScreenshotDocument(
 			effectCtx.setTransform(1, 0, 0, 1, 0, 0);
 			effectCtx.clearRect(0, 0, effectCanvas.width, effectCanvas.height);
 			effectCtx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
-			paintBackground(effectCtx, width, height, background, quality);
+			fillBackground(effectCtx);
 			paintCardShadow(effectCtx, padding, cardWidth, cardHeight, radius, shadow);
 			compositeDownsampled(ctx, effectCanvas, width, height);
 		} else {
-			paintBackground(ctx, width, height, background, quality);
+			fillBackground(ctx);
 			paintCardShadow(ctx, padding, cardWidth, cardHeight, radius, shadow);
 		}
 
@@ -343,10 +358,10 @@ export function drawScreenshotDocument(
 		effectCtx.setTransform(1, 0, 0, 1, 0, 0);
 		effectCtx.clearRect(0, 0, effectCanvas.width, effectCanvas.height);
 		effectCtx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
-		paintBackground(effectCtx, width, height, background, quality);
+		fillBackground(effectCtx);
 		compositeDownsampled(ctx, effectCanvas, width, height);
 	} else {
-		paintBackground(ctx, width, height, background, quality);
+		fillBackground(ctx);
 	}
 	const physicalCardW = cardWidth * renderScale;
 	const physicalCardH = cardHeight * renderScale;

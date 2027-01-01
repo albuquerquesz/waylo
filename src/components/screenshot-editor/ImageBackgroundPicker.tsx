@@ -1,6 +1,6 @@
 import { ImageIcon, UploadSimpleIcon } from "@phosphor-icons/react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { type Dispatch, useRef, useState } from "react";
+import { type Dispatch, useState } from "react";
 import { useScopedT } from "../../contexts/I18nContext";
 import { type ScreenshotDocument, tauriApi } from "../../lib/tauriApi";
 import {
@@ -8,17 +8,18 @@ import {
 	getWallpaperThumbnailPath,
 	isVideoWallpaperSource,
 } from "../../lib/wallpapers";
+import { BackdropImage, TILE_MAX_EDGE } from "../backgrounds/BackdropImage";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
-import {
-	loadScreenshotBackgroundPreview,
-	screenshotBackgroundLoadUrl,
-} from "./screenshotBackgrounds";
+import { screenshotBackgroundLoadUrl } from "./screenshotBackgrounds";
 import type { ScreenshotHistoryAction } from "./screenshotHistory";
 
 const wallpapers = BUILT_IN_WALLPAPERS.filter((item) => !isVideoWallpaperSource(item.publicPath));
 
-function tilePreviewUrl(src: string, imagePath: string) {
-	return getWallpaperThumbnailPath(src) ?? screenshotBackgroundLoadUrl(src, imagePath);
+function withImageBackground(src: string) {
+	return (current: ScreenshotDocument): ScreenshotDocument => ({
+		...current,
+		frame: { ...current.frame, background: { kind: "image", src } },
+	});
 }
 
 export function ImageBackgroundPicker({
@@ -40,43 +41,39 @@ export function ImageBackgroundPicker({
 		active?.startsWith("data:image") && !customImages.includes(active)
 			? [active, ...customImages]
 			: customImages;
-	const latestChoice = useRef<string | null>(null);
-	const apply = async (src: string) => {
-		latestChoice.current = src;
-		try {
-			await loadScreenshotBackgroundPreview(src, screenshotBackgroundLoadUrl(src, imagePath));
-			// A slower earlier choice must not replace the one picked after it.
-			if (latestChoice.current !== src) return;
-			dispatch({
-				type: "commit",
-				update: (current) => ({
-					...current,
-					frame: { ...current.frame, background: { kind: "image", src } },
-				}),
-			});
-			setError("");
-		} catch {
-			setError(t("background.uploadError"));
-		}
+	// Applied right away: waiting for the image here would let it replace a newer choice.
+	const apply = (src: string) => {
+		dispatch({ type: "commit", update: withImageBackground(src) });
+		setError("");
 	};
-	const tile = (src: string, label: string) => (
-		<button
-			key={src}
-			type="button"
-			aria-label={label}
-			title={label}
-			className={`h-10 overflow-hidden rounded ring-1 focus-visible:outline-2 focus-visible:outline-blue-400 ${active === src ? "ring-blue-400 ring-2" : "ring-white/20 hover:ring-white/50"}`}
-			onClick={() => void apply(src)}
-		>
-			<img
-				src={tilePreviewUrl(src, imagePath)}
-				alt=""
-				loading="lazy"
-				decoding="async"
-				className="h-full w-full object-cover"
-			/>
-		</button>
-	);
+	const tile = (src: string, label: string) => {
+		const thumbnail = getWallpaperThumbnailPath(src);
+		return (
+			<button
+				key={src}
+				type="button"
+				aria-label={label}
+				title={label}
+				className={`relative h-10 overflow-hidden rounded ring-1 focus-visible:outline-2 focus-visible:outline-blue-400 ${active === src ? "ring-blue-400 ring-2" : "ring-white/20 hover:ring-white/50"}`}
+				onClick={() => apply(src)}
+			>
+				{thumbnail ? (
+					<img
+						src={thumbnail}
+						alt=""
+						loading="lazy"
+						decoding="async"
+						className="h-full w-full object-cover"
+					/>
+				) : (
+					<BackdropImage
+						url={screenshotBackgroundLoadUrl(src, imagePath)}
+						maxEdge={TILE_MAX_EDGE}
+					/>
+				)}
+			</button>
+		);
+	};
 	return (
 		<Popover>
 			<PopoverTrigger asChild>
@@ -116,7 +113,7 @@ export function ImageBackgroundPicker({
 									src,
 									...items.filter((item) => item !== src),
 								]);
-								await apply(src);
+								apply(src);
 							} catch {
 								setError(t("background.uploadError"));
 							}
