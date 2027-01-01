@@ -62,6 +62,7 @@ import {
 	scaleWebcamOverlayPixels,
 } from "@/components/video-editor/webcamOverlay";
 import { getAssetPath, getExportableVideoUrl, getRenderableAssetUrl } from "@/lib/assetPath";
+import { getExportedBackgroundBlur, paintBlurredBackdrop } from "@/lib/blurredBackdrop";
 import { getWebcamShadowFilter } from "@/lib/exporter/shadowProfile";
 import { drawSquircleOnCanvas, drawSquircleOnGraphics } from "@/lib/geometry/squircle";
 import {
@@ -1921,12 +1922,12 @@ export class FrameRenderer {
 			const bgCanvas = this.backgroundSprite;
 
 			if (this.config.backgroundBlur > 0) {
-				ctx.save();
-				const blurPx = this.config.backgroundBlur * 3;
-				const overscan = Math.ceil(blurPx * 2);
-				ctx.filter = `blur(${blurPx}px)`;
-				ctx.drawImage(bgCanvas, -overscan, -overscan, w + overscan * 2, h + overscan * 2);
-				ctx.restore();
+				paintBlurredBackdrop(
+					this.compositeCanvas,
+					bgCanvas,
+					bgCanvas,
+					getExportedBackgroundBlur(this.config),
+				);
 			} else {
 				ctx.drawImage(bgCanvas, 0, 0, w, h);
 			}

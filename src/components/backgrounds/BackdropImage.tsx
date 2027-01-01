@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getWallpaperThumbnailPath } from "@/lib/wallpapers";
+import { BackdropBlur } from "./BackdropBlur";
 import { type BackdropFront, createBackdropLoader } from "./backdropLoader";
+import { paintBackdrop } from "./backdropPainting";
 
 /** Long edge of the bitmaps shown while editing. Exports always use the original file. */
 const PREVIEW_MAX_EDGE = 2560;
@@ -20,14 +22,22 @@ function thumbnailForUrl(url: string): string | null {
 export function BackdropImage({
 	url,
 	maxEdge = PREVIEW_MAX_EDGE,
+	base,
+	blur = 0,
 	onError,
 }: {
 	url: string;
 	maxEdge?: number;
+	/** Color under images with transparent parts. */
+	base?: string;
+	/** In CSS pixels. */
+	blur?: number;
 	onError?: () => void;
 }) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
+	const imageRef = useRef<HTMLImageElement>(null);
 	const [front, setFront] = useState<BackdropFront | null>(null);
+	const [loadedImage, setLoadedImage] = useState<string | null>(null);
 	const [loader] = useState(() =>
 		createBackdropLoader({
 			maxEdge,
@@ -38,7 +48,7 @@ export function BackdropImage({
 				if (!canvas || !context) return false;
 				canvas.width = bitmap.width;
 				canvas.height = bitmap.height;
-				context.drawImage(bitmap, 0, 0);
+				paintBackdrop(context, bitmap, base);
 				return true;
 			},
 		}),
@@ -58,14 +68,18 @@ export function BackdropImage({
 	}, []);
 
 	const layer = "pointer-events-none absolute inset-0 h-full w-full select-none object-cover";
+	const blurred = blur > 0;
 	return (
 		<>
 			{front?.kind === "image" && (
 				<img
+					ref={imageRef}
 					src={front.url}
 					alt=""
 					draggable={false}
 					className={layer}
+					style={{ background: base, visibility: blurred ? "hidden" : undefined }}
+					onLoad={() => setLoadedImage(front.url)}
 					onError={front.url === url ? onError : undefined}
 				/>
 			)}
@@ -73,8 +87,18 @@ export function BackdropImage({
 				ref={canvasRef}
 				aria-hidden="true"
 				className={layer}
-				style={{ visibility: front?.kind === "canvas" ? "visible" : "hidden" }}
+				style={{ visibility: front?.kind === "canvas" && !blurred ? "visible" : "hidden" }}
 			/>
+			{blurred && (
+				<BackdropBlur
+					getSource={() =>
+						front?.kind === "canvas" ? canvasRef.current : imageRef.current
+					}
+					revision={front?.kind === "image" ? `${front.url} ${loadedImage}` : front}
+					blur={blur}
+					className={layer}
+				/>
+			)}
 		</>
 	);
 }

@@ -18,6 +18,13 @@ const {
 	})),
 }));
 
+const { paintBlurredBackdropMock } = vi.hoisted(() => ({ paintBlurredBackdropMock: vi.fn() }));
+
+vi.mock("@/lib/blurredBackdrop", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/lib/blurredBackdrop")>()),
+	paintBlurredBackdrop: paintBlurredBackdropMock,
+}));
+
 vi.mock("pixi.js", () => ({
 	Application: vi.fn(),
 	Container: vi.fn(),
@@ -490,6 +497,44 @@ describe("FrameRenderer webcam export path", () => {
 		renderer.drawWebcamOverlay(outputContext as unknown as CanvasRenderingContext2D, 1280, 720);
 
 		expect(createdCanvases).toHaveLength(2);
+	});
+
+	it("blurs the background as much as the preview, without canvas filters", async () => {
+		paintBlurredBackdropMock.mockClear();
+		const config = {
+			width: 1920,
+			height: 1080,
+			previewWidth: 960,
+			previewHeight: 540,
+			wallpaper: "#123456",
+			zoomRegions: [],
+			showShadow: false,
+			shadowIntensity: 0,
+			backgroundBlur: 4,
+			cropRegion: { x: 0, y: 0, width: 1, height: 1 },
+			webcam: { ...DEFAULT_WEBCAM_OVERLAY, enabled: false },
+			videoWidth: 1920,
+			videoHeight: 1080,
+		};
+		const renderer = new FrameRenderer(config) as unknown as {
+			setupBackground: () => Promise<void>;
+			compositeWithShadows: () => void;
+			backgroundSprite: MockCanvas;
+		};
+		await renderer.setupBackground();
+		const composite = Object.assign(createMockCanvas(), { width: 1920, height: 1080 });
+		Object.assign(renderer, {
+			app: { canvas: createMockCanvas() },
+			compositeCanvas: composite,
+			compositeCtx: composite.context,
+		});
+
+		renderer.compositeWithShadows();
+
+		const [canvas, , source, blur] = paintBlurredBackdropMock.mock.calls[0];
+		expect(canvas).toBe(composite);
+		expect(source).toMatchObject({ width: 1920, height: 1080 });
+		expect(blur).toBe(8);
 	});
 
 	it("prefers decoder-backed sync for video wallpapers during export", async () => {

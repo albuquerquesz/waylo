@@ -72,6 +72,7 @@ import {
 	scaleWebcamOverlayPixels,
 } from "@/components/video-editor/webcamOverlay";
 import { getAssetPath, getExportableVideoUrl, getRenderableAssetUrl } from "@/lib/assetPath";
+import { getExportedBackgroundBlur, paintBlurredBackdrop } from "@/lib/blurredBackdrop";
 import { drawSquircleOnCanvas, drawSquircleOnGraphics } from "@/lib/geometry/squircle";
 import {
 	clampMediaTimeToDuration,
@@ -1252,11 +1253,10 @@ export class FrameRenderer {
 				bgCtx.fillRect(0, 0, this.config.width, this.config.height);
 			}
 
-			const blurredCanvas =
+			const backgroundSource =
 				this.config.backgroundBlur > 0
 					? this.createPreblurredBackgroundCanvas(bgCanvas)
-					: null;
-			const backgroundSource = blurredCanvas ?? bgCanvas;
+					: bgCanvas;
 			const backgroundTexture = Texture.from(backgroundSource);
 			this.backgroundSprite = new Sprite(backgroundTexture);
 			this.backgroundContainer?.addChild(this.backgroundSprite);
@@ -1352,30 +1352,16 @@ export class FrameRenderer {
 		);
 	}
 
-	private createPreblurredBackgroundCanvas(
-		sourceCanvas: HTMLCanvasElement,
-	): HTMLCanvasElement | null {
+	private createPreblurredBackgroundCanvas(sourceCanvas: HTMLCanvasElement): HTMLCanvasElement {
 		const blurredCanvas = document.createElement("canvas");
 		blurredCanvas.width = sourceCanvas.width;
 		blurredCanvas.height = sourceCanvas.height;
-		const blurredCtx = configureHighQuality2DContext(blurredCanvas.getContext("2d"));
-		if (!blurredCtx) {
-			return null;
-		}
-
-		blurredCtx.save();
-		const blurPx = this.config.backgroundBlur * 3;
-		const overscan = Math.ceil(blurPx * 2);
-		blurredCtx.filter = `blur(${blurPx}px)`;
-		blurredCtx.drawImage(
+		paintBlurredBackdrop(
+			blurredCanvas,
 			sourceCanvas,
-			-overscan,
-			-overscan,
-			blurredCanvas.width + overscan * 2,
-			blurredCanvas.height + overscan * 2,
+			sourceCanvas,
+			getExportedBackgroundBlur(this.config),
 		);
-		blurredCtx.restore();
-
 		return blurredCanvas;
 	}
 
