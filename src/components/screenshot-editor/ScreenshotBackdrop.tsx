@@ -32,10 +32,12 @@ export function ScreenshotBackdrop({
 	if (background.kind === "gradient") color.current = gradientToCss(background);
 
 	return (
-		<div
-			className="absolute inset-0 overflow-hidden rounded-xl"
-			style={{ background: color.current ?? "#202124" }}
-		>
+		<div className="absolute inset-0 overflow-hidden rounded-xl">
+			{/* Slightly smaller under an image, or its edge shows around the picture. */}
+			<div
+				className={`absolute rounded-xl ${image.url ? "inset-0.5" : "inset-0"}`}
+				style={{ background: color.current ?? "#202124" }}
+			/>
 			{image.url && (
 				<BackdropImage
 					url={image.url}
