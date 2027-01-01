@@ -189,6 +189,9 @@ export function gradientLine(width: number, height: number, angle: number) {
 	};
 }
 
+/** Shows through the transparent parts of an image background. */
+export const IMAGE_BACKGROUND_BASE = "#202124";
+
 function paintBackground(
 	ctx: CanvasRenderingContext2D,
 	width: number,
@@ -198,6 +201,8 @@ function paintBackground(
 ) {
 	if (background.kind === "image") {
 		if (!image) throw new Error("Screenshot background is not loaded");
+		ctx.fillStyle = IMAGE_BACKGROUND_BASE;
+		ctx.fillRect(0, 0, width, height);
 		const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
 		const w = image.naturalWidth * scale;
 		const h = image.naturalHeight * scale;

@@ -111,6 +111,23 @@ describe("screenshotCanvas", () => {
 		expect(canvas.context.drawImage).toHaveBeenCalledWith(background, -250, 0, 800, 200);
 	});
 
+	it("paints the base under a transparent image, as the editor does", () => {
+		const canvas = createMockCanvas();
+		const fills: unknown[] = [];
+		canvas.context.fillRect.mockImplementation((...area: number[]) => {
+			expect(canvas.context.drawImage).not.toHaveBeenCalled();
+			fills.push([canvas.context.fillStyle, ...area]);
+		});
+		drawScreenshotExport(
+			canvas as unknown as HTMLCanvasElement,
+			createImage(),
+			withImageBackground,
+			"publication",
+			createImage(400, 100),
+		);
+		expect(fills).toEqual([["#202124", 0, 0, 300, 200]]);
+	});
+
 	it("refuses to export without the background image", () => {
 		expect(() =>
 			drawScreenshotExport(
