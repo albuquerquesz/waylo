@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
-import { drawScreenshotDocument, drawScreenshotDraft, gradientLine } from "./screenshotCanvas";
 import * as backgrounds from "./screenshotBackgrounds";
+import { drawScreenshotDocument, drawScreenshotDraft, gradientLine } from "./screenshotCanvas";
 import { warpCanvas } from "./screenshotWarp";
 
 const warpedCanvas = { width: 200, height: 100 };
@@ -87,7 +87,12 @@ describe("screenshotCanvas", () => {
 		"publication",
 	] as const)("covers and centers an image background in %s", (quality) => {
 		const background = createImage(400, 100);
-		vi.spyOn(backgrounds, "getScreenshotBackgroundImage").mockReturnValue(background);
+		const original = vi
+			.spyOn(backgrounds, "getScreenshotBackgroundImage")
+			.mockReturnValue(quality === "preview" ? undefined : background);
+		vi.spyOn(backgrounds, "getScreenshotBackgroundPreview").mockReturnValue(
+			quality === "preview" ? background : undefined,
+		);
 		const canvas = createMockCanvas();
 		const document: ScreenshotDocument = {
 			version: 1,
@@ -107,6 +112,8 @@ describe("screenshotCanvas", () => {
 			quality,
 		);
 		expect(canvas.context.drawImage).toHaveBeenCalledWith(background, -250, 0, 800, 200);
+		// Editing never decodes the full-size original; only exports do.
+		expect(original).toHaveBeenCalledTimes(quality === "preview" ? 0 : 1);
 	});
 
 	it("strokes a live rectangle draft in the selected color without redrawing the screenshot", () => {

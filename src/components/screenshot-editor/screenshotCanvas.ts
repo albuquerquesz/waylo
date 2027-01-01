@@ -1,5 +1,8 @@
-import { getScreenshotBackgroundImage } from "./screenshotBackgrounds";
 import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
+import {
+	getScreenshotBackgroundImage,
+	getScreenshotBackgroundPreview,
+} from "./screenshotBackgrounds";
 import { isFlatTilt, normalizeTilt, type ScreenshotTilt, tiltQuad } from "./screenshotPerspective";
 import { warpCanvas } from "./screenshotWarp";
 
@@ -194,18 +197,25 @@ function paintBackground(
 	width: number,
 	height: number,
 	background: ScreenshotDocument["frame"]["background"],
+	quality: ScreenshotRenderQuality,
 ) {
 	if (background.kind === "image") {
-		const image = getScreenshotBackgroundImage(background.src);
+		const image =
+			quality === "preview"
+				? getScreenshotBackgroundPreview(background.src)
+				: getScreenshotBackgroundImage(background.src);
 		ctx.fillStyle = "#202124";
 		ctx.fillRect(0, 0, width, height);
 		if (image) {
-			const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
-			const w = image.naturalWidth * scale;
-			const h = image.naturalHeight * scale;
+			const sourceWidth = "naturalWidth" in image ? image.naturalWidth : image.width;
+			const sourceHeight = "naturalHeight" in image ? image.naturalHeight : image.height;
+			const scale = Math.max(width / sourceWidth, height / sourceHeight);
+			const w = sourceWidth * scale;
+			const h = sourceHeight * scale;
 			ctx.save();
 			ctx.imageSmoothingEnabled = true;
-			ctx.imageSmoothingQuality = "high";
+			// The preview bitmap is already downscaled in high quality; resampling it again is slow.
+			ctx.imageSmoothingQuality = quality === "preview" ? "low" : "high";
 			ctx.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
 			ctx.restore();
 		}
@@ -285,11 +295,11 @@ export function drawScreenshotDocument(
 			effectCtx.setTransform(1, 0, 0, 1, 0, 0);
 			effectCtx.clearRect(0, 0, effectCanvas.width, effectCanvas.height);
 			effectCtx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
-			paintBackground(effectCtx, width, height, background);
+			paintBackground(effectCtx, width, height, background, quality);
 			paintCardShadow(effectCtx, padding, cardWidth, cardHeight, radius, shadow);
 			compositeDownsampled(ctx, effectCanvas, width, height);
 		} else {
-			paintBackground(ctx, width, height, background);
+			paintBackground(ctx, width, height, background, quality);
 			paintCardShadow(ctx, padding, cardWidth, cardHeight, radius, shadow);
 		}
 
@@ -333,10 +343,10 @@ export function drawScreenshotDocument(
 		effectCtx.setTransform(1, 0, 0, 1, 0, 0);
 		effectCtx.clearRect(0, 0, effectCanvas.width, effectCanvas.height);
 		effectCtx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
-		paintBackground(effectCtx, width, height, background);
+		paintBackground(effectCtx, width, height, background, quality);
 		compositeDownsampled(ctx, effectCanvas, width, height);
 	} else {
-		paintBackground(ctx, width, height, background);
+		paintBackground(ctx, width, height, background, quality);
 	}
 	const physicalCardW = cardWidth * renderScale;
 	const physicalCardH = cardHeight * renderScale;

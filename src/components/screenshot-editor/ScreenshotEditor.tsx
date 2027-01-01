@@ -14,17 +14,16 @@ import {
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useI18n, useScopedT } from "../../contexts/I18nContext";
-import type {
-	ScreenshotAnnotation,
-	ScreenshotDocument,
-} from "../../lib/tauriApi";
+import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
 import { tauriApi } from "../../lib/tauriApi";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { GradientPicker } from "./GradientPicker";
 import { ImageBackgroundPicker } from "./ImageBackgroundPicker";
 import {
-	getScreenshotBackgroundImage,
+	getScreenshotBackgroundPreview,
 	loadScreenshotBackgroundImage,
+	loadScreenshotBackgroundPreview,
+	releaseScreenshotBackgroundImages,
 	screenshotBackgroundLoadUrl,
 } from "./screenshotBackgrounds";
 import {
@@ -152,7 +151,7 @@ export default function ScreenshotEditor() {
 
 	useEffect(() => {
 		// A cached background is already painted by the document redraw.
-		if (!backgroundSrc || getScreenshotBackgroundImage(backgroundSrc)) return;
+		if (!backgroundSrc || getScreenshotBackgroundPreview(backgroundSrc)) return;
 		let active = true;
 		let loadUrl: string;
 		try {
@@ -161,7 +160,7 @@ export default function ScreenshotEditor() {
 			setMessage(String(error));
 			return;
 		}
-		void loadScreenshotBackgroundImage(backgroundSrc, loadUrl)
+		void loadScreenshotBackgroundPreview(backgroundSrc, loadUrl)
 			.then(() => {
 				if (active) setBackgroundEpoch((value) => value + 1);
 			})
@@ -181,13 +180,7 @@ export default function ScreenshotEditor() {
 		const canvas = previewRef.current;
 		const image = imageRef.current;
 		if (canvas && image)
-			drawScreenshotDraft(
-				canvas,
-				null,
-				image,
-				paddingRef.current,
-				tiltRef.current,
-			);
+			drawScreenshotDraft(canvas, null, image, paddingRef.current, tiltRef.current);
 	}, []);
 
 	const cancelDrawing = useCallback(() => {
@@ -436,6 +429,7 @@ export default function ScreenshotEditor() {
 			document.export?.width === 1920 ? "publication" : "export",
 		);
 		releaseScreenshotScratchCanvases();
+		releaseScreenshotBackgroundImages();
 		const blob = await new Promise<Blob | null>((resolve) =>
 			canvas.toBlob(resolve, "image/png"),
 		);
