@@ -6,7 +6,7 @@ import type { useVideoEditorAudio } from "../audio/useVideoEditorAudio";
 import type { getSmokeExportConfig } from "../smokeExportConfig";
 import type { useAppearanceState } from "../state/useAppearanceState";
 import type { useTimelineState } from "../state/useTimelineState";
-import type { CursorTelemetryPoint, SpeedRegion, ZoomRegion } from "../types";
+import type { AnnotationRegion, CursorTelemetryPoint, SpeedRegion, ZoomRegion } from "../types";
 import type { VideoPlaybackRef } from "../VideoPlayback";
 import { summarizeErrorMessage } from "../videoEditorUtils";
 import type { PendingExportSave } from "./exportPersistence";
@@ -25,6 +25,7 @@ export type ExportRunnerInput = {
 	smokeExportConfig: ReturnType<typeof getSmokeExportConfig>;
 	effectiveSpeedRegions: SpeedRegion[];
 	effectiveZoomRegions: ZoomRegion[];
+	effectiveAnnotationRegions: AnnotationRegion[];
 	effectiveCursorTelemetry: CursorTelemetryPoint[];
 	effectiveShowCursor: boolean;
 	ensureSupportedMp4Dimensions: (

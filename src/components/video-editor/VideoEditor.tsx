@@ -307,7 +307,7 @@ export default function VideoEditor() {
 		audioCommands,
 		annotationCommands,
 	} = editing;
-	const { effectiveSpeedRegions, effectiveZoomRegions } = projection;
+	const { effectiveAnnotationRegions, effectiveSpeedRegions, effectiveZoomRegions } = projection;
 
 	const exportController = useEditorExportController({
 		t,
@@ -328,6 +328,7 @@ export default function VideoEditor() {
 		smokeConfig: smokeExportConfig,
 		effectiveSpeedRegions,
 		effectiveZoomRegions,
+		effectiveAnnotationRegions,
 		effectiveCursorTelemetry,
 		effectiveShowCursor,
 		cursorTelemetrySourcePath,

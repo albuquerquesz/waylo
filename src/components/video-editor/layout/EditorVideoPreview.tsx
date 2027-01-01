@@ -3,7 +3,7 @@ import type { AspectRatio } from "@/utils/aspectRatioUtils";
 import type { useVideoEditorAudio } from "../audio/useVideoEditorAudio";
 import type { useAppearanceState } from "../state/useAppearanceState";
 import type { useTimelineState } from "../state/useTimelineState";
-import type { CursorTelemetryPoint, SpeedRegion, ZoomRegion } from "../types";
+import type { AnnotationRegion, CursorTelemetryPoint, SpeedRegion, ZoomRegion } from "../types";
 import VideoPlayback, { type VideoPlaybackRef } from "../VideoPlayback";
 
 type PlaybackProps = ComponentProps<typeof VideoPlayback>;
@@ -30,6 +30,7 @@ type Props = {
 	timeline: ReturnType<typeof useTimelineState>;
 	audio: ReturnType<typeof useVideoEditorAudio>;
 	effectiveZoomRegions: ZoomRegion[];
+	effectiveAnnotationRegions: AnnotationRegion[];
 	effectiveSpeedRegions: SpeedRegion[];
 	effectiveCursorTelemetry: CursorTelemetryPoint[];
 	effectiveShowCursor: boolean;
@@ -55,6 +56,7 @@ export function EditorVideoPreview({
 	timeline,
 	audio,
 	effectiveZoomRegions,
+	effectiveAnnotationRegions,
 	effectiveSpeedRegions,
 	effectiveCursorTelemetry,
 	effectiveShowCursor,
@@ -81,6 +83,7 @@ export function EditorVideoPreview({
 			onError={setError}
 			wallpaper={appearance.wallpaper}
 			zoomRegions={effectiveZoomRegions}
+			annotationRegions={effectiveAnnotationRegions}
 			selectedZoomId={timeline.selectedZoomId}
 			isPlaying={isPlaying}
 			showShadow={appearance.shadowIntensity > 0}
@@ -104,7 +107,6 @@ export function EditorVideoPreview({
 			}
 			trimRegions={timeline.trimRegions}
 			speedRegions={effectiveSpeedRegions}
-			annotationRegions={timeline.annotationRegions}
 			autoCaptions={timeline.autoCaptions}
 			autoCaptionSettings={timeline.autoCaptionSettings}
 			selectedAnnotationId={timeline.selectedAnnotationId}

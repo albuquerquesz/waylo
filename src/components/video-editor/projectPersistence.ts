@@ -83,7 +83,7 @@ import {
 } from "./types";
 import { convertLegacyWebcamRadiusToRoundness, normalizeWebcamCropRegion } from "./webcamOverlay";
 
-export const PROJECT_VERSION = 2;
+export const PROJECT_VERSION = 3;
 export const MACOS_DEFAULT_BORDER_RADIUS_PERCENT = 8;
 const LEGACY_BORDER_RADIUS_REFERENCE_PX = 1080;
 

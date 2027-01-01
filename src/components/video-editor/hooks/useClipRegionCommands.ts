@@ -1,6 +1,7 @@
 import type { Span } from "dnd-timeline";
 import { type Dispatch, type MutableRefObject, type SetStateAction, useCallback } from "react";
 import { toast } from "sonner";
+import { retimeAnnotations } from "../annotationTiming";
 import { planClipSpeedChange } from "../clipSpeedChange";
 import type {
 	AnnotationRegion,
@@ -54,6 +55,14 @@ export function useClipRegionCommands({
 	nextClipIdRef,
 	t,
 }: UseClipRegionCommandsParams) {
+	const commitClipRegions = useCallback(
+		(nextClips: ClipRegion[]) => {
+			setAnnotationRegions((current) => retimeAnnotations(current, clipRegions, nextClips));
+			setClipRegions(nextClips);
+		},
+		[clipRegions, setAnnotationRegions, setClipRegions],
+	);
+
 	const handleSelectClip = useCallback(
 		(id: string | null) => {
 			setSelectedClipId(id);
@@ -88,12 +97,12 @@ export function useClipRegionCommands({
 			const splitAt = Math.round(splitMs);
 			const left: ClipRegion = { ...target, id: leftId, endMs: splitAt };
 			const right: ClipRegion = { ...target, id: rightId, startMs: splitAt };
-			setClipRegions((current) =>
-				current.flatMap((clip) => (clip.id === target.id ? [left, right] : [clip])),
+			commitClipRegions(
+				clipRegions.flatMap((clip) => (clip.id === target.id ? [left, right] : [clip])),
 			);
 			if (selectedClipId === target.id) setSelectedClipId(leftId);
 		},
-		[clipRegions, nextClipIdRef, selectedClipId, setClipRegions, setSelectedClipId],
+		[clipRegions, commitClipRegions, nextClipIdRef, selectedClipId, setSelectedClipId],
 	);
 
 	const handleClipSpanChange = useCallback(
@@ -143,25 +152,17 @@ export function useClipRegionCommands({
 							),
 					);
 				setZoomRegions((current) => removeTrimmedRegions(current));
-				setAnnotationRegions((current) => removeTrimmedRegions(current));
 				setSpeedRegions((current) => removeTrimmedRegions(current));
 				setAudioRegions((current) => removeTrimmedRegions(current));
 			}
 
-			setClipRegions((current) =>
-				current.map((clip) =>
+			commitClipRegions(
+				clipRegions.map((clip) =>
 					clip.id === id ? { ...clip, startMs: newStart, endMs: newEnd } : clip,
 				),
 			);
 		},
-		[
-			clipRegions,
-			setAnnotationRegions,
-			setAudioRegions,
-			setClipRegions,
-			setSpeedRegions,
-			setZoomRegions,
-		],
+		[clipRegions, commitClipRegions, setAudioRegions, setSpeedRegions, setZoomRegions],
 	);
 
 	const handleClipSpeedChange = useCallback(
@@ -183,10 +184,10 @@ export function useClipRegionCommands({
 				);
 				return;
 			}
-			setClipRegions(plan.clipRegions);
+			commitClipRegions(plan.clipRegions);
 			setZoomRegions(plan.zoomRegions);
 		},
-		[clipRegions, selectedClipId, setClipRegions, setZoomRegions, t, zoomRegions],
+		[clipRegions, commitClipRegions, selectedClipId, setZoomRegions, t, zoomRegions],
 	);
 
 	const handleClipMutedChange = useCallback(
@@ -213,12 +214,11 @@ export function useClipRegionCommands({
 	const handleClipDelete = useCallback(
 		(id: string) => {
 			const deletedClip = clipRegions.find((clip) => clip.id === id);
-			setClipRegions((current) => current.filter((clip) => clip.id !== id));
+			commitClipRegions(clipRegions.filter((clip) => clip.id !== id));
 			if (deletedClip) {
 				const outsideDeletedClip = (region: { startMs: number; endMs: number }) =>
 					region.endMs <= deletedClip.startMs || region.startMs >= deletedClip.endMs;
 				setZoomRegions((current) => current.filter(outsideDeletedClip));
-				setAnnotationRegions((current) => current.filter(outsideDeletedClip));
 				setSpeedRegions((current) => current.filter(outsideDeletedClip));
 				setAudioRegions((current) => current.filter(outsideDeletedClip));
 			}
@@ -226,10 +226,9 @@ export function useClipRegionCommands({
 		},
 		[
 			clipRegions,
+			commitClipRegions,
 			selectedClipId,
-			setAnnotationRegions,
 			setAudioRegions,
-			setClipRegions,
 			setSelectedClipId,
 			setSpeedRegions,
 			setZoomRegions,
