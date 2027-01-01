@@ -135,7 +135,8 @@ export type UseScreenRecorderReturn = {
 	webcamEnabled: boolean;
 	setWebcamEnabled: (enabled: boolean) => void;
 	webcamDeviceId: string | undefined;
-	setWebcamDeviceId: (deviceId: string | undefined) => void;
+	webcamDeviceLabel: string | undefined;
+	setWebcamDeviceId: (deviceId: string | undefined, label?: string) => void;
 	countdownDelay: number;
 	setCountdownDelay: (delay: number) => void;
 };

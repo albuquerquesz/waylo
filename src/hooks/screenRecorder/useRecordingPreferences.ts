@@ -11,6 +11,7 @@ export function useRecordingPreferences() {
 	const [systemAudioEnabled, setSystemAudioEnabled] = useState(false);
 	const [webcamEnabled, setWebcamEnabled] = useState(false);
 	const [webcamDeviceId, setWebcamDeviceId] = useState<string | undefined>(undefined);
+	const [webcamDeviceLabel, setWebcamDeviceLabel] = useState<string | undefined>(undefined);
 	const [countdownDelay, setCountdownDelayState] = useState(3);
 	const browserMicrophoneProfile = useRef<BrowserMicrophoneProfile>(
 		DEFAULT_BROWSER_MICROPHONE_PROFILE,
@@ -60,6 +61,7 @@ export function useRecordingPreferences() {
 			setSystemAudioEnabled(result.systemAudioEnabled);
 			setWebcamEnabled(result.webcamEnabled);
 			if (result.webcamDeviceId) setWebcamDeviceId(result.webcamDeviceId);
+			if (result.webcamDeviceLabel) setWebcamDeviceLabel(result.webcamDeviceLabel);
 		})();
 	}, []);
 
@@ -88,9 +90,14 @@ export function useRecordingPreferences() {
 		void window.wayloAPI.setRecordingPreferences({ webcamEnabled: enabled });
 	}, []);
 
-	const persistWebcamDeviceId = useCallback((deviceId: string | undefined) => {
+	// The label is only passed when the user picks a camera, so a fallback never replaces it.
+	const persistWebcamDeviceId = useCallback((deviceId: string | undefined, label?: string) => {
 		setWebcamDeviceId(deviceId);
-		void window.wayloAPI.setRecordingPreferences({ webcamDeviceId: deviceId });
+		if (label) setWebcamDeviceLabel(label);
+		void window.wayloAPI.setRecordingPreferences({
+			webcamDeviceId: deviceId,
+			...(label ? { webcamDeviceLabel: label } : {}),
+		});
 	}, []);
 
 	return {
@@ -99,6 +106,7 @@ export function useRecordingPreferences() {
 		systemAudioEnabled,
 		webcamEnabled,
 		webcamDeviceId,
+		webcamDeviceLabel,
 		countdownDelay,
 		browserMicrophoneProfile,
 		requestedBrowserMicrophoneProfile,

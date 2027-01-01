@@ -57,6 +57,7 @@ let recordingPreferences = {
 	systemAudioEnabled: false,
 	webcamEnabled: false,
 	webcamDeviceId: undefined as string | undefined,
+	webcamDeviceLabel: undefined as string | undefined,
 };
 const RECORDING_PREFERENCES_KEY = "waylo.recordingPreferences";
 try {
