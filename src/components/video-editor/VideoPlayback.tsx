@@ -11,6 +11,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { BackdropImage } from "@/components/backgrounds/BackdropImage";
 import { getAssetPath, getRenderableAssetUrl, getRenderableVideoUrl } from "@/lib/assetPath";
 import { getWebcamShadowFilter } from "@/lib/exporter/shadowProfile";
 import { getSquircleSvgPath } from "@/lib/geometry/squircle";
@@ -2774,11 +2775,7 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 		// or the `https://tauri.localhost` origin. The image has already been
 		// resolved by kind above, so do not filter it again by URL scheme here.
 		const backgroundStyle =
-			resolvedWallpaperKind === "image" && resolvedWallpaper
-				? { backgroundImage: `url(${JSON.stringify(resolvedWallpaper)})` }
-				: resolvedWallpaperKind === "video"
-					? {}
-					: { background: resolvedWallpaper || "" };
+			resolvedWallpaperKind === "style" ? { background: resolvedWallpaper ?? "" } : {};
 		// Overscan blurred wallpaper layers so the browser never samples transparent
 		// pixels beyond the preview bounds, which otherwise looks like a vignette.
 		const backgroundBlurOverscan = backgroundBlur > 0 ? Math.ceil(backgroundBlur * 2) : 0;
@@ -2839,13 +2836,17 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 					/>
 				) : (
 					<div
-						className="absolute inset-0 bg-cover bg-center"
+						className="absolute inset-0"
 						style={{
 							...backgroundStyle,
 							filter: backgroundBlur > 0 ? `blur(${backgroundBlur}px)` : "none",
 							inset: -backgroundBlurOverscan,
 						}}
-					/>
+					>
+						{resolvedWallpaperKind === "image" && resolvedWallpaper && (
+							<BackdropImage url={resolvedWallpaper} />
+						)}
+					</div>
 				)}
 				<div
 					ref={containerRef}

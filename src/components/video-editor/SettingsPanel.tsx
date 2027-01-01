@@ -10,6 +10,7 @@ import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import minimalCursorUrl from "@/assets/cursors/custom/minimal-cursor.svg";
+import { BackdropImage, TILE_MAX_EDGE } from "@/components/backgrounds/BackdropImage";
 import { Button } from "@/components/ui/button";
 import {
 	Select,
@@ -1399,6 +1400,8 @@ export function SettingsPanel({
 			<div className="absolute inset-[1px] overflow-hidden rounded-[8px] bg-editor-dialog">
 				{isVideoWallpaperSource(wallpaperUrl) ? (
 					<WallpaperVideoPreview src={wallpaperUrl} />
+				) : wallpaperUrl.startsWith("data:") ? (
+					<BackdropImage url={wallpaperUrl} maxEdge={TILE_MAX_EDGE} />
 				) : (
 					<img
 						src={wallpaperUrl}
