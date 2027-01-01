@@ -44,6 +44,13 @@ function blurLines(
 	}
 }
 
+export type BlurJob = {
+	pixels: ImageData["data"];
+	width: number;
+	height: number;
+	sigma: number;
+};
+
 /** Blurs RGBA pixels in place. */
 export function blurPixels(
 	pixels: Uint8ClampedArray,

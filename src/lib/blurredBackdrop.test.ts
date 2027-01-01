@@ -1,5 +1,18 @@
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { coverRect, paintBlurredBackdrop } from "./blurredBackdrop";
+
+beforeEach(() => {
+	vi.stubGlobal(
+		"ImageData",
+		class {
+			constructor(
+				public data: Uint8ClampedArray,
+				public width: number,
+				public height: number,
+			) {}
+		},
+	);
+});
 
 const image = { width: 400, height: 100 } as ImageBitmap;
 

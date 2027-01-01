@@ -37,7 +37,7 @@ export function BackdropImage({
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const imageRef = useRef<HTMLImageElement>(null);
 	const [front, setFront] = useState<BackdropFront | null>(null);
-	const [loadedImage, setLoadedImage] = useState<string | null>(null);
+	const [image, setImage] = useState<{ url: string; loaded: boolean } | null>(null);
 	const [loader] = useState(() =>
 		createBackdropLoader({
 			maxEdge,
@@ -69,6 +69,8 @@ export function BackdropImage({
 
 	const layer = "pointer-events-none absolute inset-0 h-full w-full select-none object-cover";
 	const blurred = blur > 0;
+	// The full image comes right after its thumbnail, which is not worth blurring.
+	const plainImage = front?.kind === "image" && front.url === url && image?.url === url;
 	return (
 		<>
 			{front?.kind === "image" && (
@@ -79,8 +81,11 @@ export function BackdropImage({
 					draggable={false}
 					className={layer}
 					style={{ background: base, visibility: blurred ? "hidden" : undefined }}
-					onLoad={() => setLoadedImage(front.url)}
-					onError={front.url === url ? onError : undefined}
+					onLoad={() => setImage({ url: front.url, loaded: true })}
+					onError={() => {
+						setImage({ url: front.url, loaded: false });
+						if (front.url === url) onError?.();
+					}}
 				/>
 			)}
 			<canvas
@@ -91,10 +96,12 @@ export function BackdropImage({
 			/>
 			{blurred && (
 				<BackdropBlur
-					getSource={() =>
-						front?.kind === "canvas" ? canvasRef.current : imageRef.current
-					}
-					revision={front?.kind === "image" ? `${front.url} ${loadedImage}` : front}
+					getSource={() => {
+						if (front?.kind === "canvas") return canvasRef.current;
+						return plainImage ? imageRef.current : null;
+					}}
+					revision={plainImage ? image : front}
+					failed={plainImage && !image.loaded}
 					blur={blur}
 					className={layer}
 				/>

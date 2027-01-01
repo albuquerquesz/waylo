@@ -240,6 +240,7 @@ export class FrameRenderer {
 	private videoSprite: Sprite | null = null;
 	private videoTextureSource: VideoTextureSource | null = null;
 	private backgroundSprite: HTMLCanvasElement | null = null;
+	private blurredBackground: HTMLCanvasElement | null = null;
 	private maskGraphics: Graphics | null = null;
 	private zoomBlurFilter: ZoomBlurFilter | null = null;
 	private motionBlurFilter: MotionBlurFilter | null = null;
@@ -694,6 +695,7 @@ export class FrameRenderer {
 		}
 
 		// Store the background canvas for compositing
+		this.blurredBackground = null;
 		this.backgroundSprite = bgCanvas;
 	}
 
@@ -732,6 +734,7 @@ export class FrameRenderer {
 			drawY = (h - drawHeight) / 2;
 		}
 
+		this.blurredBackground = null;
 		ctx.clearRect(0, 0, w, h);
 		ctx.drawImage(source, drawX, drawY, drawWidth, drawHeight);
 	}
@@ -1904,6 +1907,22 @@ export class FrameRenderer {
 		return centerSnapshot ?? lastSnapshot;
 	}
 
+	/** Blurs the background once, and again only after its pixels change. */
+	private getBlurredBackground(background: HTMLCanvasElement, width: number, height: number) {
+		if (!this.blurredBackground) {
+			this.blurredBackground = document.createElement("canvas");
+			this.blurredBackground.width = width;
+			this.blurredBackground.height = height;
+			paintBlurredBackdrop(
+				this.blurredBackground,
+				background,
+				background,
+				getExportedBackgroundBlur(this.config),
+			);
+		}
+		return this.blurredBackground;
+	}
+
 	private compositeWithShadows(): void {
 		if (!this.compositeCanvas || !this.compositeCtx || !this.app) return;
 
@@ -1922,12 +1941,7 @@ export class FrameRenderer {
 			const bgCanvas = this.backgroundSprite;
 
 			if (this.config.backgroundBlur > 0) {
-				paintBlurredBackdrop(
-					this.compositeCanvas,
-					bgCanvas,
-					bgCanvas,
-					getExportedBackgroundBlur(this.config),
-				);
+				ctx.drawImage(this.getBlurredBackground(bgCanvas, w, h), 0, 0);
 			} else {
 				ctx.drawImage(bgCanvas, 0, 0, w, h);
 			}
@@ -2205,6 +2219,7 @@ export class FrameRenderer {
 			this.videoTextureSource = null;
 		}
 		this.backgroundSprite = null;
+		this.blurredBackground = null;
 		if (this.app) {
 			destroyPixiApplication(this.app, "legacy export renderer");
 			this.app = null;

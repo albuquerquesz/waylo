@@ -519,6 +519,11 @@ describe("FrameRenderer webcam export path", () => {
 		const renderer = new FrameRenderer(config) as unknown as {
 			setupBackground: () => Promise<void>;
 			compositeWithShadows: () => void;
+			drawBackgroundSourceToCanvas: (
+				source: MockCanvas,
+				width: number,
+				height: number,
+			) => void;
 			backgroundSprite: MockCanvas;
 		};
 		await renderer.setupBackground();
@@ -530,11 +535,23 @@ describe("FrameRenderer webcam export path", () => {
 		});
 
 		renderer.compositeWithShadows();
+		renderer.compositeWithShadows();
 
-		const [canvas, , source, blur] = paintBlurredBackdropMock.mock.calls[0];
-		expect(canvas).toBe(composite);
+		expect(paintBlurredBackdropMock).toHaveBeenCalledTimes(1);
+		const [blurred, , source, blur] = paintBlurredBackdropMock.mock.calls[0];
+		expect(blurred).toMatchObject({ width: 1920, height: 1080 });
 		expect(source).toMatchObject({ width: 1920, height: 1080 });
 		expect(blur).toBe(8);
+		const drawn = composite.context.drawImage.mock.calls.filter(([image]) => image === blurred);
+		expect(drawn).toHaveLength(2);
+
+		// Each frame of a video background has to be blurred again.
+		renderer.drawBackgroundSourceToCanvas(createMockCanvas(), 1920, 1080);
+		renderer.compositeWithShadows();
+		expect(paintBlurredBackdropMock).toHaveBeenCalledTimes(2);
+		await renderer.setupBackground();
+		renderer.compositeWithShadows();
+		expect(paintBlurredBackdropMock).toHaveBeenCalledTimes(3);
 	});
 
 	it("prefers decoder-backed sync for video wallpapers during export", async () => {
