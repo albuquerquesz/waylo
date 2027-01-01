@@ -20,6 +20,7 @@ import { useScopedT } from "../../contexts/I18nContext";
 import { useMicrophoneDevices } from "../../hooks/useMicrophoneDevices";
 import { useScreenRecorder } from "../../hooks/useScreenRecorder";
 import { useVideoDevices } from "../../hooks/useVideoDevices";
+import { findSavedCamera } from "./findSavedCamera";
 import { supportsHudCaptureProtection } from "../../lib/hudCaptureProtection";
 import { isTauriRuntime, tauriApi } from "../../lib/tauriApi";
 import { Button } from "../ui/button";
@@ -78,6 +79,7 @@ function LaunchWindowContent() {
 		webcamEnabled,
 		setWebcamEnabled,
 		webcamDeviceId,
+		webcamDeviceLabel,
 		setWebcamDeviceId,
 		countdownDelay,
 		setCountdownDelay,
@@ -201,10 +203,29 @@ function LaunchWindowContent() {
 	}, [selectedDeviceId, setMicrophoneDeviceId]);
 
 	useEffect(() => {
-		if (selectedVideoDeviceId && selectedVideoDeviceId !== "default") {
-			setWebcamDeviceId(selectedVideoDeviceId);
+		if (!selectedVideoDeviceId || selectedVideoDeviceId === "default") {
+			return;
 		}
-	}, [selectedVideoDeviceId, setWebcamDeviceId]);
+		// The device list starts on its first camera; keep the saved choice if present.
+		const saved = findSavedCamera(videoDevices, webcamDeviceId, webcamDeviceLabel);
+		if (saved) {
+			if (saved.deviceId !== webcamDeviceId) {
+				setWebcamDeviceId(saved.deviceId);
+			}
+			if (saved.deviceId !== selectedVideoDeviceId) {
+				setSelectedVideoDeviceId(saved.deviceId);
+			}
+			return;
+		}
+		setWebcamDeviceId(selectedVideoDeviceId);
+	}, [
+		selectedVideoDeviceId,
+		setSelectedVideoDeviceId,
+		setWebcamDeviceId,
+		videoDevices,
+		webcamDeviceId,
+		webcamDeviceLabel,
+	]);
 
 	const {
 		showFloatingWebcamPreview,
@@ -380,7 +401,10 @@ function LaunchWindowContent() {
 				onSelectVideoDevice={(deviceId) => {
 					setWebcamEnabled(true);
 					setSelectedVideoDeviceId(deviceId);
-					setWebcamDeviceId(deviceId);
+					setWebcamDeviceId(
+						deviceId,
+						videoDevices.find((device) => device.deviceId === deviceId)?.label,
+					);
 				}}
 				trigger={
 					<Button

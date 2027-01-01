@@ -94,3 +94,25 @@ it("sends raw Uint8Array body for saveExportedVideo instead of JSON number array
 		},
 	});
 });
+
+it("sends the picked camera's label to the native recorder", async () => {
+	vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
+	vi.stubGlobal("navigator", {
+		mediaDevices: {
+			enumerateDevices: async () => [
+				{ kind: "videoinput", deviceId: "abc", label: "HD Webcam (V4L2)" },
+			],
+		},
+	});
+	vi.mocked(invoke).mockRejectedValue(new Error("stop here"));
+	const api = createTauriWayloBridge();
+	await api.setRecordingPreferences({ webcamEnabled: true, webcamDeviceId: "abc" });
+	await api.startNativeScreenRecording({ id: "screen:0", name: "Screen" } as never);
+	expect(invoke).toHaveBeenCalledWith(
+		expect.any(String),
+		expect.objectContaining({
+			config: expect.objectContaining({ webcamDevice: "HD Webcam (V4L2)" }),
+		}),
+	);
+	vi.unstubAllGlobals();
+});

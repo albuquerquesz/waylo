@@ -54,6 +54,18 @@ jobs:
           NO_STRIP: 1
           APPIMAGE_EXTRACT_AND_RUN: 1
 
+      # The system libraries are only known once linuxdeploy has copied them, so the
+      # AppImage is bundled a second time (no recompile) with their notices inside.
+      - name: Add system library notices to the AppImage
+        run: |
+          node scripts/generate-system-library-notices.mjs
+          npx tauri bundle --bundles appimage \
+            --config src-tauri/tauri.release.conf.json \
+            --config src-tauri/tauri.appimage.conf.json
+        env:
+          NO_STRIP: 1
+          APPIMAGE_EXTRACT_AND_RUN: 1
+
       - name: Check license notices inside the packages
         run: |
           bundle="$PWD/src-tauri/target/release/bundle"
@@ -67,6 +79,8 @@ jobs:
               echo "${root##*/}: ${found[0]#"$root"/} ($(wc -c < "${found[0]}") bytes)"
             done
           done
+          found=("$work"/squashfs-root/usr/lib/*/SYSTEM_LIBRARY_NOTICES.txt)
+          test -s "${found[0]}" || { echo "missing SYSTEM_LIBRARY_NOTICES.txt in the AppImage"; exit 1; }
 
       # Cópia só para consulta: o release leva os arquivos por conta própria. Se a cota de artefatos da conta estourar,
       # o job não pode cair por isso (foi o que impediu o release da v0.1.0).

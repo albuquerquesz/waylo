@@ -9,6 +9,12 @@ import type {
 } from "@/components/video-editor/types";
 import { buildResolvedAudioPlan, SourceTrackId } from "@/lib/exporter/audioRoutingEngine";
 import { estimateCompanionAudioStartDelaySeconds } from "@/lib/mediaTiming";
+import {
+	buildTimelineSlices,
+	sourceTimeToOutputTime,
+	type TimelineSlice,
+	timelineToSourceTime,
+} from "./audioTimelineMapping";
 import { resolveMediaElementSource } from "./localMediaSource";
 import type { VideoMuxer } from "./muxer";
 import { AudioBufferPcmSource, type ExportPcmSource, openWavRangeSource } from "./pcmSource";
@@ -113,12 +119,6 @@ export function hasNonDefaultSourceTrackSettings(
 		(settings) =>
 			Math.abs((settings?.volume ?? 1) - 1) > 0.0005 || Boolean(settings?.normalize),
 	);
-}
-
-interface TimelineSlice {
-	sourceStartMs: number;
-	sourceEndMs: number;
-	speed: number;
 }
 
 interface PreparedOfflineRender {
@@ -773,7 +773,16 @@ export class AudioProcessor {
 		for (const region of audioRegions) {
 			if (this.cancelled) throw new Error("Export cancelled");
 			const buffer = await this.decodeAudioFromUrl(region.audioPath);
-			if (buffer) regionEntries.push({ buffer, region });
+			if (!buffer) continue;
+			// Regions are placed on the editor timeline, the slices below on the source.
+			regionEntries.push({
+				buffer,
+				region: {
+					...region,
+					startMs: timelineToSourceTime(region.startMs, clipRegions ?? []),
+					endMs: timelineToSourceTime(region.endMs, clipRegions ?? []),
+				},
+			});
 		}
 
 		this.onProgress?.(0.2);
@@ -795,7 +804,7 @@ export class AudioProcessor {
 		const sourceDurationMs = sourceDurationSec * 1000;
 
 		// Build timeline slices (non-trimmed segments with speed info)
-		const slices = this.buildTimelineSlices(sourceDurationMs, trimRegions, speedRegions);
+		const slices = buildTimelineSlices(sourceDurationMs, trimRegions, speedRegions);
 
 		let outputDurationMs = 0;
 		for (const slice of slices) {
@@ -804,7 +813,7 @@ export class AudioProcessor {
 
 		// Extend for audio regions that might exceed the video timeline
 		for (const { region } of regionEntries) {
-			const regionEndOutput = this.sourceTimeToOutputTime(region.endMs, slices);
+			const regionEndOutput = sourceTimeToOutputTime(region.endMs, slices);
 			outputDurationMs = Math.max(outputDurationMs, regionEndOutput);
 		}
 
@@ -1010,8 +1019,8 @@ export class AudioProcessor {
 		chunkOutputStartSec: number,
 		chunkDurationSec: number,
 	): void {
-		const outputStartMs = this.sourceTimeToOutputTime(region.startMs, slices);
-		const outputEndMs = this.sourceTimeToOutputTime(region.endMs, slices);
+		const outputStartMs = sourceTimeToOutputTime(region.startMs, slices);
+		const outputEndMs = sourceTimeToOutputTime(region.endMs, slices);
 
 		let localStartSec = outputStartMs / 1000 - chunkOutputStartSec;
 		let localEndSec = outputEndMs / 1000 - chunkOutputStartSec;
@@ -1386,74 +1395,6 @@ export class AudioProcessor {
 		} finally {
 			source.revoke();
 		}
-	}
-
-	// Build non-overlapping timeline slices from the source timeline, excluding
-	// trimmed regions and tagging each slice with its playback speed.
-	private buildTimelineSlices(
-		sourceDurationMs: number,
-		trimRegions: TrimLikeRegion[],
-		speedRegions: SpeedRegion[],
-	): TimelineSlice[] {
-		const boundaries = new Set<number>();
-		boundaries.add(0);
-		boundaries.add(sourceDurationMs);
-
-		for (const trim of trimRegions) {
-			if (trim.startMs >= 0 && trim.startMs <= sourceDurationMs) boundaries.add(trim.startMs);
-			if (trim.endMs >= 0 && trim.endMs <= sourceDurationMs) boundaries.add(trim.endMs);
-		}
-		for (const speed of speedRegions) {
-			if (speed.startMs >= 0 && speed.startMs <= sourceDurationMs)
-				boundaries.add(speed.startMs);
-			if (speed.endMs >= 0 && speed.endMs <= sourceDurationMs) boundaries.add(speed.endMs);
-		}
-
-		const sorted = [...boundaries].sort((a, b) => a - b);
-		const slices: TimelineSlice[] = [];
-
-		for (let i = 0; i < sorted.length - 1; i++) {
-			const start = sorted[i];
-			const end = sorted[i + 1];
-			if (end - start < 0.001) continue;
-
-			// Skip segments entirely inside a trim region
-			const midpoint = (start + end) / 2;
-			if (this.isInTrimRegion(midpoint, trimRegions)) continue;
-
-			const speedRegion = speedRegions.find(
-				(s) => midpoint >= s.startMs && midpoint < s.endMs,
-			);
-
-			slices.push({
-				sourceStartMs: start,
-				sourceEndMs: end,
-				speed: speedRegion?.speed ?? 1,
-			});
-		}
-
-		return slices;
-	}
-
-	// Map a source-timeline timestamp to the corresponding output-timeline timestamp.
-	private sourceTimeToOutputTime(sourceMs: number, slices: TimelineSlice[]): number {
-		let outputMs = 0;
-
-		for (const slice of slices) {
-			if (sourceMs <= slice.sourceStartMs) {
-				return outputMs;
-			}
-			const sliceDurationMs = slice.sourceEndMs - slice.sourceStartMs;
-			if (sourceMs >= slice.sourceEndMs) {
-				outputMs += sliceDurationMs / slice.speed;
-				continue;
-			}
-			// Source time falls within this slice
-			outputMs += (sourceMs - slice.sourceStartMs) / slice.speed;
-			return outputMs;
-		}
-
-		return outputMs;
 	}
 
 	// Schedule an AudioBuffer through the timeline slices in an OfflineAudioContext.

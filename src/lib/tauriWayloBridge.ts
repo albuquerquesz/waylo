@@ -57,6 +57,7 @@ let recordingPreferences = {
 	systemAudioEnabled: false,
 	webcamEnabled: false,
 	webcamDeviceId: undefined as string | undefined,
+	webcamDeviceLabel: undefined as string | undefined,
 };
 const RECORDING_PREFERENCES_KEY = "waylo.recordingPreferences";
 try {
@@ -86,6 +87,18 @@ const STOP_FAILURE_CODES = new Set([
 	"artifact_invalid",
 	"artifact_promotion_failed",
 ]);
+
+/**
+ * The native recorder cannot resolve a browser device id, so it gets the label.
+ */
+async function getCameraLabel(deviceId: string | undefined) {
+	if (!deviceId) return undefined;
+	const devices = await navigator.mediaDevices?.enumerateDevices().catch(() => []);
+	const camera = devices?.find(
+		(device) => device.kind === "videoinput" && device.deviceId === deviceId,
+	);
+	return camera?.label || undefined;
+}
 
 /**
  * Records why a stop failed and frees the failed native session, keeping any
@@ -349,6 +362,9 @@ export function createTauriWayloBridge() {
 				// Linux webcam is recorded natively (ffmpeg/V4L2) by the runtime;
 				// WebKitGTK's MediaRecorder cannot capture it reliably.
 				webcamEnabled: recordingPreferences.webcamEnabled,
+				webcamDevice: recordingPreferences.webcamEnabled
+					? await getCameraLabel(recordingPreferences.webcamDeviceId)
+					: undefined,
 				...(options.capturesMicrophone
 					? {
 							microphoneNode: await chooseAudioNode(
