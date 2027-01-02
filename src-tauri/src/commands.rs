@@ -5,6 +5,7 @@ use crate::capture::{
 };
 use crate::error::AppError;
 use crate::hyprland::CursorPosition;
+use crate::media::AudioWarning;
 use crate::runtime::recovery::{self, RecoveryCandidate};
 use crate::runtime::{
     self, MediaStore, RecordingArtifact, RecordingSession, RuntimeCapabilities, SessionManifest,
@@ -277,8 +278,8 @@ pub async fn start_runtime_recording(
 }
 
 #[tauri::command]
-pub fn get_lost_audio_sources(state: tauri::State<'_, AppState>) -> Vec<&'static str> {
-    state.lost_audio_sources()
+pub fn get_audio_warnings(state: tauri::State<'_, AppState>) -> Option<Vec<AudioWarning>> {
+    state.audio_warnings()
 }
 
 #[tauri::command]

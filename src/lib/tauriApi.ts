@@ -15,6 +15,12 @@ const invoke = ((command: string, ...rest: unknown[]) => {
 /** `not_ours`: something else was copied since, so the clipboard was left alone. */
 export type ClipboardUpdate = "replaced" | "not_ours" | "failed";
 
+export type AudioWarning = {
+	source: "microphone" | "system audio";
+	/** `switched`: the sound server moved the recording to another input. */
+	problem: "stopped" | "switched";
+};
+
 export type TauriCaptureSource =
 	| { kind: "monitor" }
 	| { kind: "window" }
@@ -162,7 +168,8 @@ export type TauriApi = {
 	getCaptureCapabilities: () => Promise<TauriCaptureCapabilities>;
 	listAudioDevices: () => Promise<TauriAudioDevice[]>;
 	getRecordingStatus: () => Promise<TauriRecordingStatus | null>;
-	getLostAudioSources: () => Promise<("microphone" | "system audio")[]>;
+	/** `null` while the recording is busy, for example pausing. */
+	getAudioWarnings: () => Promise<AudioWarning[] | null>;
 	takePendingRecordingToggles: () => Promise<number>;
 	setTrayRecordingStatus: (
 		recording: boolean,
@@ -338,7 +345,7 @@ export const tauriApi: TauriApi = {
 	getCaptureCapabilities: () => invoke("get_capture_capabilities"),
 	listAudioDevices: () => invoke("list_audio_devices"),
 	getRecordingStatus: () => invoke("get_recording_status"),
-	getLostAudioSources: () => invoke("get_lost_audio_sources"),
+	getAudioWarnings: () => invoke("get_audio_warnings"),
 	takePendingRecordingToggles: () => invoke("take_pending_recording_toggles"),
 	setTrayRecordingStatus: (recording, busy, finalizing) =>
 		invoke("set_tray_recording_status", { recording, busy, finalizing }),

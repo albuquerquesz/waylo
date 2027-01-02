@@ -22,6 +22,36 @@
 	transform-origin: center bottom;
 }
 
+.audioNotices {
+	position: absolute;
+	left: 50%;
+	bottom: calc(100% - 4px);
+	width: max-content;
+	max-width: calc(100vw - 16px);
+	transform: translateX(-50%);
+	padding: 3px 10px;
+	border: 1px solid #f59e0b;
+	border-radius: 9px;
+	background: var(--launch-bar-bg);
+	color: var(--launch-text);
+	font-size: 11px;
+	font-weight: 500;
+	line-height: 17px;
+	pointer-events: none;
+}
+
+.audioNotices p {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	white-space: nowrap;
+}
+
+.audioNotices svg {
+	flex-shrink: 0;
+	color: #f59e0b;
+}
+
 .barStateViewport {
 	position: relative;
 	display: flex;
