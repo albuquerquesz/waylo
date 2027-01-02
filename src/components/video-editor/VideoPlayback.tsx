@@ -33,7 +33,7 @@ import {
 } from "@/lib/wallpapers";
 import { withTimeout } from "@/lib/withTimeout";
 import { type AspectRatio, formatAspectRatioForCSS } from "@/utils/aspectRatioUtils";
-import { AnnotationLayer } from "./AnnotationLayer";
+import { AnnotationLayer, getCameraTransform, PLAYING_COVER_LEAD_MS } from "./AnnotationLayer";
 import type { AnnotationArea } from "./coverArea";
 import { type CaptionEditTarget, normalizeCaptionEditText } from "./captionEditing";
 import { buildActiveCaptionLayout } from "./captionLayout";
@@ -438,6 +438,8 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 		const nativePreviewFrameRef = useRef<HTMLDivElement | null>(null);
 		const nativeCursorRef = useRef<HTMLCanvasElement | null>(null);
 		const nativeCursorAssetsReadyRef = useRef(false);
+		const nativeAnnotationLayerRef = useRef<HTMLDivElement | null>(null);
+		const nativeCameraTransformRef = useRef("none");
 		const nativePreviewTickerRef = useRef<(() => void) | null>(null);
 		const appRef = useRef<Application | null>(null);
 		const videoSpriteRef = useRef<Sprite | null>(null);
@@ -1030,6 +1032,11 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 			videoEffectsContainer.filterArea = new Rectangle(0, 0, stageWidth, stageHeight);
 		}, []);
 
+		const attachNativeAnnotationLayer = useCallback((layer: HTMLDivElement | null) => {
+			nativeAnnotationLayerRef.current = layer;
+			if (layer) layer.style.transform = nativeCameraTransformRef.current;
+		}, []);
+
 		const syncAnnotationRecordingRect = useCallback(
 			({ x, y, width, height }: AnnotationRecordingRect) => {
 				setAnnotationRecordingRect((current) =>
@@ -1099,6 +1106,12 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 					layout.croppedDisplayHeight,
 					borderRadius,
 				)}px`;
+
+				nativeCameraTransformRef.current = getCameraTransform(transform);
+				if (nativeAnnotationLayerRef.current) {
+					nativeAnnotationLayerRef.current.style.transform =
+						nativeCameraTransformRef.current;
+				}
 
 				const cameraScale = Math.max(0.001, transform.scale);
 				video.style.left = `${
@@ -2815,7 +2828,11 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 				selectedId={selectedAnnotationId}
 				currentTimeMs={currentTime * 1000}
 				recordingRect={annotationRecordingRect}
+				coverLeadMs={
+					isPlaying ? PLAYING_COVER_LEAD_MS * (videoRef.current?.playbackRate ?? 1) : 0
+				}
 				camera={annotationSceneTransform}
+				layerRef={useNativePreview ? attachNativeAnnotationLayer : undefined}
 				onSelect={onSelectAnnotation}
 				onAreaChange={onAnnotationAreaChange}
 			/>

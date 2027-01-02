@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { COVER_COLOR } from "@/lib/obscureArea";
-import { AnnotationLayer } from "./AnnotationLayer";
+import { AnnotationLayer, PLAYING_COVER_LEAD_MS } from "./AnnotationLayer";
 import { type AnnotationRegion, DEFAULT_ANNOTATION_STYLE } from "./types";
 
 vi.mock("react-rnd", () => ({
@@ -55,6 +55,20 @@ describe("annotations over the preview", () => {
 		expect(at(1000)).toEqual([true, true]);
 		expect(at(2040)).toEqual([true, false]);
 		expect(at(2060)).toEqual([false, false]);
+	});
+
+	it("cover ahead of time while playing, when the interface can be late", () => {
+		const at = (currentTimeMs: number) => {
+			const markup = render({ currentTimeMs, coverLeadMs: PLAYING_COVER_LEAD_MS });
+			return [markup.includes(COVER_COLOR), markup.includes("Hello")];
+		};
+		expect(at(700)).toEqual([false, false]);
+		expect(at(800)).toEqual([true, false]);
+		expect(at(2060)).toEqual([false, false]);
+	});
+
+	it("leave the camera to who moves the video", () => {
+		expect(render({ layerRef: () => undefined })).not.toContain("matrix");
 	});
 
 	it("do not pretend to cover out of their time when selected", () => {
