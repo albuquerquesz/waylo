@@ -14,7 +14,10 @@ import {
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useI18n, useScopedT } from "../../contexts/I18nContext";
-import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
+import type {
+	ScreenshotAnnotation,
+	ScreenshotDocument,
+} from "../../lib/tauriApi";
 import { tauriApi } from "../../lib/tauriApi";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { GradientPicker } from "./GradientPicker";
@@ -179,7 +182,13 @@ export default function ScreenshotEditor() {
 		const canvas = previewRef.current;
 		const image = imageRef.current;
 		if (canvas && image)
-			drawScreenshotDraft(canvas, null, image, paddingRef.current, tiltRef.current);
+			drawScreenshotDraft(
+				canvas,
+				null,
+				image,
+				paddingRef.current,
+				tiltRef.current,
+			);
 	}, []);
 
 	const cancelDrawing = useCallback(() => {
