@@ -2,6 +2,7 @@
 	"recording": {
 		"microphoneLost": "El micrófono dejó de grabar. Detén y vuelve a grabar.",
 		"systemAudioLost": "El audio del sistema dejó de grabar. Detén y vuelve a grabar.",
+		"audioRecovered": "El audio ha vuelto. Revisa esa parte de la grabación.",
 		"disableSystemAudio": "Desactivar audio del sistema",
 		"enableSystemAudio": "Activar audio del sistema",
 		"disableMicrophone": "Desactivar micrófono",

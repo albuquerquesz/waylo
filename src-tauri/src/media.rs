@@ -11,6 +11,9 @@ use std::time::{Duration, Instant};
 use tracing::warn;
 
 const PIPELINE_MONITOR_POLL: Duration = Duration::from_millis(250);
+const EOS_TIMEOUT: gst::ClockTime = gst::ClockTime::from_seconds(5);
+// A failed input may never finish: still try to close its file, but briefly.
+const FAILED_INPUT_EOS_TIMEOUT: gst::ClockTime = gst::ClockTime::from_seconds(1);
 const FIRST_FRAME_TIMEOUT: Duration = Duration::from_secs(10);
 // A captured surface without damage can legitimately stop sending frames, so
 // a source gap is only reported. The output side is kept alive by
@@ -177,9 +180,8 @@ impl PipelineHealth {
             if let Ok(mut since) = self.source_gap_since.lock() {
                 *since = None;
             }
-            if let Ok(mut since) = self.output_stalled_since.lock() {
-                *since = None;
-            }
+            // A stall that started before the pause stays open until a buffer
+            // arrives, so a dead input is not reported as recovered on resume.
         }
     }
 
@@ -355,6 +357,11 @@ impl PipelineMonitor {
                                     "media_clock_lost",
                                     format!("{} pipeline lost its clock", health.label),
                                 );
+                                // Restarting while paused would record during the
+                                // pause. Resuming selects a new clock anyway.
+                                if health.paused.load(Ordering::Acquire) {
+                                    continue;
+                                }
                                 if let Some(pipeline) = weak_pipeline.upgrade() {
                                     let _ = pipeline.set_state(gst::State::Paused);
                                     if let Err(error) = pipeline.set_state(gst::State::Playing) {
@@ -703,6 +710,7 @@ impl MediaRecorder {
             &self.pipeline,
             video_end_point.as_ref(),
             Some(&self.video_health),
+            EOS_TIMEOUT,
         );
         let mut audio_error = None;
         let mut audio_warnings = Vec::new();
@@ -713,7 +721,12 @@ impl MediaRecorder {
             audio_warnings.extend(audio.health.failure());
             let pipeline = &audio.pipeline;
             let audio_end_gate = pipeline.by_name("audio_stop_gate");
-            if let Err(error) = stop_pipeline(pipeline, audio_end_gate.as_ref(), None) {
+            let timeout = if audio.health.is_terminal() {
+                FAILED_INPUT_EOS_TIMEOUT
+            } else {
+                EOS_TIMEOUT
+            };
+            if let Err(error) = stop_pipeline(pipeline, audio_end_gate.as_ref(), None, timeout) {
                 warn!(%error, "audio pipeline did not finalize cleanly");
                 audio_error.get_or_insert(error);
             }
@@ -955,6 +968,7 @@ fn stop_pipeline(
     pipeline: &gst::Pipeline,
     source: Option<&gst::Element>,
     health: Option<&PipelineHealth>,
+    eos_timeout: gst::ClockTime,
 ) -> Result<(), AppError> {
     if health.is_none_or(|health| !health.is_terminal()) {
         pipeline
@@ -981,7 +995,7 @@ fn stop_pipeline(
         if let Some(bus) = pipeline.bus() {
             tracing::debug!("GStreamer stop: waiting for EOS");
             let message = bus.timed_pop_filtered(
-                gst::ClockTime::from_seconds(5),
+                eos_timeout,
                 &[gst::MessageType::Eos, gst::MessageType::Error],
             );
             tracing::debug!("GStreamer stop: bus wait completed");
