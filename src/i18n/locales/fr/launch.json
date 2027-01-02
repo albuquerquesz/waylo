@@ -4,7 +4,7 @@
 		"systemAudioLost": "Le son du système a cessé d'être enregistré. Arrêtez et recommencez.",
 		"microphoneSwitched": "Le micro a été débranché et une autre entrée est enregistrée. Arrêtez et recommencez.",
 		"systemAudioSwitched": "Le son du système est passé à une autre source. Arrêtez et recommencez.",
-		"audioRecovered": "Le son est revenu, mais il peut être décalé à partir de la coupure. Vérifiez l'enregistrement.",
+		"audioRecovered": "Le son est revenu. Le passage manquant a été enregistré en silence.",
 		"disableSystemAudio": "Désactiver l’audio système",
 		"enableSystemAudio": "Activer l’audio système",
 		"disableMicrophone": "Désactiver le microphone",

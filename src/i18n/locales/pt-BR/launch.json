@@ -4,7 +4,7 @@
 		"systemAudioLost": "O áudio do sistema parou de gravar. Pare e grave de novo.",
 		"microphoneSwitched": "O microfone foi desconectado e outra entrada está sendo gravada. Pare e grave de novo.",
 		"systemAudioSwitched": "O áudio do sistema passou para outra fonte. Pare e grave de novo.",
-		"audioRecovered": "O áudio voltou, mas pode ficar fora de sincronia a partir da falha. Confira a gravação.",
+		"audioRecovered": "O áudio voltou. O trecho sem ele foi gravado em silêncio.",
 		"disableSystemAudio": "Desativar áudio do sistema",
 		"enableSystemAudio": "Ativar áudio do sistema",
 		"disableMicrophone": "Desativar microfone",

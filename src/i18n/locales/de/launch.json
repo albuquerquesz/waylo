@@ -4,7 +4,7 @@
 		"systemAudioLost": "Der Systemton wird nicht mehr aufgenommen. Stoppen und neu aufnehmen.",
 		"microphoneSwitched": "Das Mikrofon wurde getrennt, ein anderer Eingang wird aufgenommen. Stoppen und neu aufnehmen.",
 		"systemAudioSwitched": "Der Systemton kommt jetzt aus einer anderen Quelle. Stoppen und neu aufnehmen.",
-		"audioRecovered": "Der Ton ist zurück, kann aber ab dem Ausfall versetzt sein. Prüfe die Aufnahme.",
+		"audioRecovered": "Der Ton ist zurück. Der fehlende Teil wurde als Stille aufgenommen.",
 		"disableSystemAudio": "System-Audio deaktivieren",
 		"enableSystemAudio": "System-Audio aktivieren",
 		"disableMicrophone": "Mikrofon deaktivieren",

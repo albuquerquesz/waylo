@@ -1029,6 +1029,10 @@ pub fn configure_gstreamer_plugin_path() {
     std::env::set_var("GST_PLUGIN_FEATURE_RANK", ranks);
 }
 
+/// WAV has no timestamps: without this, whatever is lost in the middle is cut out and the rest
+/// plays early. The tolerance leaves normal jitter alone; the editor aligns the start.
+const FILL_AUDIO_GAPS: &str = "audiorate skip-to-first=true tolerance=500000000";
+
 fn start_audio_pipeline(node: &str, output_path: &Path) -> Result<gst::Pipeline, AppError> {
     let device = escape_gst_string(node);
     let location = escape_gst_string(&output_path.to_string_lossy());
@@ -1037,16 +1041,18 @@ fn start_audio_pipeline(node: &str, output_path: &Path) -> Result<gst::Pipeline,
             "pulsesrc name=audio_source device=\"{}\" do-timestamp=true ! ",
             "valve name=audio_stop_gate drop=false drop-mode=transform-to-gap ! ",
             "queue ! audioconvert ! audioresample ! ",
-            "audio/x-raw,rate=48000,channels=2 ! wavenc ! ",
+            "audio/x-raw,rate=48000,channels=2 ! {} ! wavenc ! ",
             "filesink location=\"{}\"",
         ),
-        device, location
+        device, FILL_AUDIO_GAPS, location
     );
     let element =
         gst::parse::launch(&description).map_err(|error| AppError::Media(error.to_string()))?;
     let pipeline = element
         .downcast::<gst::Pipeline>()
         .map_err(|_| AppError::Media("audio pipeline is not a pipeline".to_owned()))?;
+    // pulsesrc would provide the clock, and that clock stops together with the input.
+    pipeline.use_clock(Some(&gst::SystemClock::obtain()));
     set_pipeline_playing(&pipeline, "audio")?;
     Ok(pipeline)
 }
@@ -1745,6 +1751,48 @@ mod tests {
             system_audio_path: None,
             _remote_fd: File::open("/dev/null").unwrap().into(),
         }
+    }
+
+    #[test]
+    fn audio_lost_in_the_middle_becomes_silence() {
+        gst::init().unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("microphone.wav");
+        let pipeline = gst::parse::launch(&format!(
+            "audiotestsrc name=source is-live=true ! valve name=cut ! audioconvert ! audio/x-raw,format=S16LE,rate=48000,channels=2 ! {} ! wavenc ! filesink location=\"{}\"",
+            super::FILL_AUDIO_GAPS,
+            path.display()
+        ))
+        .unwrap()
+        .downcast::<gst::Pipeline>()
+        .unwrap();
+        super::set_pipeline_playing(&pipeline, "test").unwrap();
+        let cut = pipeline.by_name("cut").unwrap();
+        // The bus check above already waits for a second of sound.
+        cut.set_property("drop", true);
+        thread::sleep(Duration::from_secs(2));
+        cut.set_property("drop", false);
+        thread::sleep(Duration::from_secs(1));
+        // A pause is not recorded, so it must not become silence.
+        for state in [gst::State::Paused, gst::State::Playing] {
+            transition_pipelines(&[("test", &pipeline)], state, "pause").unwrap();
+            thread::sleep(Duration::from_millis(1_000));
+        }
+        let source = pipeline.by_name("source").unwrap();
+        super::stop_pipeline(&pipeline, Some(&source), None, super::EOS_TIMEOUT).unwrap();
+
+        let samples: Vec<i16> = std::fs::read(&path).unwrap()[44..]
+            .chunks_exact(4)
+            .map(|frame| i16::from_le_bytes([frame[0], frame[1]]))
+            .collect();
+        let seconds = samples.len() as f64 / 48_000.0;
+        assert!((4.5..5.6).contains(&seconds), "wrong length: {seconds} s");
+        let silent = samples
+            .chunks(480)
+            .filter(|chunk| chunk.iter().all(|sample| *sample == 0))
+            .count() as f64
+            / 100.0;
+        assert!((1.5..2.5).contains(&silent), "wrong silence: {silent} s");
     }
 
     fn wait_for_problem(recorder: &MediaRecorder, problem: Option<AudioProblem>) {

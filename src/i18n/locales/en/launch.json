@@ -4,7 +4,7 @@
 		"systemAudioLost": "System audio stopped recording. Stop and record again.",
 		"microphoneSwitched": "The microphone was disconnected and another input is being recorded. Stop and record again.",
 		"systemAudioSwitched": "System audio moved to another source. Stop and record again.",
-		"audioRecovered": "Audio is back, but it may be out of sync from the failure on. Check the recording.",
+		"audioRecovered": "Audio is back. The part without it was recorded as silence.",
 		"disableSystemAudio": "Disable system audio",
 		"enableSystemAudio": "Enable system audio",
 		"disableMicrophone": "Disable microphone",
