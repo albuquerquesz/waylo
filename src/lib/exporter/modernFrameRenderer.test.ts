@@ -28,6 +28,13 @@ const {
 	})),
 }));
 
+const { paintBlurredBackdropMock } = vi.hoisted(() => ({ paintBlurredBackdropMock: vi.fn() }));
+
+vi.mock("@/lib/blurredBackdrop", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/lib/blurredBackdrop")>()),
+	paintBlurredBackdrop: paintBlurredBackdropMock,
+}));
+
 vi.mock("pixi.js", () => ({
 	Application: class {
 		destroy = vi.fn(() => {
@@ -349,6 +356,34 @@ describe("ModernFrameRenderer blur export path", () => {
 			x: 120,
 			y: -48,
 		});
+	});
+
+	it("blurs the background as much as the preview, without canvas filters", async () => {
+		paintBlurredBackdropMock.mockClear();
+		const config = {
+			width: 1920,
+			height: 1080,
+			previewWidth: 960,
+			previewHeight: 540,
+			nativeReadbackMode: "pixels",
+			wallpaper: "#123456",
+			zoomRegions: [],
+			showShadow: false,
+			shadowIntensity: 0,
+			backgroundBlur: 4,
+			cropRegion: { x: 0, y: 0, width: 1, height: 1 },
+			webcam: { ...DEFAULT_WEBCAM_OVERLAY, enabled: false },
+			videoWidth: 1920,
+			videoHeight: 1080,
+		};
+		const renderer = new FrameRenderer(config) as any;
+
+		await renderer.setupBackground();
+
+		const [canvas, , source, blur] = paintBlurredBackdropMock.mock.calls[0];
+		expect(canvas).toMatchObject({ width: 1920, height: 1080 });
+		expect(source).toMatchObject({ width: 1920, height: 1080 });
+		expect(blur).toBe(8);
 	});
 
 	it("fails instead of exporting a frame without its covered areas", async () => {

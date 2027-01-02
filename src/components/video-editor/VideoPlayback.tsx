@@ -92,6 +92,7 @@ import {
 	type ZoomRegion,
 	type ZoomTransitionEasing,
 } from "./types";
+import { VideoBackdrop } from "./VideoBackdrop";
 import { DEFAULT_FOCUS } from "./videoPlayback/constants";
 import {
 	type CursorFollowCameraState,
@@ -2783,18 +2784,6 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 			};
 		}, []);
 
-		// Tauri can expose bundled assets through either its custom `tauri:` scheme
-		// or the `https://tauri.localhost` origin. The image has already been
-		// resolved by kind above, so do not filter it again by URL scheme here.
-		const backgroundStyle =
-			resolvedWallpaperKind === "image" && resolvedWallpaper
-				? { backgroundImage: `url(${JSON.stringify(resolvedWallpaper)})` }
-				: resolvedWallpaperKind === "video"
-					? {}
-					: { background: resolvedWallpaper || "" };
-		// Overscan blurred wallpaper layers so the browser never samples transparent
-		// pixels beyond the preview bounds, which otherwise looks like a vignette.
-		const backgroundBlurOverscan = backgroundBlur > 0 ? Math.ceil(backgroundBlur * 2) : 0;
 		const useNativePreview =
 			Boolean(pixiRendererError) || previewRenderMode === "native-fallback";
 		const nativePreviewFrameClassName = useNativePreview
@@ -2849,33 +2838,12 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 					clipPath: "none",
 				}}
 			>
-				{/* Background layer */}
-				{resolvedWallpaperKind === "video" && resolvedWallpaper ? (
-					<video
-						key={resolvedWallpaper}
-						ref={bgVideoRef}
-						className="absolute object-cover"
-						src={resolvedWallpaper}
-						muted
-						loop
-						playsInline
-						style={{
-							filter: backgroundBlur > 0 ? `blur(${backgroundBlur}px)` : "none",
-							inset: -backgroundBlurOverscan,
-							width: `calc(100% + ${backgroundBlurOverscan * 2}px)`,
-							height: `calc(100% + ${backgroundBlurOverscan * 2}px)`,
-						}}
-					/>
-				) : (
-					<div
-						className="absolute inset-0 bg-cover bg-center"
-						style={{
-							...backgroundStyle,
-							filter: backgroundBlur > 0 ? `blur(${backgroundBlur}px)` : "none",
-							inset: -backgroundBlurOverscan,
-						}}
-					/>
-				)}
+				<VideoBackdrop
+					kind={resolvedWallpaperKind}
+					value={resolvedWallpaper}
+					blur={backgroundBlur}
+					videoRef={bgVideoRef}
+				/>
 				<div
 					ref={containerRef}
 					className="absolute inset-0"

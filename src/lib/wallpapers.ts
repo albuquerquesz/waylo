@@ -5,6 +5,13 @@ export interface BuiltInWallpaper {
 	publicPath: string;
 }
 
+export interface WallpaperTile {
+	key: string;
+	label: string;
+	value: string;
+	previewUrl: string;
+}
+
 const IMAGE_FILE_PATTERN = /\.(avif|gif|jpe?g|png|svg|webp)$/i;
 const VIDEO_FILE_PATTERN = /\.(avi|m4v|mkv|mov|mp4|webm)$/i;
 
@@ -42,6 +49,23 @@ export function migrateRemovedWallpaper(value: string): string {
 	}
 
 	return /dark|evening/.test(value) ? "/wallpapers/waylo-dark.jpg" : DEFAULT_WALLPAPER_PATH;
+}
+
+/**
+ * Pre-scaled picker tile (scripts/build-wallpaper-thumbs.sh) of a bundled image wallpaper.
+ * Decoding the full-size files just to fill a grid stalls the editors.
+ */
+export function getWallpaperThumbnailPath(publicPath: string): string | null {
+	const match = publicPath.match(/^\/wallpapers\/([^/]+)\.[^./]+$/);
+	if (!match || isVideoWallpaperSource(publicPath)) return null;
+	return `/wallpapers/thumbs/${match[1]}.webp`;
+}
+
+export function getImageWallpaperTiles(wallpapers: BuiltInWallpaper[]): WallpaperTile[] {
+	return wallpapers.flatMap(({ id, label, publicPath }) => {
+		const previewUrl = getWallpaperThumbnailPath(publicPath);
+		return previewUrl ? [{ key: `builtin/${id}`, label, value: publicPath, previewUrl }] : [];
+	});
 }
 
 function safeDecodeFileName(fileName: string) {

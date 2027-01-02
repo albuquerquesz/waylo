@@ -1,9 +1,13 @@
+import { existsSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	BUILT_IN_WALLPAPERS,
 	DEFAULT_WALLPAPER_PATH,
 	DEFAULT_WALLPAPER_RELATIVE_PATH,
 	getAvailableWallpapers,
+	getImageWallpaperTiles,
+	getWallpaperThumbnailPath,
+	isVideoWallpaperSource,
 	migrateRemovedWallpaper,
 	resolveAvailableWallpaperPath,
 } from "./wallpapers";
@@ -23,6 +27,28 @@ describe("wallpapers", () => {
 		expect(BUILT_IN_WALLPAPERS.at(0)?.publicPath).toBe(DEFAULT_WALLPAPER_PATH);
 		expect(BUILT_IN_WALLPAPERS.at(1)?.publicPath).toBe("/wallpapers/waylo-dark.jpg");
 		expect(BUILT_IN_WALLPAPERS).toHaveLength(14);
+	});
+
+	it("fills the picker grid with the pre-scaled thumbnails, never the full-size files", () => {
+		const tiles = getImageWallpaperTiles(BUILT_IN_WALLPAPERS);
+		const images = BUILT_IN_WALLPAPERS.filter((w) => !isVideoWallpaperSource(w.publicPath));
+
+		expect(tiles.map((tile) => tile.value)).toEqual(images.map((w) => w.publicPath));
+		for (const { previewUrl } of tiles) {
+			expect(previewUrl).toMatch(/^\/wallpapers\/thumbs\/[^/]+\.webp$/);
+			expect(existsSync(`public${previewUrl}`)).toBe(true);
+		}
+	});
+
+	it("has no thumbnail for videos, custom files and thumbnails", () => {
+		for (const source of [
+			"/wallpapers/wispysky.mp4",
+			"/home/user/photo.jpg",
+			"data:image/jpeg;base64,AA",
+			"/wallpapers/thumbs/waylo-dark.webp",
+		]) {
+			expect(getWallpaperThumbnailPath(source)).toBeNull();
+		}
 	});
 
 	it("migrates removed wallpapers and keeps the others", () => {

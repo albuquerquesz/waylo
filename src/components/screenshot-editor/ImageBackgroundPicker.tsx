@@ -1,25 +1,25 @@
 import { ImageIcon, UploadSimpleIcon } from "@phosphor-icons/react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { useState, type Dispatch } from "react";
+import { type Dispatch, useState } from "react";
 import { useScopedT } from "../../contexts/I18nContext";
-import { tauriApi, type ScreenshotDocument } from "../../lib/tauriApi";
-import { BUILT_IN_WALLPAPERS, isVideoWallpaperSource } from "../../lib/wallpapers";
-import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
+import { type ScreenshotDocument, tauriApi } from "../../lib/tauriApi";
 import {
-	loadScreenshotBackgroundImage,
-	screenshotBackgroundLoadUrl,
-} from "./screenshotBackgrounds";
+	BUILT_IN_WALLPAPERS,
+	getWallpaperThumbnailPath,
+	isVideoWallpaperSource,
+} from "../../lib/wallpapers";
+import { BackdropImage, TILE_MAX_EDGE } from "../backgrounds/BackdropImage";
+import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
+import { screenshotBackgroundLoadUrl } from "./screenshotBackgrounds";
 import type { ScreenshotHistoryAction } from "./screenshotHistory";
 
 const wallpapers = BUILT_IN_WALLPAPERS.filter((item) => !isVideoWallpaperSource(item.publicPath));
 
-// Tiles show pre-scaled thumbnails (scripts/build-wallpaper-thumbs.sh); decoding the
-// full-size wallpapers just for 40px previews stalls the popover.
-function tilePreviewUrl(src: string, imagePath: string) {
-	if (src.startsWith("/wallpapers/") && !src.includes("/thumbs/")) {
-		return src.replace(/^\/wallpapers\/(.+)\.[^.]+$/, "/wallpapers/thumbs/$1.webp");
-	}
-	return screenshotBackgroundLoadUrl(src, imagePath);
+function withImageBackground(src: string) {
+	return (current: ScreenshotDocument): ScreenshotDocument => ({
+		...current,
+		frame: { ...current.frame, background: { kind: "image", src } },
+	});
 }
 
 export function ImageBackgroundPicker({
@@ -41,39 +41,39 @@ export function ImageBackgroundPicker({
 		active?.startsWith("data:image") && !customImages.includes(active)
 			? [active, ...customImages]
 			: customImages;
-	const apply = async (src: string) => {
-		try {
-			await loadScreenshotBackgroundImage(src, screenshotBackgroundLoadUrl(src, imagePath));
-			dispatch({
-				type: "commit",
-				update: (current) => ({
-					...current,
-					frame: { ...current.frame, background: { kind: "image", src } },
-				}),
-			});
-			setError("");
-		} catch {
-			setError(t("background.uploadError"));
-		}
+	// Applied right away: waiting for the image here would let it replace a newer choice.
+	const apply = (src: string) => {
+		dispatch({ type: "commit", update: withImageBackground(src) });
+		setError("");
 	};
-	const tile = (src: string, label: string) => (
-		<button
-			key={src}
-			type="button"
-			aria-label={label}
-			title={label}
-			className={`h-10 overflow-hidden rounded ring-1 focus-visible:outline-2 focus-visible:outline-blue-400 ${active === src ? "ring-blue-400 ring-2" : "ring-white/20 hover:ring-white/50"}`}
-			onClick={() => void apply(src)}
-		>
-			<img
-				src={tilePreviewUrl(src, imagePath)}
-				alt=""
-				loading="lazy"
-				decoding="async"
-				className="h-full w-full object-cover"
-			/>
-		</button>
-	);
+	const tile = (src: string, label: string) => {
+		const thumbnail = getWallpaperThumbnailPath(src);
+		return (
+			<button
+				key={src}
+				type="button"
+				aria-label={label}
+				title={label}
+				className={`relative h-10 overflow-hidden rounded ring-1 focus-visible:outline-2 focus-visible:outline-blue-400 ${active === src ? "ring-blue-400 ring-2" : "ring-white/20 hover:ring-white/50"}`}
+				onClick={() => apply(src)}
+			>
+				{thumbnail ? (
+					<img
+						src={thumbnail}
+						alt=""
+						loading="lazy"
+						decoding="async"
+						className="h-full w-full object-cover"
+					/>
+				) : (
+					<BackdropImage
+						url={screenshotBackgroundLoadUrl(src, imagePath)}
+						maxEdge={TILE_MAX_EDGE}
+					/>
+				)}
+			</button>
+		);
+	};
 	return (
 		<Popover>
 			<PopoverTrigger asChild>
@@ -97,15 +97,23 @@ export function ImageBackgroundPicker({
 							try {
 								const sourcePath = await open({
 									multiple: false,
-									filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp", "avif"] }],
+									filters: [
+										{
+											name: "Images",
+											extensions: ["png", "jpg", "jpeg", "webp", "avif"],
+										},
+									],
 								});
 								if (!sourcePath || Array.isArray(sourcePath)) return;
 								const src = await tauriApi.copyScreenshotBackground(
 									sidecarPath,
 									sourcePath,
 								);
-								setCustomImages((items) => [src, ...items.filter((item) => item !== src)]);
-								await apply(src);
+								setCustomImages((items) => [
+									src,
+									...items.filter((item) => item !== src),
+								]);
+								apply(src);
 							} catch {
 								setError(t("background.uploadError"));
 							}

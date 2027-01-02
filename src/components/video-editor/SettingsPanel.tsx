@@ -10,6 +10,7 @@ import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import minimalCursorUrl from "@/assets/cursors/custom/minimal-cursor.svg";
+import { BackdropImage, TILE_MAX_EDGE } from "@/components/backgrounds/BackdropImage";
 import { Button } from "@/components/ui/button";
 import {
 	Select,
@@ -21,13 +22,14 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useTheme } from "@/contexts/ThemeContext";
-import { getAssetPath, getRenderableVideoUrl, getWallpaperThumbnailUrl } from "@/lib/assetPath";
+import { getRenderableVideoUrl } from "@/lib/assetPath";
 import { countRender } from "@/lib/perfProbe";
 import { cn } from "@/lib/utils";
-import type { BuiltInWallpaper } from "@/lib/wallpapers";
+import type { BuiltInWallpaper, WallpaperTile } from "@/lib/wallpapers";
 import {
 	BUILT_IN_WALLPAPERS,
 	getAvailableWallpapers,
+	getImageWallpaperTiles,
 	isVideoWallpaperSource,
 } from "@/lib/wallpapers";
 import { type AspectRatio } from "@/utils/aspectRatioUtils";
@@ -675,13 +677,6 @@ const WEBCAM_POSITION_PRESETS: Array<{
 
 type CursorStyleOption = { value: CursorStyle; label: string };
 
-type WallpaperTile = {
-	key: string;
-	label: string;
-	value: string;
-	previewUrl: string;
-};
-
 const BUILTIN_CURSOR_STYLE_OPTIONS: CursorStyleOption[] = [
 	{ value: "waylo", label: "Waylo" },
 	{ value: "waylo-inverted", label: "Waylo Inverted" },
@@ -1082,7 +1077,6 @@ export function SettingsPanel({
 	const initialEditorPreferences = useMemo(() => loadEditorPreferences(), []);
 	const [builtInWallpapers, setBuiltInWallpapers] =
 		useState<BuiltInWallpaper[]>(BUILT_IN_WALLPAPERS);
-	const [wallpaperPreviewPaths, setWallpaperPreviewPaths] = useState<string[]>([]);
 	const [customImages, setCustomImages] = useState<string[]>(
 		initialEditorPreferences.customWallpapers,
 	);
@@ -1158,32 +1152,9 @@ export function SettingsPanel({
 		}
 
 		let mounted = true;
-		(async () => {
-			try {
-				const availableWallpapers = await getAvailableWallpapers();
-				const resolved = await Promise.all(
-					availableWallpapers.map(async (wallpaper) => {
-						const assetUrl = await getAssetPath(wallpaper.relativePath);
-						// Use tiny thumbnails for the grid; full-res loads on selection
-						if (isVideoWallpaperSource(wallpaper.publicPath)) {
-							return getRenderableVideoUrl(assetUrl);
-						}
-						return getWallpaperThumbnailUrl(assetUrl);
-					}),
-				);
-				if (mounted) {
-					setBuiltInWallpapers(availableWallpapers);
-					setWallpaperPreviewPaths(resolved);
-				}
-			} catch {
-				if (mounted) {
-					setBuiltInWallpapers(BUILT_IN_WALLPAPERS);
-					setWallpaperPreviewPaths(
-						BUILT_IN_WALLPAPERS.map((wallpaper) => wallpaper.publicPath),
-					);
-				}
-			}
-		})();
+		void getAvailableWallpapers().then((availableWallpapers) => {
+			if (mounted) setBuiltInWallpapers(availableWallpapers);
+		});
 		return () => {
 			mounted = false;
 		};
@@ -1280,34 +1251,17 @@ export function SettingsPanel({
 			return;
 		}
 
-		const isKnownWallpaper =
-			builtInWallpaperPaths.includes(selected) || wallpaperPreviewPaths.includes(selected);
+		const isKnownWallpaper = builtInWallpaperPaths.includes(selected);
 
 		if (!isKnownWallpaper && isVideoWallpaperSource(selected)) {
 			setCustomImages((prev) => (prev.includes(selected) ? prev : [selected, ...prev]));
 		}
-	}, [builtInWallpaperPaths, selected, wallpaperPreviewPaths]);
+	}, [builtInWallpaperPaths, selected]);
 
-	const imageWallpaperTiles = useMemo<WallpaperTile[]>(() => {
-		const imageWallpapers = builtInWallpapers.filter(
-			(wallpaper) => !isVideoWallpaperSource(wallpaper.publicPath),
-		);
-		const builtInTiles = (
-			wallpaperPreviewPaths.length > 0 ? wallpaperPreviewPaths : builtInWallpaperPaths
-		)
-			.filter((path) => !isVideoWallpaperSource(path))
-			.map((previewPath, index) => {
-				const wallpaper = imageWallpapers[index];
-				return {
-					key: wallpaper ? `builtin/${wallpaper.id}` : previewPath,
-					label: wallpaper?.label ?? `Wallpaper ${index + 1}`,
-					value: wallpaper?.publicPath ?? previewPath,
-					previewUrl: previewPath,
-				};
-			});
-
-		return builtInTiles;
-	}, [builtInWallpaperPaths, builtInWallpapers, wallpaperPreviewPaths]);
+	const imageWallpaperTiles = useMemo(
+		() => getImageWallpaperTiles(builtInWallpapers),
+		[builtInWallpapers],
+	);
 
 	const videoWallpaperTiles = useMemo<WallpaperTile[]>(() => {
 		const builtInTiles = builtInWallpapers
@@ -1444,6 +1398,8 @@ export function SettingsPanel({
 			<div className="absolute inset-[1px] overflow-hidden rounded-[8px] bg-editor-dialog">
 				{isVideoWallpaperSource(wallpaperUrl) ? (
 					<WallpaperVideoPreview src={wallpaperUrl} />
+				) : wallpaperUrl.startsWith("data:") ? (
+					<BackdropImage url={wallpaperUrl} maxEdge={TILE_MAX_EDGE} />
 				) : (
 					<img
 						src={wallpaperUrl}
