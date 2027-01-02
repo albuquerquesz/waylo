@@ -4,10 +4,10 @@ import {
 	AlignRight,
 	TextB as Bold,
 	CaretDown as ChevronDown,
+	EyeSlash,
 	ImageSquare as ImageIcon,
 	Info,
 	TextItalic as Italic,
-	BoundingBox as SquareDashed,
 	Trash as Trash2,
 	TextT as Type,
 	TextUnderline as Underline,
@@ -29,6 +29,7 @@ import { Slider } from "@/components/ui/slider";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { type CustomFont, getCustomFonts } from "@/lib/customFonts";
+import { COVER_COLOR } from "@/lib/obscureArea";
 import { cn } from "@/lib/utils";
 import { useScopedT } from "../../contexts/I18nContext";
 import { AddCustomFontDialog } from "./AddCustomFontDialog";
@@ -41,7 +42,6 @@ interface AnnotationSettingsPanelProps {
 	onTypeChange: (type: AnnotationType) => void;
 	onStyleChange: (style: Partial<AnnotationRegion["style"]>) => void;
 	onFigureDataChange?: (figureData: FigureData) => void;
-	onBlurIntensityChange?: (intensity: number) => void;
 	onBlurColorChange?: (color: string) => void;
 	onDelete: () => void;
 }
@@ -65,7 +65,6 @@ export function AnnotationSettingsPanel({
 	onTypeChange,
 	onStyleChange,
 	onFigureDataChange,
-	onBlurIntensityChange,
 	onBlurColorChange,
 	onDelete,
 }: AnnotationSettingsPanelProps) {
@@ -195,8 +194,8 @@ export function AnnotationSettingsPanel({
 								value="blur"
 								className="data-[state=active]:bg-[#2563EB] data-[state=active]:text-white text-muted-foreground py-2 rounded-lg transition-all gap-2"
 							>
-								<SquareDashed className="w-4 h-4" />
-								{t("annotations.blur")}
+								<EyeSlash className="w-4 h-4" />
+								{t("annotations.redact")}
 							</TabsTrigger>
 						</TabsList>
 
@@ -665,28 +664,7 @@ export function AnnotationSettingsPanel({
 								<div className="w-full space-y-3">
 									<div className="flex items-center justify-between">
 										<span className="text-xs font-medium text-foreground">
-											{t("annotations.blurStrength", undefined, {
-												strength: annotation.blurIntensity ?? 20,
-											})}
-										</span>
-									</div>
-									<Slider
-										value={[annotation.blurIntensity ?? 20]}
-										onValueChange={([value]) => onBlurIntensityChange?.(value)}
-										min={1}
-										max={100}
-										step={1}
-										className="w-full"
-									/>
-								</div>
-
-								<div className="w-full space-y-3 mt-4">
-									<div className="flex items-center justify-between">
-										<span className="text-xs font-medium text-foreground">
-											{t(
-												"annotations.solidColor",
-												"Solid Color (Censorship)",
-											)}
+											{t("annotations.coverColor")}
 										</span>
 									</div>
 									<div className="flex flex-wrap gap-2">
@@ -699,11 +677,12 @@ export function AnnotationSettingsPanel({
 													? "border-[#2563EB] scale-110"
 													: "border-transparent hover:border-foreground/20",
 											)}
-											title={t("annotations.none", "None")}
+											title={t("annotations.defaultColor")}
 										>
-											<div className="w-5 h-5 rounded-full bg-editor-bg flex items-center justify-center overflow-hidden relative">
-												<div className="absolute w-full h-0.5 bg-red-500 rotate-45" />
-											</div>
+											<div
+												className="w-5 h-5 rounded-full"
+												style={{ backgroundColor: COVER_COLOR }}
+											/>
 										</button>
 										<button
 											onClick={() => onBlurColorChange?.("#000000")}

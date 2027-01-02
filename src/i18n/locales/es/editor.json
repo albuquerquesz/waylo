@@ -9,7 +9,7 @@
 			"arrow": "Flecha",
 			"pen": "Lápiz",
 			"highlighter": "Resaltador",
-			"blur": "Desenfoque",
+			"blur": "Ocultar",
 			"text": "Texto"
 		},
 		"annotationColor": "Color para nuevas anotaciones",
@@ -61,7 +61,7 @@
 		"text": "Texto",
 		"image": "Imagen",
 		"arrow": "Flecha",
-		"blur": "Desenfoque",
+		"redact": "Ocultar",
 		"textContent": "Contenido de texto",
 		"textPlaceholder": "Ingresa tu texto...",
 		"fontStyle": "Estilo de fuente",
@@ -89,8 +89,8 @@
 		"tipCycleBackward": "Usa Shift+Tab para recorrer hacia atrás.",
 		"imageUploadSuccess": "¡Imagen subida exitosamente!",
 		"imageUploadError": "Por favor sube un archivo de imagen JPG, PNG, GIF o WebP.",
-		"blurStrength": "Fuerza del Desenfoque: {{strength}}",
-		"solidColor": "Color Sólido (Censura)",
+		"coverColor": "Color de la cobertura",
+		"defaultColor": "Predeterminado",
 		"borderRadius": "Radio del Borde"
 	},
 	"fontStyles": {

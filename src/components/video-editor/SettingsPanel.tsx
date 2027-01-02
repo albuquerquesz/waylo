@@ -559,7 +559,6 @@ interface SettingsPanelProps {
 	onAnnotationTypeChange?: (id: string, type: AnnotationType) => void;
 	onAnnotationStyleChange?: (id: string, style: Partial<AnnotationRegion["style"]>) => void;
 	onAnnotationFigureDataChange?: (id: string, figureData: FigureData) => void;
-	onAnnotationBlurIntensityChange?: (id: string, intensity: number) => void;
 	onAnnotationBlurColorChange?: (id: string, color: string) => void;
 	onAnnotationDelete?: (id: string) => void;
 	autoCaptions?: CaptionCue[];
@@ -981,7 +980,6 @@ export function SettingsPanel({
 	onAnnotationTypeChange,
 	onAnnotationStyleChange,
 	onAnnotationFigureDataChange,
-	onAnnotationBlurIntensityChange,
 	onAnnotationBlurColorChange,
 	onAnnotationDelete,
 	autoCaptions = [],
@@ -1507,12 +1505,6 @@ export function SettingsPanel({
 					onAnnotationFigureDataChange
 						? (figureData) =>
 								onAnnotationFigureDataChange(selectedAnnotation.id, figureData)
-						: undefined
-				}
-				onBlurIntensityChange={
-					onAnnotationBlurIntensityChange
-						? (intensity) =>
-								onAnnotationBlurIntensityChange(selectedAnnotation.id, intensity)
 						: undefined
 				}
 				onBlurColorChange={

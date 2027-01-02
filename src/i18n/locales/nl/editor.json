@@ -9,7 +9,7 @@
 			"arrow": "Pijl",
 			"pen": "Pen",
 			"highlighter": "Markeerstift",
-			"blur": "Vervagen",
+			"blur": "Afdekken",
 			"text": "Tekst"
 		},
 		"annotationColor": "Kleur voor nieuwe annotaties",
@@ -61,7 +61,7 @@
 		"text": "Tekst",
 		"image": "Afbeelding",
 		"arrow": "Pijl",
-		"blur": "Vervagen",
+		"redact": "Afdekken",
 		"textContent": "Tekstinhoud",
 		"textPlaceholder": "Voer je tekst in...",
 		"fontStyle": "Lettertype",
@@ -89,8 +89,8 @@
 		"tipCycleBackward": "Gebruik Shift+Tab om terug te bladeren.",
 		"imageUploadSuccess": "Afbeelding succesvol geüpload!",
 		"imageUploadError": "Upload een JPG-, PNG-, GIF- of WebP-afbeelding.",
-		"blurStrength": "Vervagingssterkte: {{strength}}",
-		"solidColor": "Effen Kleur (Censuur)",
+		"coverColor": "Afdekkleur",
+		"defaultColor": "Standaard",
 		"borderRadius": "Hoekradius"
 	},
 	"fontStyles": {

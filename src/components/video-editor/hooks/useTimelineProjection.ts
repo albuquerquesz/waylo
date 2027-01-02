@@ -1,9 +1,12 @@
 /* biome-ignore-all lint/correctness/useExhaustiveDependencies: mutable timeline bootstrap refs intentionally do not trigger effects. */
 import { type MutableRefObject, useCallback, useEffect, useMemo } from "react";
+import { toSourceAnnotations } from "../annotationTiming";
+import { projectCovers } from "../coverArea";
 import { deriveNextId } from "../projectPersistence";
 import type { useTimelineState } from "../state/useTimelineState";
 import {
 	type CaptionCue,
+	type CropRegion,
 	clipsToTrims,
 	extendAutoFullTrackClip,
 	getClipSourceEndMs,
@@ -17,6 +20,7 @@ import {
 
 type Input = {
 	timeline: ReturnType<typeof useTimelineState>;
+	cropRegion: CropRegion;
 	duration: number;
 	currentTime: number;
 	nextClipIdRef: MutableRefObject<number>;
@@ -27,6 +31,7 @@ type Input = {
 
 export function useTimelineProjection({
 	timeline,
+	cropRegion,
 	duration,
 	currentTime,
 	nextClipIdRef,
@@ -34,7 +39,8 @@ export function useTimelineProjection({
 	autoFullTrackIdRef,
 	autoFullTrackEndRef,
 }: Input) {
-	const { clipRegions, trimRegions, speedRegions, zoomRegions, autoCaptions } = timeline;
+	const { clipRegions, trimRegions, speedRegions, zoomRegions, annotationRegions, autoCaptions } =
+		timeline;
 
 	useEffect(() => {
 		const totalMs = Math.round(duration * 1000);
@@ -97,6 +103,10 @@ export function useTimelineProjection({
 			})),
 		[zoomRegions, toSourceTime],
 	);
+	const effectiveAnnotationRegions = useMemo(
+		() => projectCovers(toSourceAnnotations(annotationRegions, clipRegions), cropRegion),
+		[annotationRegions, clipRegions, cropRegion],
+	);
 	const effectiveCaptionRegions = useMemo<CaptionCue[]>(
 		() =>
 			autoCaptions.map((cue) => ({
@@ -140,6 +150,7 @@ export function useTimelineProjection({
 		mapTimelineTimeToSourceTime: toSourceTime,
 		mapSourceTimeToTimelineTime: toTimelineTime,
 		effectiveZoomRegions,
+		effectiveAnnotationRegions,
 		effectiveCaptionRegions,
 		timelinePlayheadTime,
 		timelineDuration,

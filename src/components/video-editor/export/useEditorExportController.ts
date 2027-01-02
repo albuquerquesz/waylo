@@ -4,7 +4,7 @@ import type { useVideoEditorAudio } from "../audio/useVideoEditorAudio";
 import type { getSmokeExportConfig } from "../smokeExportConfig";
 import type { useAppearanceState } from "../state/useAppearanceState";
 import type { useTimelineState } from "../state/useTimelineState";
-import type { CursorTelemetryPoint, SpeedRegion, ZoomRegion } from "../types";
+import type { AnnotationRegion, CursorTelemetryPoint, SpeedRegion, ZoomRegion } from "../types";
 import type { VideoPlaybackRef } from "../VideoPlayback";
 import { useExportDialogActions } from "./useExportDialogActions";
 import type { useExportDimensions } from "./useExportDimensions";
@@ -34,6 +34,7 @@ type Input = {
 	smokeConfig: ReturnType<typeof getSmokeExportConfig>;
 	effectiveSpeedRegions: SpeedRegion[];
 	effectiveZoomRegions: ZoomRegion[];
+	effectiveAnnotationRegions: AnnotationRegion[];
 	effectiveCursorTelemetry: CursorTelemetryPoint[];
 	effectiveShowCursor: boolean;
 	cursorTelemetrySourcePath: string | null;
@@ -58,6 +59,7 @@ export function useEditorExportController(input: Input) {
 		smokeExportConfig: input.smokeConfig,
 		effectiveSpeedRegions: input.effectiveSpeedRegions,
 		effectiveZoomRegions: input.effectiveZoomRegions,
+		effectiveAnnotationRegions: input.effectiveAnnotationRegions,
 		effectiveCursorTelemetry: input.effectiveCursorTelemetry,
 		effectiveShowCursor: input.effectiveShowCursor,
 		ensureSupportedMp4Dimensions: input.dimensions.ensureSupportedMp4Dimensions,

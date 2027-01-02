@@ -10,6 +10,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 import type { AspectRatio } from "@/utils/aspectRatioUtils";
+import { migrateLegacyAnnotations } from "../annotationTiming";
 import type { useExportSettings } from "../export/useExportSettings";
 import type { UnsavedChangesDecision } from "../layout/EditorDialogs";
 import {
@@ -99,6 +100,12 @@ export function useProjectLifecycle(input: Input) {
 						: legacyBorderRadiusPixelsToPercent(persistedEditor.borderRadius)
 					: persistedEditor.borderRadius,
 		});
+		if (loadedProject.version < 3) {
+			editor.annotationRegions = migrateLegacyAnnotations(
+				editor.annotationRegions,
+				editor.clipRegions,
+			);
+		}
 		try {
 			current.videoPlaybackRef.current?.pause();
 		} catch {

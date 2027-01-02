@@ -82,6 +82,7 @@ beforeEach(() => {
 });
 afterEach(() => {
 	act(() => root.unmount());
+	vi.useRealTimers();
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
 });
@@ -118,12 +119,39 @@ it("keeps the base color under pictures with transparent parts", () => {
 it("never shows the sharp picture under the blurred one", () => {
 	render();
 	decoded();
+	finishBlur();
 	expect(canvases().map((canvas) => canvas.style.visibility)).toEqual(["hidden", ""]);
 	showImage(URL);
 	expect(image().style.visibility).toBe("hidden");
 	render({ blur: 0 });
 	decoded();
 	expect(canvases().map((canvas) => canvas.style.visibility)).toEqual(["visible"]);
+});
+
+it("keeps the sharp picture until the blurred one is ready", () => {
+	render({ blur: 0 });
+	decoded();
+	for (let turn = 0; turn < 2; turn++) {
+		render({ blur: 2 });
+		expect(canvases()[0].style.visibility).toBe("visible");
+		act(() => mocks.workers[turn].onmessage({ data: new Uint8ClampedArray(4) }));
+		expect(canvases()[0].style.visibility).toBe("hidden");
+		render({ blur: 0 });
+		expect(canvases()[0].style.visibility).toBe("visible");
+	}
+});
+
+it("shows the next picture sharp after a broken one, until it is blurred", () => {
+	render();
+	decoded();
+	finishBlur();
+	showImage(URL);
+	loadImage("error");
+	expect(image().style.visibility).toBe("hidden");
+	decoded();
+	expect(canvases()[0].style.visibility).toBe("visible");
+	finishBlur();
+	expect(canvases()[0].style.visibility).toBe("hidden");
 });
 
 it("blurs away from the editor, at the size and sharpness of the screen", () => {
@@ -230,6 +258,23 @@ it("blurs in the editor itself when the worker is not available", () => {
 	expect(paintBlurredBackdrop).toHaveBeenCalledTimes(1);
 	act(() => resize());
 	expect(mocks.workers).toHaveLength(2);
+});
+
+it("does not wait forever for a worker that never answers", () => {
+	vi.useFakeTimers();
+	render();
+	decoded();
+	act(() => vi.advanceTimersByTime(1999));
+	expect(paintBlurredBackdrop).not.toHaveBeenCalled();
+	act(() => vi.advanceTimersByTime(1));
+	expect(mocks.workers[0].terminated).toBe(true);
+	expect(paintBlurredBackdrop).toHaveBeenCalledTimes(1);
+	expect(canvases()[0].style.visibility).toBe("hidden");
+	render({ blur: 3 });
+	act(() => mocks.workers[1].onmessage({ data: new Uint8ClampedArray(4) }));
+	act(() => vi.advanceTimersByTime(5000));
+	expect(mocks.workers[1].terminated).toBe(false);
+	expect(paintBlurredBackdrop).toHaveBeenCalledTimes(1);
 });
 
 it("stops the worker and frees the pixels when it goes away", () => {

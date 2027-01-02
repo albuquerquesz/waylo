@@ -409,8 +409,8 @@ export function trimsToClips(trims: TrimRegion[], totalDurationMs: number): Clip
 	return clips;
 }
 
+/** "blur" covers an area with a solid color; the name stays because projects are saved with it. */
 export type AnnotationType = "text" | "image" | "figure" | "blur";
-export const BLUR_ANNOTATION_STRENGTH = 20;
 export const BASE_PREVIEW_WIDTH = 1920;
 export const BASE_PREVIEW_HEIGHT = 1080;
 
@@ -462,19 +462,23 @@ export function getDefaultCaptionFontFamily() {
 
 export interface AnnotationRegion {
 	id: string;
+	/** Where its bar is on the timeline. */
 	startMs: number;
 	endMs: number;
+	/** The part of the recording it belongs to, when the bar is not enough to tell. */
+	recordedSpan?: { startMs: number; endMs: number };
 	type: AnnotationType;
 	content: string; // Legacy - still used for current type
 	textContent?: string; // Separate storage for text
 	imageContent?: string; // Separate storage for image data URL
 	position: AnnotationPosition;
 	size: AnnotationSize;
+	/** Of covers: the crop its position and size are relative to. Without it, the current one. */
+	crop?: CropRegion;
 	style: AnnotationTextStyle;
 	zIndex: number;
 	trackIndex?: number;
 	figureData?: FigureData;
-	blurIntensity?: number;
 	blurColor?: string;
 }
 

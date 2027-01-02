@@ -87,6 +87,8 @@ import { isVideoWallpaperSource } from "@/lib/wallpapers";
 import { isTauriRuntime } from "../tauriApi";
 import {
 	type AnnotationRenderAssets,
+	getSceneMotionBlur,
+	hasActiveCover,
 	preloadAnnotationAssets,
 	renderAnnotations,
 	renderAnnotationToCanvas,
@@ -1378,15 +1380,6 @@ export class FrameRenderer {
 		return (this.config.width / previewWidth + this.config.height / previewHeight) / 2;
 	}
 
-	private hasActiveBlurAnnotations(timeMs: number): boolean {
-		return (this.config.annotationRegions ?? []).some(
-			(annotation) =>
-				annotation.type === "blur" &&
-				timeMs >= annotation.startMs &&
-				timeMs <= annotation.endMs,
-		);
-	}
-
 	private ensureExportCompositeCanvas(): ExportCompositeCanvasState | null {
 		const targetWidth = Math.max(1, Math.ceil(this.config.width));
 		const targetHeight = Math.max(1, Math.ceil(this.config.height));
@@ -1465,21 +1458,18 @@ export class FrameRenderer {
 		context.restore();
 	}
 
-	private async composeBlurAnnotationFrame(
+	private async composeCoveredFrame(
 		timeMs: number,
 		sceneTransform?: { scale: number; x: number; y: number },
 		sourceCanvas?: CanvasImageSource,
 	): Promise<void> {
 		if (!this.app) {
-			this.outputCanvasOverride = null;
-			return;
+			throw new Error("Renderer not initialized");
 		}
 
+		// Falling back to the plain canvas would export what is supposed to be covered.
 		const compositeState = this.ensureExportCompositeCanvas();
-		if (!compositeState) {
-			this.outputCanvasOverride = null;
-			return;
-		}
+		if (!compositeState) throw new Error("Failed to create the canvas for covered areas");
 
 		const { canvas, context } = compositeState;
 		context.clearRect(0, 0, canvas.width, canvas.height);
@@ -3035,7 +3025,7 @@ export class FrameRenderer {
 			(this.config.annotationRegions?.length ?? 0) > 0 ||
 			Boolean(this.captionCanvas && this.captionSprite?.visible);
 		if (hasOverlayCanvasWork) {
-			await this.composeBlurAnnotationFrame(
+			await this.composeCoveredFrame(
 				resolvedSnapshot.timeMs,
 				resolvedSnapshot.sceneTransform,
 				compositeState.canvas,
@@ -3145,7 +3135,7 @@ export class FrameRenderer {
 			focusX: this.animationState.focusX,
 			focusY: this.animationState.focusY,
 			isPlaying: true,
-			motionBlurAmount: this.config.zoomMotionBlur ?? 0,
+			motionBlurAmount: getSceneMotionBlur(this.config, timeMs),
 			motionBlurTuning: this.config.zoomMotionBlurTuning,
 			transformOverride: {
 				scale: this.animationState.appliedScale,
@@ -3160,7 +3150,7 @@ export class FrameRenderer {
 		this.updateCaptionLayer(timeMs);
 		this.updateWebcamOverlay();
 
-		if (this.hasActiveBlurAnnotations(timeMs)) {
+		if (hasActiveCover(this.config.annotationRegions, timeMs)) {
 			const annotationContainerVisible = this.annotationContainer?.visible ?? true;
 			const captionContainerVisible = this.captionContainer?.visible ?? true;
 
@@ -3180,7 +3170,7 @@ export class FrameRenderer {
 				this.captionContainer.visible = captionContainerVisible;
 			}
 
-			await this.composeBlurAnnotationFrame(timeMs);
+			await this.composeCoveredFrame(timeMs);
 			return;
 		}
 

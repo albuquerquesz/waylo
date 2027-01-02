@@ -9,7 +9,7 @@
 			"arrow": "Arrow",
 			"pen": "Pen",
 			"highlighter": "Highlighter",
-			"blur": "Blur",
+			"blur": "Redact",
 			"text": "Text"
 		},
 		"annotationColor": "Color for new annotations",
@@ -61,7 +61,7 @@
 		"text": "Text",
 		"image": "Image",
 		"arrow": "Arrow",
-		"blur": "Blur",
+		"redact": "Redact",
 		"textContent": "Text Content",
 		"textPlaceholder": "Enter your text...",
 		"fontStyle": "Font Style",
@@ -89,8 +89,8 @@
 		"tipCycleBackward": "Use Shift+Tab to cycle backwards.",
 		"imageUploadSuccess": "Image uploaded successfully!",
 		"imageUploadError": "Please upload a JPG, PNG, GIF, or WebP image file.",
-		"blurStrength": "Blur Strength: {{strength}}",
-		"solidColor": "Solid Color (Censorship)",
+		"coverColor": "Cover color",
+		"defaultColor": "Default",
 		"borderRadius": "Border Radius"
 	},
 	"fontStyles": {

@@ -75,7 +75,7 @@ import {
 	initializePixiApplicationWithTimeout,
 } from "@/lib/pixiApplicationLifecycle";
 import { isVideoWallpaperSource } from "@/lib/wallpapers";
-import { renderAnnotations } from "./annotationRenderer";
+import { getSceneMotionBlur, renderAnnotations } from "./annotationRenderer";
 import { renderCaptions } from "./captionRenderer";
 import { ForwardFrameSource } from "./forwardFrameSource";
 import { resolveMediaElementSource } from "./localMediaSource";
@@ -1512,7 +1512,7 @@ export class FrameRenderer {
 			focusX: this.animationState.focusX,
 			focusY: this.animationState.focusY,
 			isPlaying: true,
-			motionBlurAmount: this.config.zoomMotionBlur ?? 0,
+			motionBlurAmount: getSceneMotionBlur(this.config, timeMs),
 			motionBlurTuning: this.config.zoomMotionBlurTuning,
 			transformOverride: {
 				scale: this.animationState.appliedScale,

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_WEBCAM_OVERLAY } from "../../components/video-editor/types";
+import { applyZoomTransform } from "../../components/video-editor/videoPlayback/zoomTransform";
 import { BACKGROUND_BASE_COLOR } from "../../lib/cssGradient";
 
 const {
@@ -133,7 +134,8 @@ vi.mock("./localMediaSource", () => ({
 	resolveMediaElementSource: resolveMediaElementSourceMock,
 }));
 
-vi.mock("./annotationRenderer", () => ({
+vi.mock("./annotationRenderer", async (importOriginal) => ({
+	...(await importOriginal<typeof import("./annotationRenderer")>()),
 	preloadAnnotationAssets: vi.fn(async () => ({ imageCache: new Map() })),
 	renderAnnotationToCanvas: vi.fn(async () => null),
 	renderAnnotations: vi.fn(async () => undefined),
@@ -204,7 +206,6 @@ function createRenderer() {
 					borderRadius: 0,
 				},
 				zIndex: 1,
-				blurIntensity: 20,
 			},
 		],
 	});
@@ -312,7 +313,7 @@ describe("ModernFrameRenderer blur export path", () => {
 		renderer.annotationScaleFactor = 1;
 		renderer.annotationAssets = { imageCache: new Map() };
 
-		await renderer.composeBlurAnnotationFrame(500);
+		await renderer.composeCoveredFrame(500);
 
 		expect(renderAnnotations).toHaveBeenCalledTimes(1);
 		expect(renderer.getCanvas()).not.toBe(sourceCanvas);
@@ -384,6 +385,44 @@ describe("ModernFrameRenderer blur export path", () => {
 		expect(canvas).toMatchObject({ width: 1920, height: 1080 });
 		expect(source).toMatchObject({ width: 1920, height: 1080 });
 		expect(blur).toBe(8);
+	});
+
+	it("fails instead of exporting a frame without its covered areas", async () => {
+		const renderer = createRenderer() as any;
+		renderer.app = { canvas: createMockCanvas() };
+		vi.stubGlobal("document", { createElement: () => ({ getContext: () => null }) });
+		await expect(renderer.composeCoveredFrame(0)).rejects.toThrow("covered areas");
+		vi.unstubAllGlobals();
+	});
+
+	it("drops the camera trail while an area is covered", async () => {
+		const renderer = createRenderer() as any;
+		Object.assign(renderer, {
+			app: { render: vi.fn() },
+			videoContainer: {},
+			cameraContainer: {},
+			videoSprite: {},
+			videoTextureSource: { update: vi.fn() },
+			layoutCache: { stageSize: {}, maskRect: {} },
+			updateLayout: vi.fn(),
+			updateAnimationState: vi.fn(),
+			videoMaskGraphics: {},
+			resolveDetachedVideoFrameSource: vi.fn(async (frame: unknown) => frame),
+			updateAnnotationLayer: vi.fn(),
+			updateCaptionLayer: vi.fn(),
+			updateWebcamOverlay: vi.fn(),
+			composeCoveredFrame: vi.fn(),
+		});
+		renderer.config.zoomMotionBlur = 0.35;
+		renderer.config.annotationRegions = [{ type: "blur", startMs: 0, endMs: 1000 }];
+		const trails: unknown[] = [];
+		vi.mocked(applyZoomTransform).mockImplementation((params) => {
+			trails.push(params.motionBlurAmount);
+			return { scale: 1, x: 0, y: 0 };
+		});
+		await renderer.renderFrame({}, 500_000);
+		await renderer.renderFrame({}, 1_500_000);
+		expect(trails).toEqual([0, 0.35]);
 	});
 
 	it("prefers decoder-backed sync for video wallpapers during export", async () => {

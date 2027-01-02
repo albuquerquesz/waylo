@@ -83,7 +83,7 @@ import {
 } from "./types";
 import { convertLegacyWebcamRadiusToRoundness, normalizeWebcamCropRegion } from "./webcamOverlay";
 
-export const PROJECT_VERSION = 2;
+export const PROJECT_VERSION = 3;
 export const MACOS_DEFAULT_BORDER_RADIUS_PERCENT = 8;
 const LEGACY_BORDER_RADIUS_REFERENCE_PX = 1080;
 
@@ -354,6 +354,18 @@ export function validateProjectData(candidate: unknown): candidate is EditorProj
 	return true;
 }
 
+function normalizeCropRegion(crop: Partial<CropRegion> | undefined): CropRegion {
+	const read = (value: unknown, fallback: number) => (isFiniteNumber(value) ? value : fallback);
+	const x = clamp(read(crop?.x, DEFAULT_CROP_REGION.x), 0, 1);
+	const y = clamp(read(crop?.y, DEFAULT_CROP_REGION.y), 0, 1);
+	return {
+		x,
+		y,
+		width: clamp(read(crop?.width, DEFAULT_CROP_REGION.width), 0.01, 1 - x),
+		height: clamp(read(crop?.height, DEFAULT_CROP_REGION.height), 0.01, 1 - y),
+	};
+}
+
 export function normalizeProjectEditor(editor: Partial<ProjectEditorState>): ProjectEditorState {
 	const normalizeTemporalBlurSampleCount = (value: unknown): number => {
 		if (!isFiniteNumber(value)) {
@@ -589,6 +601,8 @@ export function normalizeProjectEditor(editor: Partial<ProjectEditorState>): Pro
 				})
 		: [];
 
+	const normalizedCropRegion = normalizeCropRegion(editor.cropRegion);
+
 	const normalizedAnnotationRegions: AnnotationRegion[] = Array.isArray(editor.annotationRegions)
 		? editor.annotationRegions
 				.filter((region): region is AnnotationRegion =>
@@ -603,11 +617,18 @@ export function normalizeProjectEditor(editor: Partial<ProjectEditorState>): Pro
 						: rawStart + 1000;
 					const startMs = Math.max(0, Math.min(rawStart, rawEnd));
 					const endMs = Math.max(startMs + 1, rawEnd);
+					const recordedStartMs = region.recordedSpan?.startMs;
+					const recordedEndMs = region.recordedSpan?.endMs;
 
 					return {
 						id: region.id,
 						startMs,
 						endMs,
+						...(isFiniteNumber(recordedStartMs) &&
+						isFiniteNumber(recordedEndMs) &&
+						recordedEndMs > recordedStartMs
+							? { recordedSpan: { startMs: recordedStartMs, endMs: recordedEndMs } }
+							: {}),
 						type:
 							region.type === "image" ||
 							region.type === "figure" ||
@@ -653,6 +674,14 @@ export function normalizeProjectEditor(editor: Partial<ProjectEditorState>): Pro
 								200,
 							),
 						},
+						// Older versions kept covers in place relative to the crop, whatever it was.
+						...(region.type === "blur"
+							? {
+									crop: region.crop
+										? normalizeCropRegion(region.crop)
+										: { ...normalizedCropRegion },
+								}
+							: {}),
 						style: {
 							...DEFAULT_ANNOTATION_STYLE,
 							...(region.style && typeof region.style === "object"
@@ -666,9 +695,6 @@ export function normalizeProjectEditor(editor: Partial<ProjectEditorState>): Pro
 									...region.figureData,
 								}
 							: undefined,
-						blurIntensity: isFiniteNumber(region.blurIntensity)
-							? clamp(region.blurIntensity, 1, 100)
-							: 20,
 						blurColor:
 							typeof region.blurColor === "string" ? region.blurColor : undefined,
 						trackIndex: isFiniteNumber(region.trackIndex)
@@ -817,24 +843,6 @@ export function normalizeProjectEditor(editor: Partial<ProjectEditorState>): Pro
 			? clamp(rawAutoCaptionSettings.backgroundOpacity, 0, 1)
 			: DEFAULT_AUTO_CAPTION_SETTINGS.backgroundOpacity,
 	};
-
-	const rawCropX = isFiniteNumber(editor.cropRegion?.x)
-		? editor.cropRegion.x
-		: DEFAULT_CROP_REGION.x;
-	const rawCropY = isFiniteNumber(editor.cropRegion?.y)
-		? editor.cropRegion.y
-		: DEFAULT_CROP_REGION.y;
-	const rawCropWidth = isFiniteNumber(editor.cropRegion?.width)
-		? editor.cropRegion.width
-		: DEFAULT_CROP_REGION.width;
-	const rawCropHeight = isFiniteNumber(editor.cropRegion?.height)
-		? editor.cropRegion.height
-		: DEFAULT_CROP_REGION.height;
-
-	const cropX = clamp(rawCropX, 0, 1);
-	const cropY = clamp(rawCropY, 0, 1);
-	const cropWidth = clamp(rawCropWidth, 0.01, 1 - cropX);
-	const cropHeight = clamp(rawCropHeight, 0.01, 1 - cropY);
 
 	const webcam: Partial<WebcamOverlaySettings> =
 		editor.webcam && typeof editor.webcam === "object" ? editor.webcam : {};
@@ -999,12 +1007,7 @@ export function normalizeProjectEditor(editor: Partial<ProjectEditorState>): Pro
 			}
 			return { ...DEFAULT_PADDING };
 		})(),
-		cropRegion: {
-			x: cropX,
-			y: cropY,
-			width: cropWidth,
-			height: cropHeight,
-		},
+		cropRegion: normalizedCropRegion,
 		zoomRegions: normalizedZoomRegions,
 		trimRegions: normalizedTrimRegions,
 		clipRegions: normalizedClipRegions,

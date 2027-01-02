@@ -1,11 +1,13 @@
-import {
-	type AnnotationRegion,
-	type ArrowDirection,
-	BLUR_ANNOTATION_STRENGTH,
-} from "@/components/video-editor/types";
+import type { AnnotationRegion, ArrowDirection } from "@/components/video-editor/types";
+import { obscureArea } from "@/lib/obscureArea";
 
 export interface AnnotationRenderAssets {
 	imageCache: Map<string, HTMLImageElement>;
+}
+
+interface SceneMotionBlurConfig {
+	zoomMotionBlur?: number;
+	annotationRegions?: AnnotationRegion[];
 }
 
 interface AnnotationSceneTransform {
@@ -39,13 +41,26 @@ function transformAnnotationRect(
 
 const annotationImagePromiseCache = new Map<string, Promise<HTMLImageElement | null>>();
 
-let blurBufferCanvas: HTMLCanvasElement | null = null;
-function getBlurBufferCanvas(): HTMLCanvasElement | null {
-	if (typeof document === "undefined") return null;
-	if (!blurBufferCanvas) {
-		blurBufferCanvas = document.createElement("canvas");
-	}
-	return blurBufferCanvas;
+/** Covers reach a bit past their ends, so that rounded times never leave a frame uncovered. */
+const COVER_TIME_MARGIN_MS = 50;
+
+export function isAnnotationActive({ type, startMs, endMs }: AnnotationRegion, timeMs: number) {
+	const margin = type === "blur" ? COVER_TIME_MARGIN_MS : 0;
+	return timeMs >= startMs - margin && timeMs <= endMs + margin;
+}
+
+export function hasActiveCover(annotations: AnnotationRegion[] | undefined, timeMs: number) {
+	return (annotations ?? []).some(
+		(annotation) => annotation.type === "blur" && isAnnotationActive(annotation, timeMs),
+	);
+}
+
+/** The trail of a moving camera would spread what is covered to the outside of its area. */
+export function getSceneMotionBlur(
+	{ zoomMotionBlur = 0, annotationRegions }: SceneMotionBlurConfig,
+	timeMs: number,
+) {
+	return hasActiveCover(annotationRegions, timeMs) ? 0 : zoomMotionBlur;
 }
 
 function getAnnotationImageContent(annotation: AnnotationRegion): string | null {
@@ -366,8 +381,8 @@ export async function renderAnnotations(
 	sceneTransform?: AnnotationSceneTransform,
 	coordinateRect?: AnnotationCoordinateRect,
 ): Promise<void> {
-	const activeAnnotations = annotations.filter(
-		(ann) => currentTimeMs >= ann.startMs && currentTimeMs <= ann.endMs,
+	const activeAnnotations = annotations.filter((annotation) =>
+		isAnnotationActive(annotation, currentTimeMs),
 	);
 
 	const sortedAnnotations = [...activeAnnotations].sort((a, b) => a.zIndex - b.zIndex);
@@ -416,47 +431,9 @@ export async function renderAnnotations(
 				}
 				break;
 
-			case "blur": {
-				const blurStrength =
-					(annotation.blurIntensity ?? BLUR_ANNOTATION_STRENGTH) * effectiveScaleFactor;
-				const padding = Math.ceil(blurStrength * 2);
-
-				ctx.save();
-
-				ctx.beginPath();
-				const borderRadius = (annotation.style.borderRadius ?? 0) * effectiveScaleFactor;
-				ctx.roundRect(x, y, width, height, borderRadius);
-				ctx.clip();
-
-				const sx = Math.max(0, x - padding);
-				const sy = Math.max(0, y - padding);
-				const sw = Math.min(canvasWidth - sx, width + padding * 2);
-				const sh = Math.min(canvasHeight - sy, height + padding * 2);
-
-				if (sw > 0 && sh > 0) {
-					const buffer = getBlurBufferCanvas();
-					if (buffer) {
-						buffer.width = sw;
-						buffer.height = sh;
-						const bCtx = buffer.getContext("2d");
-						if (bCtx) {
-							bCtx.drawImage(ctx.canvas, sx, sy, sw, sh, 0, 0, sw, sh);
-
-							ctx.filter = `blur(${blurStrength}px)`;
-							ctx.drawImage(buffer, sx, sy);
-
-							if (annotation.blurColor && annotation.blurColor !== "transparent") {
-								ctx.filter = "none";
-								ctx.fillStyle = annotation.blurColor;
-								ctx.fillRect(x, y, width, height);
-							}
-						}
-					}
-				}
-
-				ctx.restore();
+			case "blur":
+				obscureArea(ctx, rect, annotation.blurColor);
 				break;
-			}
 		}
 	}
 }
@@ -509,8 +486,8 @@ export async function renderAnnotationToCanvas(
 			);
 			break;
 		case "blur":
-			// Blur annotations must sample already-rendered scene pixels,
-			// so they cannot be rasterized as standalone sprites.
+			// Painted over the finished scene, in whole pixels: the edges of a sprite would let a
+			// bit of what is below through.
 			return null;
 	}
 

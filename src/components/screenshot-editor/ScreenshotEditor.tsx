@@ -4,7 +4,7 @@ import {
 	ArrowUpRightIcon,
 	CircleIcon,
 	CursorIcon,
-	DropHalfIcon,
+	EyeSlashIcon,
 	HighlighterIcon,
 	PaletteIcon,
 	PencilSimpleIcon,
@@ -29,6 +29,7 @@ import {
 	drawScreenshotDraft,
 	drawScreenshotExport,
 	drawScreenshotPreview,
+	getScreenshotPadding,
 	releaseScreenshotScratchCanvases,
 	type ScreenshotPoint,
 } from "./screenshotCanvas";
@@ -63,7 +64,7 @@ const TOOLS = [
 	{ id: "arrow", icon: ArrowUpRightIcon },
 	{ id: "pen", icon: PencilSimpleIcon },
 	{ id: "highlighter", icon: HighlighterIcon },
-	{ id: "blur", icon: DropHalfIcon },
+	{ id: "blur", icon: EyeSlashIcon },
 	{ id: "text", icon: TextTIcon },
 ] as const;
 
@@ -133,8 +134,8 @@ export default function ScreenshotEditor() {
 	const imageRef = useRef<HTMLImageElement>(null);
 	const gestureRef = useRef<DrawingGesture | null>(null);
 	const previewFrameRef = useRef<number | null>(null);
-	const paddingRef = useRef(document.frame.padding);
-	paddingRef.current = document.frame.padding;
+	const paddingRef = useRef(getScreenshotPadding(document));
+	paddingRef.current = getScreenshotPadding(document);
 	const tilt = normalizeTilt(document.frame.tilt);
 	const tiltRef = useRef(tilt);
 	tiltRef.current = tilt;
