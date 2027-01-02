@@ -1,5 +1,7 @@
 {
 	"recording": {
+		"microphoneLost": "Le micro a cessé d'enregistrer. Arrêtez et recommencez.",
+		"systemAudioLost": "Le son du système a cessé d'être enregistré. Arrêtez et recommencez.",
 		"disableSystemAudio": "Désactiver l’audio système",
 		"enableSystemAudio": "Activer l’audio système",
 		"disableMicrophone": "Désactiver le microphone",

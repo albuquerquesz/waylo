@@ -1,5 +1,7 @@
 {
 	"recording": {
+		"microphoneLost": "麥克風已停止錄音。請停止後重新錄製。",
+		"systemAudioLost": "系統音訊已停止錄製。請停止後重新錄製。",
 		"disableSystemAudio": "停用系統音訊",
 		"enableSystemAudio": "啟用系統音訊",
 		"disableMicrophone": "停用麥克風",

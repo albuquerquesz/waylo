@@ -30,6 +30,7 @@ import { useHudBarDrag } from "./hooks/useHudBarDrag";
 import { useLaunchHudInteractionState } from "./hooks/useLaunchHudInteractionState";
 import { useLaunchWindowActions } from "./hooks/useLaunchWindowActions";
 import { useLaunchWindowSystemState } from "./hooks/useLaunchWindowSystemState";
+import { useLostAudioWarning } from "./hooks/useLostAudioWarning";
 import { useRecordingTimer } from "./hooks/useRecordingTimer";
 import { useWebcamPreviewOverlay } from "./hooks/useWebcamPreviewOverlay";
 import styles from "./LaunchWindow.module.css";
@@ -145,6 +146,7 @@ function LaunchWindowContent() {
 			.catch((error) => console.warn("Could not update Waylo's tray menu:", error));
 	}, [recording, starting, countdownActive, finalizing]);
 
+	useLostAudioWarning(recording, t);
 	const { elapsed, formatTime } = useRecordingTimer(recording, paused);
 	const hudContentRef = useRef<HTMLDivElement>(null);
 	const hudBarRef = useRef<HTMLDivElement>(null);

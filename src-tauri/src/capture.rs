@@ -352,6 +352,10 @@ impl CaptureSession {
         status
     }
 
+    pub fn lost_audio_sources(&self) -> Vec<&'static str> {
+        self.media.lost_audio_sources()
+    }
+
     pub fn pause(&mut self) -> Result<RecordingStatus, AppError> {
         if self.paused_at.is_some() {
             return Err(AppError::InvalidState(
