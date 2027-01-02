@@ -2,7 +2,9 @@
 	"recording": {
 		"microphoneLost": "麥克風已停止錄音。請停止後重新錄製。",
 		"systemAudioLost": "系統音訊已停止錄製。請停止後重新錄製。",
-		"audioRecovered": "音訊已恢復。請檢查錄影中的這一段。",
+		"microphoneSwitched": "麥克風已中斷連線，正在錄製其他輸入。請停止後重新錄製。",
+		"systemAudioSwitched": "系統音訊已切換到其他來源。請停止後重新錄製。",
+		"audioRecovered": "音訊已恢復，但從中斷處起可能與畫面不同步。請檢查錄影內容。",
 		"disableSystemAudio": "停用系統音訊",
 		"enableSystemAudio": "啟用系統音訊",
 		"disableMicrophone": "停用麥克風",

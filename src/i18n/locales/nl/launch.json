@@ -2,7 +2,9 @@
 	"recording": {
 		"microphoneLost": "De microfoon neemt niet meer op. Stop en neem opnieuw op.",
 		"systemAudioLost": "Systeemaudio wordt niet meer opgenomen. Stop en neem opnieuw op.",
-		"audioRecovered": "Het geluid is terug. Controleer dat deel van de opname.",
+		"microphoneSwitched": "De microfoon is losgekoppeld en een andere ingang wordt opgenomen. Stop en neem opnieuw op.",
+		"systemAudioSwitched": "Systeemaudio komt nu uit een andere bron. Stop en neem opnieuw op.",
+		"audioRecovered": "Het geluid is terug, maar kan vanaf de storing niet meer gelijklopen. Controleer de opname.",
 		"disableSystemAudio": "Systeemaudio uitschakelen",
 		"enableSystemAudio": "Systeemaudio inschakelen",
 		"disableMicrophone": "Microfoon uitschakelen",

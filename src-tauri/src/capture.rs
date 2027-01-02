@@ -1,6 +1,6 @@
 use crate::audio::AudioDeviceKind;
 use crate::error::AppError;
-use crate::media::{MediaCaptureOptions, MediaFailure, MediaRecorder};
+use crate::media::{AudioWarning, MediaCaptureOptions, MediaFailure, MediaRecorder};
 use crate::runtime::media_store::{MediaStore, SessionPaths};
 use crate::runtime::{RecordingArtifact, RecordingSession, SessionManifest, SessionState};
 use ashpd::desktop::screencast::{CursorMode, Screencast, SelectSourcesOptions, SourceType};
@@ -352,8 +352,8 @@ impl CaptureSession {
         status
     }
 
-    pub fn lost_audio_sources(&self) -> Vec<&'static str> {
-        self.media.lost_audio_sources()
+    pub fn audio_warnings(&self) -> Vec<AudioWarning> {
+        self.media.audio_warnings()
     }
 
     pub fn pause(&mut self) -> Result<RecordingStatus, AppError> {

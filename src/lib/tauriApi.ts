@@ -12,6 +12,12 @@ const invoke = ((command: string, ...rest: unknown[]) => {
 	return isPerfProbeActive() ? timed(`ipc:${command}`, call) : call();
 }) as typeof tauriInvoke;
 
+export type AudioWarning = {
+	source: "microphone" | "system audio";
+	/** `switched`: the sound server moved the recording to another input. */
+	problem: "stopped" | "switched";
+};
+
 export type TauriCaptureSource =
 	| { kind: "monitor" }
 	| { kind: "window" }
@@ -159,7 +165,8 @@ export type TauriApi = {
 	getCaptureCapabilities: () => Promise<TauriCaptureCapabilities>;
 	listAudioDevices: () => Promise<TauriAudioDevice[]>;
 	getRecordingStatus: () => Promise<TauriRecordingStatus | null>;
-	getLostAudioSources: () => Promise<("microphone" | "system audio")[]>;
+	/** `null` while the recording is busy, for example pausing. */
+	getAudioWarnings: () => Promise<AudioWarning[] | null>;
 	takePendingRecordingToggles: () => Promise<number>;
 	setTrayRecordingStatus: (
 		recording: boolean,
@@ -289,10 +296,7 @@ export type TauriApi = {
 	loadScreenshotDocument: (path: string) => Promise<ScreenshotDocument>;
 	saveScreenshotDocument: (path: string, document: ScreenshotDocument) => Promise<void>;
 	copyScreenshotPng: (bytes: Uint8Array) => Promise<void>;
-	copyScreenshotBackground: (
-		sidecarPath: string,
-		sourcePath: string,
-	) => Promise<string>;
+	copyScreenshotBackground: (sidecarPath: string, sourcePath: string) => Promise<string>;
 	exportScreenshotPng: (bytes: Uint8Array, path: string) => Promise<string>;
 	prepareScreenshotPng: (bytes: Uint8Array, width: 1920) => Promise<Uint8Array>;
 	startWebCapture: (
@@ -334,7 +338,7 @@ export const tauriApi: TauriApi = {
 	getCaptureCapabilities: () => invoke("get_capture_capabilities"),
 	listAudioDevices: () => invoke("list_audio_devices"),
 	getRecordingStatus: () => invoke("get_recording_status"),
-	getLostAudioSources: () => invoke("get_lost_audio_sources"),
+	getAudioWarnings: () => invoke("get_audio_warnings"),
 	takePendingRecordingToggles: () => invoke("take_pending_recording_toggles"),
 	setTrayRecordingStatus: (recording, busy, finalizing) =>
 		invoke("set_tray_recording_status", { recording, busy, finalizing }),
@@ -363,8 +367,7 @@ export const tauriApi: TauriApi = {
 	selectRegion: () => invoke("select_region"),
 	revealInFolder: (path) => invoke("reveal_in_folder", { path }),
 	getCursorTelemetry: (videoPath) => invoke("get_cursor_telemetry", { videoPath }),
-	openExportStream: (options) =>
-		invoke("open_export_stream", { extension: options?.extension }),
+	openExportStream: (options) => invoke("open_export_stream", { extension: options?.extension }),
 	writeExportStreamChunk: (streamId, position, chunk) =>
 		invoke("write_export_stream_chunk", chunk, {
 			headers: {

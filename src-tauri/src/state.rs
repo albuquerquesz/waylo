@@ -274,13 +274,12 @@ impl AppState {
         }
     }
 
-    /// Empty while the session is busy starting, pausing or stopping.
-    pub fn lost_audio_sources(&self) -> Vec<&'static str> {
+    /// `None` while the session is busy, which says nothing about the inputs.
+    pub fn audio_warnings(&self) -> Option<Vec<crate::media::AudioWarning>> {
         self.recording
             .lock()
             .ok()
-            .and_then(|session| session.as_ref().map(CaptureSession::lost_audio_sources))
-            .unwrap_or_default()
+            .and_then(|session| session.as_ref().map(CaptureSession::audio_warnings))
     }
 
     pub fn ensure_session_id(&self, session_id: &str) -> Result<(), crate::error::AppError> {

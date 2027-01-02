@@ -56,10 +56,6 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm test
 
-      # Main currently has known locale-parity debt covered by PR #710. Keep the
-      # check visible without blocking unrelated PRs; make it required once that
-      # existing translation PR (or an equivalent fix) lands.
-      - name: Check translations (advisory)
+      - name: Check translations
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        continue-on-error: true
         run: npm run i18n:check
