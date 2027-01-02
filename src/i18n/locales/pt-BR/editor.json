@@ -41,6 +41,7 @@
 		"originalKept": "A captura original, com essa área visível, continua na mesma pasta para você editar de novo.",
 		"fileUncovered": "O arquivo da imagem editada ainda pode mostrar o que você ocultou.",
 		"clipboardUncovered": "A área de transferência ainda pode ter a imagem com essa área visível. Clique em Copiar para trocá-la.",
+		"closing": "Atualizando as cópias antes de fechar…",
 		"saved": "Salvo",
 		"exported": "Exportado",
 		"loadError": "Não foi possível carregar a captura",

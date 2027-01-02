@@ -265,7 +265,146 @@ it("covers both copies before the window closes, and stays open once if it canno
 	annotate([area("a"), area("b")]);
 	await act(async () => expect(await mocks.close()).toBe(false));
 	expect(alert()).toContain("may still show what you covered");
+	// What is covered after the warning is tried again.
+	annotate([area("a"), area("b"), area("c")]);
+	await act(async () => expect(await mocks.close()).toBe(false));
 	await act(async () => expect(await mocks.close()).toBe(true));
+});
+
+it("covers again on a later close after an earlier one failed and was solved", async () => {
+	exportPng.mockRejectedValueOnce(diskFull);
+	annotate([area("a")]);
+	await act(async () => expect(await mocks.close()).toBe(false));
+	await press("Save");
+	expect(alert()).toBeUndefined();
+	annotate([area("a"), area("b")]);
+	const before = exportPng.mock.calls.length;
+	await act(async () => expect(await mocks.close()).toBe(true));
+	expect(exportPng).toHaveBeenCalledTimes(before + 1);
+});
+
+it("waits for the clipboard when the edited file is ready first", async () => {
+	let finish = (_result: "failed") => {};
+	replaceCopy.mockImplementationOnce(
+		() =>
+			new Promise((resolve) => {
+				finish = resolve;
+			}),
+	);
+	annotate([area("a")]);
+	await wait();
+	expect(exportPng).toHaveBeenCalledTimes(1);
+	let closed: boolean | undefined;
+	await act(async () => {
+		void mocks.close().then((value) => {
+			closed = value;
+		});
+		await vi.advanceTimersByTimeAsync(10);
+	});
+	expect(closed).toBeUndefined();
+	await act(async () => finish("failed"));
+	expect(alert()).toContain("clipboard may still hold");
+	expect(closed).toBe(false);
+});
+
+it("covers what comes back with undo after an earlier close failed and was solved", async () => {
+	exportPng.mockRejectedValueOnce(diskFull);
+	annotate([area("a")]);
+	await act(async () => expect(await mocks.close()).toBe(false));
+	annotate([]);
+	await press("Save");
+	act(() => mocks.panel.dispatch({ type: "undo" }));
+	const before = exportPng.mock.calls.length;
+	await act(async () => expect(await mocks.close()).toBe(true));
+	expect(exportPng).toHaveBeenCalledTimes(before + 1);
+});
+
+/** Starts closing and returns where the answer shows up. */
+const startClosing = async () => {
+	const answer: { closed?: boolean } = {};
+	await act(async () => {
+		void mocks.close().then((value) => {
+			answer.closed = value;
+		});
+		await vi.advanceTimersByTimeAsync(10);
+	});
+	return answer;
+};
+
+it("says it is finishing, and covers what was added meanwhile, before closing", async () => {
+	let finish = (_path: string) => {};
+	exportPng.mockImplementationOnce(
+		() =>
+			new Promise((resolve) => {
+				finish = resolve;
+			}),
+	);
+	annotate([area("a")]);
+	const answer = await startClosing();
+	expect(host.querySelector("[role=status]")?.textContent).toContain("before closing");
+	annotate([area("a"), area("b")]);
+	await act(async () => finish(""));
+	expect(answer.closed).toBe(true);
+	expect(mocks.drawExport.mock.lastCall?.[2].annotations).toHaveLength(2);
+	expect(save.mock.lastCall?.[1].annotations).toHaveLength(2);
+	expect(host.querySelector("[role=status]")).toBeNull();
+});
+
+it("gives up waiting for a write that never ends, with a warning", async () => {
+	exportPng.mockImplementationOnce(() => new Promise(() => undefined));
+	annotate([area("a")]);
+	const answer = await startClosing();
+	await act(() => vi.advanceTimersByTimeAsync(14_000));
+	expect(answer.closed).toBeUndefined();
+	await act(() => vi.advanceTimersByTimeAsync(1_500));
+	expect(answer.closed).toBe(false);
+	expect(alert()).toContain("may still show what you covered");
+	expect(alert()).toContain("clipboard may still hold");
+	await act(async () => expect(await mocks.close()).toBe(true));
+});
+
+it("stays open once, with a warning, when the edits cannot be saved on closing", async () => {
+	save.mockRejectedValueOnce(diskFull);
+	annotate([area("a")]);
+	await act(async () => expect(await mocks.close()).toBe(false));
+	expect(alert()).toContain("were not saved");
+	expect(exportPng).toHaveBeenCalledTimes(1);
+});
+
+it("copies only after the update in progress", async () => {
+	let finish = (_path: string) => {};
+	exportPng.mockImplementationOnce(
+		() =>
+			new Promise((resolve) => {
+				finish = resolve;
+			}),
+	);
+	annotate([area("a")]);
+	await wait();
+	await press("Copy");
+	expect(copyPng).not.toHaveBeenCalled();
+	await act(async () => finish(""));
+	expect(copyPng).toHaveBeenCalledTimes(1);
+});
+
+it("waits for the stroke being drawn before the heavy update", async () => {
+	annotate([area("a")]);
+	act(() => host.querySelector<HTMLButtonElement>("button[aria-label=Pen]")?.click());
+	const canvas = host.querySelector<HTMLCanvasElement>("canvas[aria-label]");
+	if (!canvas) throw new Error("no canvas");
+	canvas.setPointerCapture = () => undefined;
+	const pointer = (type: string) =>
+		act(() => {
+			canvas.dispatchEvent(
+				new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1 }),
+			);
+		});
+	pointer("pointerdown");
+	await wait();
+	expect(exportPng).not.toHaveBeenCalled();
+	pointer("pointercancel");
+	await wait();
+	expect(exportPng).toHaveBeenCalledTimes(1);
 });
 
 it("describes a failed copy without mentioning a recording", async () => {

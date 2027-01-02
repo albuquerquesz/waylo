@@ -830,13 +830,7 @@ fn save_project_to_path(
         std::process::id()
     ));
     keep_original_with_removed_wallpaper(&path)?;
-    if let Err(error) =
-        fs::write(&temporary, &serialized).and_then(|()| fs::rename(&temporary, &path))
-    {
-        // A partial file would keep taking space on a full disk.
-        let _ = fs::remove_file(&temporary);
-        return Err(error.into());
-    }
+    screenshot::replace_file(&temporary, &path, &serialized)?;
     if let Some(video_path) = project.get("videoPath").and_then(Value::as_str) {
         if let Some(video_parent) = Path::new(video_path).parent() {
             if video_parent.is_dir() {

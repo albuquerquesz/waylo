@@ -41,6 +41,7 @@
 		"originalKept": "能看到此區域的原始截圖仍保留在同一資料夾中，方便您再次編輯。",
 		"fileUncovered": "編輯後的圖片檔案可能仍會顯示您遮蓋的內容。",
 		"clipboardUncovered": "剪貼簿中可能仍是能看到此區域的圖片。請點選「複製」來取代。",
+		"closing": "正在更新副本，完成後關閉…",
 		"saved": "已儲存",
 		"exported": "已匯出",
 		"loadError": "無法載入截圖",
