@@ -72,7 +72,11 @@ export function TileGrid({
 
 	return (
 		<TileContext.Provider value={context}>
-			<div className="flex flex-col gap-3" onKeyDown={moveFocus}>
+			<div
+				// Wide lists, as in small windows, show two titled groups side by side.
+				className="grid grid-cols-1 gap-3 [@container_(min-width:400px)]:grid-cols-2"
+				onKeyDown={moveFocus}
+			>
 				{children}
 			</div>
 		</TileContext.Provider>
@@ -91,11 +95,25 @@ export function TileGroup({
 	return (
 		// Selecting a tile makes WebKit redo every thumbnail of the list; this skips the groups out
 		// of view. The padding keeps the selection ring inside the area the group may paint.
-		<section className="-m-1 p-1 [contain-intrinsic-size:auto_4.5rem] [content-visibility:auto]">
+		<section
+			className={cn(
+				"-m-1 p-1 [contain-intrinsic-size:auto_4.5rem] [content-visibility:auto]",
+				!title && "[@container_(min-width:400px)]:col-span-2",
+			)}
+		>
 			{title && (
 				<h4 className="mb-1.5 text-[11px] font-medium text-muted-foreground">{title}</h4>
 			)}
-			<div className={cn("grid gap-2", columns === 2 ? "grid-cols-2" : "grid-cols-4")}>
+			<div
+				className={cn(
+					"grid gap-2",
+					columns === 2 ? "grid-cols-2" : "grid-cols-4",
+					!title &&
+						(columns === 2
+							? "[@container_(min-width:400px)]:grid-cols-6"
+							: "[@container_(min-width:400px)]:grid-cols-8"),
+				)}
+			>
 				{children}
 			</div>
 		</section>
@@ -173,10 +191,12 @@ export function AddTile({
 	label,
 	icon,
 	onClick,
+	className,
 }: {
 	label: string;
 	icon: ReactNode;
 	onClick: () => void;
+	className?: string;
 }) {
 	return (
 		<button
@@ -185,6 +205,7 @@ export function AddTile({
 			className={cn(
 				"flex min-h-12 w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-foreground/25 px-2 text-[11px] text-muted-foreground hover:border-foreground/50 hover:text-foreground",
 				tileFocusClass,
+				className,
 			)}
 		>
 			{icon}

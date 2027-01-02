@@ -72,18 +72,22 @@ export function ScreenshotStylePanel({
 	return (
 		<aside
 			aria-label={t("screenshot.background")}
-			className="flex max-h-[45%] shrink-0 flex-col gap-3 overflow-y-auto border-t border-foreground/10 bg-[hsl(var(--editor-panel))] p-3 text-foreground md:max-h-none md:w-80 md:overflow-hidden md:border-l md:border-t-0"
+			className="flex max-h-[55%] shrink-0 flex-col gap-3 overflow-y-auto border-t border-foreground/10 bg-[hsl(var(--editor-panel))] p-3 text-foreground md:max-h-none md:w-80 md:border-l md:border-t-0"
 		>
-			<BackgroundGallery
-				value={value}
-				onSelect={select}
-				onPreview={preview}
-				onPreviewEnd={finish}
-				gradients={GRADIENTS}
-				images={{ values: ownImages, onAdd: () => void addImage() }}
-				resolveUrl={(src) => screenshotBackgroundLoadUrl(src, imagePath)}
-				className="flex-auto"
-			/>
+			{/* Narrow or short windows scroll the whole panel; the others keep the controls in view and
+			    scroll only the list. */}
+			<div className="flex shrink-0 flex-col [@media(min-width:768px)_and_(min-height:640px)]:min-h-0 [@media(min-width:768px)_and_(min-height:640px)]:flex-1">
+				<BackgroundGallery
+					value={value}
+					onSelect={select}
+					onPreview={preview}
+					onPreviewEnd={finish}
+					gradients={GRADIENTS}
+					images={{ values: ownImages, onAdd: () => void addImage() }}
+					resolveUrl={(src) => screenshotBackgroundLoadUrl(src, imagePath)}
+					className="overflow-y-visible [@media(min-width:768px)_and_(min-height:640px)]:flex-auto [@media(min-width:768px)_and_(min-height:640px)]:overflow-y-auto"
+				/>
+			</div>
 			{error && (
 				<p role="alert" className="text-xs text-red-500">
 					{error}

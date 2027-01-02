@@ -200,7 +200,7 @@ export function BackgroundGallery({
 					value={id}
 					tabIndex={-1}
 					className={cn(
-						"custom-scrollbar -mx-1 mt-2 min-h-0 overflow-y-auto overscroll-contain px-1 py-1",
+						"custom-scrollbar -mx-1 mt-2 min-h-0 overflow-y-auto overscroll-contain px-1 py-1 [container-type:inline-size]",
 						className,
 					)}
 				>
@@ -255,56 +255,71 @@ function ImagesTab({
 	...selection
 }: SelectionProps & { custom: CustomBackgrounds; resolveUrl?: (value: string) => string }) {
 	const t = useScopedT("settings");
+	const hasOwn = custom.values.length > 0;
+	// Takes a whole row in narrow lists and a cell of the first group in wide ones.
+	const addOwn = (
+		<AddTile
+			icon={<ImageIcon size={14} className="shrink-0" />}
+			label={t("background.useOwnImage")}
+			onClick={custom.onAdd}
+			className={cn(
+				"col-span-full",
+				hasOwn
+					? "[@container_(min-width:400px)]:col-span-2"
+					: "[@container_(min-width:400px)]:col-span-1 [@container_(min-width:400px)]:aspect-[1.6] [@container_(min-width:400px)]:min-h-0",
+			)}
+		/>
+	);
 	return (
-		<div className="flex flex-col gap-3">
-			<AddTile
-				icon={<ImageIcon size={14} />}
-				label={t("background.useOwnImage")}
-				onClick={custom.onAdd}
-			/>
-			<TileGrid {...selection} values={[...custom.values, ...PHOTOS]}>
-				{custom.values.length > 0 && (
-					<TileGroup title={t("background.myImages")}>
-						{custom.values.map((image, index) => (
-							<Tile
-								key={image}
-								value={image}
-								label={`${t("background.image")} ${index + 1}`}
-								onRemove={custom.onRemove && (() => custom.onRemove?.(image))}
-								removeLabel={t("background.removeImage")}
-							>
-								<BackdropImage
-									url={resolveUrl?.(image) ?? image}
-									maxEdge={TILE_MAX_EDGE}
-								/>
-							</Tile>
-						))}
-					</TileGroup>
-				)}
-				<TileGroup columns={2}>
-					{PHOTO_WALLPAPERS.map(({ id, credit }) => {
-						const name = t(`background.photos.${id}`);
-						return (
-							<div key={id}>
-								<Tile
-									value={photoPath(id)}
-									label={name}
-									description={`${name} · ${credit}`}
-								>
-									<WallpaperThumbnail path={photoPath(id)} />
-								</Tile>
-								<p
-									aria-hidden="true"
-									className="mt-1 truncate text-[11px] text-muted-foreground"
-								>
-									{name}
-								</p>
-							</div>
-						);
-					})}
+		<TileGrid {...selection} values={[...custom.values, ...PHOTOS]}>
+			{hasOwn && (
+				<TileGroup title={t("background.myImages")}>
+					{addOwn}
+					{custom.values.map((image, index) => (
+						<Tile
+							key={image}
+							value={image}
+							label={`${t("background.image")} ${index + 1}`}
+							onRemove={custom.onRemove && (() => custom.onRemove?.(image))}
+							removeLabel={t("background.removeImage")}
+						>
+							<BackdropImage
+								url={resolveUrl?.(image) ?? image}
+								maxEdge={TILE_MAX_EDGE}
+							/>
+						</Tile>
+					))}
 				</TileGroup>
-			</TileGrid>
-		</div>
+			)}
+			<TileGroup columns={2}>
+				{!hasOwn && addOwn}
+				{PHOTO_WALLPAPERS.map(({ id, credit, showCredit }) => {
+					const name = t(`background.photos.${id}`);
+					return (
+						<div key={id}>
+							<Tile
+								value={photoPath(id)}
+								label={name}
+								description={`${name} · ${credit}`}
+							>
+								<WallpaperThumbnail path={photoPath(id)} />
+							</Tile>
+							<p
+								aria-hidden="true"
+								className="mt-1 truncate text-[11px] text-muted-foreground"
+							>
+								{name}
+							</p>
+							{showCredit && (
+								<p className="text-[11px] leading-snug text-muted-foreground">
+									{credit}
+								</p>
+							)}
+						</div>
+					);
+				})}
+			</TileGroup>
+		</TileGrid>
 	);
 }
 

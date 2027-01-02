@@ -16,15 +16,22 @@ export const TEXTURE_FAMILIES = [
 	{ id: "cosmos", textures: ["horizon", "crescent", "polaris", "orbit"] },
 ] as const;
 
-/** Photos with a documented source and license; see ATTRIBUTIONS.md. */
+/**
+ * Photos with a documented source and license; see ATTRIBUTIONS.md. Licenses that require credit set
+ * `showCredit`, which keeps it in view below the photo.
+ */
 export const PHOTO_WALLPAPERS = [
-	{ id: "matterhorn", credit: "Sam Ferrara · CC0" },
-	{ id: "dunes", credit: "Lionello DelPiccolo · CC0" },
-	{ id: "milky-way", credit: "Jakub Gorajek · CC0" },
-	{ id: "misty-peak", credit: "Slawek K · CC0" },
-	{ id: "snowy-range", credit: "Barbara Xia · CC0" },
-	{ id: "fjord", credit: "Colton Brown · CC0" },
-	{ id: "cosmic-cliffs", credit: "NASA, ESA, CSA, and STScI · CC BY 4.0" },
+	{ id: "matterhorn", credit: "Sam Ferrara · CC0", showCredit: false },
+	{ id: "dunes", credit: "Lionello DelPiccolo · CC0", showCredit: false },
+	{ id: "milky-way", credit: "Jakub Gorajek · CC0", showCredit: false },
+	{ id: "misty-peak", credit: "Slawek K · CC0", showCredit: false },
+	{ id: "snowy-range", credit: "Barbara Xia · CC0", showCredit: false },
+	{ id: "fjord", credit: "Colton Brown · CC0", showCredit: false },
+	{
+		id: "cosmic-cliffs",
+		credit: "NASA, ESA, CSA, and STScI · CC BY 4.0",
+		showCredit: true,
+	},
 ] as const;
 
 export const texturePath = (id: string) => `/wallpapers/texture-${id}.webp`;
