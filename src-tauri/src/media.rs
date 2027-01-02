@@ -1646,18 +1646,23 @@ mod tests {
 
     #[test]
     fn an_input_silent_after_a_pause_can_still_come_back() {
-        let health = PipelineHealth::for_audio("microphone", "mic");
-        health.record_buffer();
-        health.set_paused(true);
-        health.set_paused(false);
-        let long_ago = Instant::now() - FIRST_FRAME_TIMEOUT - Duration::from_secs(1);
-        *health.waiting_since.lock().unwrap() = long_ago;
-        if let Some(last_buffer) = health.last_buffer.lock().unwrap().as_mut() {
-            *last_buffer = long_ago;
+        // One that worked is missed soon; one that never did gets the time to start.
+        for (worked, silence) in [(true, OUTPUT_STALL_THRESHOLD), (false, FIRST_FRAME_TIMEOUT)] {
+            let health = PipelineHealth::for_audio("microphone", "mic");
+            if worked {
+                health.record_buffer();
+            }
+            health.set_paused(true);
+            health.set_paused(false);
+            let long_ago = Instant::now() - silence;
+            *health.waiting_since.lock().unwrap() = long_ago;
+            if let Some(last_buffer) = health.last_buffer.lock().unwrap().as_mut() {
+                *last_buffer = long_ago;
+            }
+            health.check_for_stall();
+            assert_eq!(health.audio_problem(), Some(AudioProblem::Stopped));
+            assert!(health.failure().is_none(), "a failure would never clear");
         }
-        health.check_for_stall();
-        assert_eq!(health.audio_problem(), Some(AudioProblem::Stopped));
-        assert!(health.failure().is_none(), "a failure would never clear");
     }
 
     #[test]
@@ -1672,7 +1677,10 @@ mod tests {
         };
         let switched = Some(AudioProblem::Switched);
         assert_eq!(problem_after("mic", &["mic", "mic"]), (None, 0));
-        assert_eq!(problem_after("mic", &["mic", "mic2", "mic2"]), (switched, 1));
+        assert_eq!(
+            problem_after("mic", &["mic", "mic2", "mic2"]),
+            (switched, 1)
+        );
         assert_eq!(problem_after("mic", &["saida.monitor"]), (switched, 1));
         assert_eq!(problem_after("mic", &["mic2", "mic"]), (None, 1));
         for default in ["default", "@DEFAULT_SOURCE@", ""] {

@@ -2,6 +2,7 @@
 import { MotionGlobalConfig } from "motion/react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { toast } from "sonner";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/contexts/I18nContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
@@ -117,4 +118,16 @@ it("clears the warning when the recording ends", async () => {
 	mocks.recorder.recording = false;
 	await render();
 	expect(notice()).toBeNull();
+});
+
+it("keeps other messages away from the bar and its clicks", async () => {
+	await act(async () => {
+		toast.error("The recording could not be finished", { duration: 12_000 });
+		await vi.advanceTimersByTimeAsync(100);
+	});
+	const message = document.querySelector("[data-sonner-toast]");
+	expect(message?.textContent).toContain("could not be finished");
+	expect(message?.className).toContain("pointer-events-none");
+	expect(message?.closest("[data-sonner-toaster]")?.getAttribute("data-y-position")).toBe("top");
+	act(() => void toast.dismiss());
 });
