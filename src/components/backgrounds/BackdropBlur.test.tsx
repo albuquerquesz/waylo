@@ -206,10 +206,12 @@ it("shows nothing for a broken picture, even with a blur in progress", () => {
 	finishBlur();
 	expect(onError).toHaveBeenCalledTimes(1);
 	expect(canvases()[1].width).toBe(0);
+	expect(canvases()[1].style.visibility).toBe("hidden");
 	expect(paintBlurredPixels).toHaveBeenCalledTimes(1);
 	decoded();
 	finishBlur();
 	expect(canvases()[1].width).toBe(800);
+	expect(canvases()[1].style.visibility).toBe("");
 });
 
 it("blurs pictures the worker could not decode, once they are loaded", () => {

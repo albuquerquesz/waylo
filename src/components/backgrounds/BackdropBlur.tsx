@@ -85,5 +85,13 @@ export function BackdropBlur({
 		};
 	}, [blurrer, update]);
 
-	return <canvas ref={canvasRef} aria-hidden="true" className={className} />;
+	return (
+		<canvas
+			ref={canvasRef}
+			aria-hidden="true"
+			className={className}
+			// WebKitGTK keeps showing the last pixels of a canvas that was emptied.
+			style={{ visibility: failed ? "hidden" : undefined }}
+		/>
+	);
 }
