@@ -10,7 +10,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 import type { AspectRatio } from "@/utils/aspectRatioUtils";
-import { widenLegacyCovers } from "../annotationTiming";
+import { migrateLegacyAnnotations } from "../annotationTiming";
 import type { useExportSettings } from "../export/useExportSettings";
 import type { UnsavedChangesDecision } from "../layout/EditorDialogs";
 import {
@@ -101,7 +101,7 @@ export function useProjectLifecycle(input: Input) {
 					: persistedEditor.borderRadius,
 		});
 		if (loadedProject.version < 3) {
-			editor.annotationRegions = widenLegacyCovers(
+			editor.annotationRegions = migrateLegacyAnnotations(
 				editor.annotationRegions,
 				editor.clipRegions,
 			);

@@ -2,10 +2,12 @@ import type { Dispatch, SetStateAction } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { isAnnotationActive } from "@/lib/exporter/annotationRenderer";
-import { widenLegacyCovers } from "./annotationTiming";
+import { migrateLegacyAnnotations } from "./annotationTiming";
 import { buildExportRenderOptions } from "./export/buildExportRenderOptions";
+import { useAnnotationRegionCommands } from "./hooks/useAnnotationRegionCommands";
 import { useClipRegionCommands } from "./hooks/useClipRegionCommands";
 import { useTimelineProjection } from "./hooks/useTimelineProjection";
+import { normalizeProjectEditor } from "./projectPersistence";
 import type { AnnotationRegion, ClipRegion } from "./types";
 
 const clip = (id: string, startMs: number, endMs: number, speed = 1): ClipRegion => ({
@@ -228,28 +230,124 @@ describe("annotations while clips are edited", () => {
 		expect(endMs).toBeGreaterThanOrEqual(3000);
 	});
 
+	const shown = (state: ReturnType<typeof edit>) =>
+		spans(exported(state.annotations, state.clips));
+	const resize = (state: ReturnType<typeof edit>, start: number, end: number) =>
+		edit(state.annotations, state.clips, (c) => c.handleClipSpanChange("a", { start, end }));
+
+	it.each([1, 2, 0.5])("come back when a clip at %dx trimmed past them is stretched", (speed) => {
+		const before = { annotations: [cover(1500, 2500)], clips: [clip("a", 0, 4000, speed)] };
+		const expected = shown(before);
+		const trimmed = resize(before, 0, 1000);
+		expect(trimmed.annotations).toHaveLength(1);
+		for (const end of [1800, 2200, 4000]) {
+			expect(shown(resize(trimmed, 0, end))).toEqual(expected);
+		}
+		const again = resize(resize(resize(trimmed, 0, 1600), 0, 900), 0, 4000);
+		expect(shown(again)).toEqual(expected);
+		expect(spans(again.annotations)).toEqual([[1500, 2500]]);
+	});
+
+	it("wait for their content when a clip is moved away, off the clips", () => {
+		const clips = [clip("a", 0, 1000, 2), clip("b", 2000, 3000)];
+		const moved = edit([cover(600, 900)], clips, (c) =>
+			c.handleClipSpanChange("b", { start: 1000, end: 2000 }),
+		);
+		const away = edit(moved.annotations, moved.clips, (c) => c.handleClipDelete("a"));
+		const over = edit(away.annotations, away.clips, (c) =>
+			c.handleClipSpanChange("b", { start: 0, end: 1000 }),
+		);
+		const [bar] = over.annotations;
+		expect(bar.startMs).toBeGreaterThanOrEqual(1000);
+		expect(shown(over)).toEqual([[1200, 1800]]);
+		const back = edit(over.annotations, over.clips, (c) =>
+			c.handleClipSpanChange("b", { start: 0, end: 2000 }),
+		);
+		expect(spans(back.annotations)).toEqual([[1200, 1800]]);
+	});
+
 	it("go away with the clip they were over, and only then", () => {
 		const clips = [clip("a", 0, 1000), clip("b", 1000, 2000)];
 		const remove = (annotation: AnnotationRegion) =>
 			spans(edit([annotation], clips, (c) => c.handleClipDelete("b")).annotations);
-		expect(remove(cover(1200, 1800))).toEqual([]);
-		expect(remove(cover(200, 800))).toEqual([[200, 800]]);
-		expect(remove(cover(3000, 3500))).toEqual([[3000, 3500]]);
+		expect(remove(cover(1200, 1800, "text"))).toEqual([]);
+		expect(remove(cover(200, 800, "text"))).toEqual([[200, 800]]);
+		expect(remove(cover(800, 1200, "text"))).toEqual([[800, 1200]]);
+		expect(remove(cover(3000, 3500, "text"))).toEqual([[3000, 3500]]);
+	});
+
+	it("keep hiding deleted content that a neighbor clip brings back", () => {
+		const clips = [clip("a", 0, 1000), clip("b", 1000, 2000)];
+		const deleted = edit([cover(1200, 1800)], clips, (c) => c.handleClipDelete("b"));
+		expect(shown(resize(deleted, 0, 2000))).toEqual([[1200, 1800]]);
+		const empty = edit(deleted.annotations, deleted.clips, (c) => c.handleClipDelete("a"));
+		expect(shown(empty)).toEqual([[1200, 1800]]);
+	});
+
+	it("are where their bar is once it is moved by hand", () => {
+		const trimmed = resize({ annotations: [cover(1500, 2500)], clips: whole }, 0, 1000);
+		expect(trimmed.annotations[0].recordedSpan).toBeDefined();
+		let annotations = trimmed.annotations;
+		const commands = renderHook(() =>
+			useAnnotationRegionCommands({
+				setAnnotationRegions: (next) => {
+					annotations = typeof next === "function" ? next(annotations) : next;
+				},
+				selectedAnnotationId: null,
+				setSelectedAnnotationId: vi.fn(),
+				setSelectedZoomId: vi.fn(),
+				nextAnnotationIdRef: { current: 1 },
+				nextAnnotationZIndexRef: { current: 1 },
+			}),
+		);
+		commands.handleAnnotationSpanChange("cover", { start: 200, end: 700 });
+		expect(spans(exported(annotations, trimmed.clips))).toEqual([[200, 700]]);
+	});
+
+	it("keep their part of the recording in the saved project", () => {
+		const trimmed = resize({ annotations: [cover(1500, 2500)], clips: whole }, 0, 1000);
+		const { annotationRegions } = normalizeProjectEditor(
+			JSON.parse(JSON.stringify({ annotationRegions: trimmed.annotations })),
+		);
+		expect(spans(exported(annotationRegions, whole))).toEqual([[1500, 2500]]);
 	});
 });
 
-describe("covers saved by older versions", () => {
-	it("cover both what the timeline showed and what was exported", () => {
-		const [region] = widenLegacyCovers([cover(1500, 2000)], [clip("a", 0, 2000, 2)]);
-		const [[startMs, endMs]] = spans(exported([region], [clip("a", 0, 2000, 2)]));
-		expect(startMs).toBeLessThanOrEqual(1500);
-		expect(endMs).toBeGreaterThanOrEqual(4000);
+describe("annotations saved by older versions", () => {
+	const fast = [clip("a", 0, 2000, 2)];
+	const migrated = (annotation: AnnotationRegion, clips: ClipRegion[]) =>
+		spans(exported(migrateLegacyAnnotations([annotation], clips), clips))[0];
+
+	it.each<[string, ClipRegion[], [number, number]]>([
+		["a fast clip", fast, [1501, 2002]],
+		["the part of a fast clip past its end on the timeline", fast, [2300, 3300]],
+		["a slow clip", [clip("a", 0, 1000), clip("b", 1000, 4000, 0.5)], [1201, 1900]],
+		[
+			"halves that share part of the recording",
+			[clip("a", 0, 1000, 2), clip("b", 1000, 2000, 2)],
+			[1500, 1801],
+		],
+		["content no clip shows", [clip("a", 0, 1000), clip("b", 1000, 4000, 0.5)], [3000, 3500]],
+	])("show up when they did over %s", (_name, clips, span) => {
+		expect(migrated(cover(...span, "text"), clips)).toEqual(span);
 	});
 
-	it("do not change without speed changes, and other annotations never do", () => {
+	it("put the bar over the content", () => {
+		expect(spans(migrateLegacyAnnotations([cover(2300, 3300, "text")], fast))).toEqual([
+			[1150, 1650],
+		]);
+	});
+
+	it("cover both what the timeline showed and what was exported", () => {
+		expect(migrated(cover(1500, 2000), fast)).toEqual([1500, 4000]);
+		expect(migrated(cover(2300, 3300), fast)).toEqual([2300, 3300]);
+	});
+
+	it("do not change without speed changes", () => {
 		const cut = [clip("a", 0, 1800), clip("b", 2100, 4000)];
-		expect(spans(widenLegacyCovers([cover(1500, 2500)], cut))).toEqual([[1500, 2500]]);
-		const fast = [clip("a", 0, 2000, 2)];
-		expect(spans(widenLegacyCovers([cover(1500, 2000, "text")], fast))).toEqual([[1500, 2000]]);
+		for (const type of ["blur", "text"] as const) {
+			const annotation = cover(1500, 2500, type);
+			expect(migrateLegacyAnnotations([annotation], cut)).toEqual([annotation]);
+		}
 	});
 });

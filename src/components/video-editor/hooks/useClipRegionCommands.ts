@@ -1,7 +1,7 @@
 import type { Span } from "dnd-timeline";
 import { type Dispatch, type MutableRefObject, type SetStateAction, useCallback } from "react";
 import { toast } from "sonner";
-import { retimeAnnotations } from "../annotationTiming";
+import { dropAnnotationsOfDeletedClip, retimeAnnotations } from "../annotationTiming";
 import { planClipSpeedChange } from "../clipSpeedChange";
 import type {
 	AnnotationRegion,
@@ -214,20 +214,25 @@ export function useClipRegionCommands({
 	const handleClipDelete = useCallback(
 		(id: string) => {
 			const deletedClip = clipRegions.find((clip) => clip.id === id);
-			commitClipRegions(clipRegions.filter((clip) => clip.id !== id));
+			const remainingClips = clipRegions.filter((clip) => clip.id !== id);
 			if (deletedClip) {
+				setAnnotationRegions((current) =>
+					dropAnnotationsOfDeletedClip(current, deletedClip, remainingClips),
+				);
 				const outsideDeletedClip = (region: { startMs: number; endMs: number }) =>
 					region.endMs <= deletedClip.startMs || region.startMs >= deletedClip.endMs;
 				setZoomRegions((current) => current.filter(outsideDeletedClip));
 				setSpeedRegions((current) => current.filter(outsideDeletedClip));
 				setAudioRegions((current) => current.filter(outsideDeletedClip));
 			}
+			commitClipRegions(remainingClips);
 			if (selectedClipId === id) setSelectedClipId(null);
 		},
 		[
 			clipRegions,
 			commitClipRegions,
 			selectedClipId,
+			setAnnotationRegions,
 			setAudioRegions,
 			setSelectedClipId,
 			setSpeedRegions,

@@ -55,15 +55,39 @@ function translateSpan(span: Span, clips: ClipRegion[], from: Clock): Span | nul
 	};
 }
 
+function getRecordedSpan(annotation: AnnotationRegion, clips: ClipRegion[]): Span | null {
+	return annotation.recordedSpan ?? translateSpan(annotation, clips, "timeline");
+}
+
+/** Moves the bar of an annotation to where the clips show its part of the recording. */
+function placeAnnotation(
+	{ recordedSpan: _previous, ...annotation }: AnnotationRegion,
+	recorded: Span,
+	clips: ClipRegion[],
+): AnnotationRegion {
+	const { startMs, endMs } = annotation;
+	const isOverClip = clips.some((clip) => startMs < clip.endMs && endMs > clip.startMs);
+	const timelineEndMs = Math.max(0, ...clips.map((clip) => clip.endMs));
+	// Out of sight, the bar stays where it was unless that would put it over other content.
+	const hidden = isOverClip
+		? { startMs: timelineEndMs, endMs: timelineEndMs + endMs - startMs }
+		: { startMs, endMs };
+	const placed = { ...annotation, ...(translateSpan(recorded, clips, "source") ?? hidden) };
+	const derived = translateSpan(placed, clips, "timeline");
+	const isExact = derived?.startMs === recorded.startMs && derived.endMs === recorded.endMs;
+	return isExact ? placed : { ...placed, recordedSpan: recorded };
+}
+
 /** Playback and exports follow the clock of the recording, not the one of the timeline. */
 export function toSourceAnnotations(
 	annotations: AnnotationRegion[],
 	clips: ClipRegion[],
 ): AnnotationRegion[] {
-	if (clips.length === 0) return annotations;
+	// Without clips the whole recording plays, and both clocks are the same.
+	const unmapped = clips.length === 0 ? null : NEVER;
 	return annotations.map((annotation) => ({
 		...annotation,
-		...(translateSpan(annotation, clips, "timeline") ?? NEVER),
+		...(getRecordedSpan(annotation, clips) ?? unmapped),
 	}));
 }
 
@@ -73,29 +97,52 @@ export function retimeAnnotations(
 	previousClips: ClipRegion[],
 	nextClips: ClipRegion[],
 ): AnnotationRegion[] {
-	return annotations.flatMap((annotation) => {
-		const source = translateSpan(annotation, previousClips, "timeline");
-		if (!source) return [annotation];
-		const span = translateSpan(source, nextClips, "source");
-		return span ? [{ ...annotation, ...span }] : [];
+	return annotations.map((annotation) => {
+		const recorded = getRecordedSpan(annotation, previousClips);
+		return recorded ? placeAnnotation(annotation, recorded, nextClips) : annotation;
 	});
 }
 
 /**
- * Older versions drew timeline times as if they were recording times. What a saved blur was
- * meant to hide is unknown where a clip changes speed, so it covers both readings.
+ * Drops the annotations that were over a deleted clip and are not over any other. Covers stay:
+ * stretching a neighbor clip can bring back what they hide.
  */
-export function widenLegacyCovers(
+export function dropAnnotationsOfDeletedClip(
+	annotations: AnnotationRegion[],
+	deletedClip: ClipRegion,
+	remainingClips: ClipRegion[],
+): AnnotationRegion[] {
+	const isOver = (annotation: AnnotationRegion, clips: ClipRegion[]) => {
+		const recorded = getRecordedSpan(annotation, [deletedClip, ...remainingClips]);
+		return recorded !== null && translateSpan(recorded, clips, "source") !== null;
+	};
+	return annotations.filter(
+		(annotation) =>
+			annotation.type === "blur" ||
+			!isOver(annotation, [deletedClip]) ||
+			isOver(annotation, remainingClips),
+	);
+}
+
+/**
+ * Older versions drew timeline times as if they were recording times. Annotations keep showing up
+ * when they did. What a cover was meant to hide is unknown where a clip changes speed, so it also
+ * covers what its bar was over.
+ */
+export function migrateLegacyAnnotations(
 	annotations: AnnotationRegion[],
 	clips: ClipRegion[],
 ): AnnotationRegion[] {
+	if (clips.length === 0) return annotations;
 	return annotations.map((annotation) => {
-		const span = annotation.type === "blur" && translateSpan(annotation, clips, "source");
-		if (!span) return annotation;
-		return {
-			...annotation,
-			startMs: Math.min(annotation.startMs, span.startMs),
-			endMs: Math.max(annotation.endMs, span.endMs),
-		};
+		const { startMs, endMs } = annotation;
+		const shown = annotation.type === "blur" && translateSpan(annotation, clips, "timeline");
+		const recorded = shown
+			? {
+					startMs: Math.min(startMs, shown.startMs),
+					endMs: Math.max(endMs, shown.endMs),
+				}
+			: { startMs, endMs };
+		return placeAnnotation(annotation, recorded, clips);
 	});
 }
