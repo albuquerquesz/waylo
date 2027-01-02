@@ -34,6 +34,19 @@ describe("resolveVideoUrl", () => {
 });
 
 describe("normalizeProjectEditor", () => {
+	it("opens projects that used a removed wallpaper without losing other settings", () => {
+		const saved = {
+			wallpaper: "/wallpapers/tahoe-light.jpg",
+			backgroundBlur: 2.5,
+			borderRadius: 21,
+			shadowIntensity: 0.3,
+		};
+		expect(normalizeProjectEditor(saved)).toMatchObject({
+			...saved,
+			wallpaper: "/wallpapers/texture-current.webp",
+		});
+	});
+
 	it("defaults to 8% on macOS and square corners elsewhere", () => {
 		expect(getDefaultBorderRadiusPercent("MacIntel")).toBe(8);
 		expect(getDefaultBorderRadiusPercent("Win32")).toBe(0);

@@ -20,16 +20,6 @@
 		"viewNative": "100%",
 		"viewNativeDescription": "이미지 픽셀 하나를 화면 픽셀 하나로 표시",
 		"background": "배경",
-		"backgroundColor": "배경색",
-		"gradient": "그라데이션",
-		"gradientCatalog": "카탈로그",
-		"gradientMine": "내 그라데이션",
-		"gradientCustom": "사용자 지정",
-		"gradientFrom": "시작",
-		"gradientTo": "끝",
-		"gradientAngle": "각도",
-		"saveGradient": "그라데이션 저장",
-		"removeGradient": "그라데이션 삭제",
 		"tilt": "각도",
 		"tiltPresets": "프리셋",
 		"tiltFront": "정면",
@@ -53,7 +43,9 @@
 		"exportSize": "내보내기 크기",
 		"exportPublication": "게시용 · 1920 px",
 		"exportOriginal": "원본",
-		"toastEdit": "편집"
+		"toastEdit": "편집",
+		"corners": "모서리",
+		"shadow": "그림자"
 	},
 	"playback": {
 		"play": "재생",

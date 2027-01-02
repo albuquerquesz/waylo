@@ -20,16 +20,6 @@
 		"viewNative": "100%",
 		"viewNativeDescription": "One image pixel per display pixel",
 		"background": "Background",
-		"backgroundColor": "Background color",
-		"gradient": "Gradient",
-		"gradientCatalog": "Catalog",
-		"gradientMine": "My gradients",
-		"gradientCustom": "Customize",
-		"gradientFrom": "From",
-		"gradientTo": "To",
-		"gradientAngle": "Angle",
-		"saveGradient": "Save gradient",
-		"removeGradient": "Remove gradient",
 		"tilt": "Angle",
 		"tiltPresets": "Presets",
 		"tiltFront": "Front",
@@ -53,7 +43,9 @@
 		"exportSize": "Export size",
 		"exportPublication": "Publication · 1920 px",
 		"exportOriginal": "Original",
-		"toastEdit": "Edit"
+		"toastEdit": "Edit",
+		"corners": "Corners",
+		"shadow": "Shadow"
 	},
 	"playback": {
 		"play": "Play",

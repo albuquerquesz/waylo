@@ -20,16 +20,6 @@
 		"viewNative": "100%",
 		"viewNativeDescription": "Один пиксель изображения на пиксель экрана",
 		"background": "Фон",
-		"backgroundColor": "Цвет фона",
-		"gradient": "Градиент",
-		"gradientCatalog": "Каталог",
-		"gradientMine": "Мои градиенты",
-		"gradientCustom": "Настроить",
-		"gradientFrom": "От",
-		"gradientTo": "До",
-		"gradientAngle": "Угол",
-		"saveGradient": "Сохранить градиент",
-		"removeGradient": "Удалить градиент",
 		"tilt": "Угол",
 		"tiltPresets": "Пресеты",
 		"tiltFront": "Прямо",
@@ -53,7 +43,9 @@
 		"exportSize": "Размер экспорта",
 		"exportPublication": "Публикация · 1920 px",
 		"exportOriginal": "Оригинал",
-		"toastEdit": "Править"
+		"toastEdit": "Править",
+		"corners": "Углы",
+		"shadow": "Тень"
 	},
 	"playback": {
 		"play": "Воспроизвести",

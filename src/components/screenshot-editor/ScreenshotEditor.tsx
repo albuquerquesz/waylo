@@ -17,11 +17,11 @@ import { useI18n, useScopedT } from "../../contexts/I18nContext";
 import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
 import { tauriApi } from "../../lib/tauriApi";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
-import { GradientPicker } from "./GradientPicker";
-import { ImageBackgroundPicker } from "./ImageBackgroundPicker";
 import { ScreenshotBackdrop } from "./ScreenshotBackdrop";
+import { ScreenshotStylePanel } from "./ScreenshotStylePanel";
 import {
 	loadScreenshotBackgroundImage,
+	migrateScreenshotBackground,
 	screenshotBackgroundLoadUrl,
 } from "./screenshotBackgrounds";
 import {
@@ -43,7 +43,6 @@ import {
 	normalizeTilt,
 	tiltQuad,
 } from "./screenshotPerspective";
-import { TiltPicker } from "./TiltPicker";
 import { useScreenshotViewport } from "./useScreenshotViewport";
 
 type Tool = "select" | "rectangle" | "ellipse" | "arrow" | "pen" | "highlighter" | "blur" | "text";
@@ -144,8 +143,6 @@ export default function ScreenshotEditor() {
 	const [renderedDocument, setRenderedDocument] = useState<ScreenshotDocument | null>(null);
 	const [busy, setBusy] = useState(false);
 	const busyRef = useRef(false);
-	const showBackgroundError = useCallback((error: unknown) => setMessage(String(error)), []);
-
 	const clearPreview = useCallback(() => {
 		if (previewFrameRef.current !== null) {
 			window.cancelAnimationFrame(previewFrameRef.current);
@@ -196,9 +193,10 @@ export default function ScreenshotEditor() {
 				if (!active) return;
 				cancelDrawing();
 				setImageReady(false);
-				const normalized = withoutLegacyDevice(loaded);
+				const normalized = migrateScreenshotBackground(withoutLegacyDevice(loaded));
 				const isWeb = loaded.capture?.kind === "web";
-				lastSavedRef.current = isWeb ? null : loaded;
+				// Opening an older capture never rewrites its file; the next edit does.
+				lastSavedRef.current = isWeb ? null : normalized;
 				setRenderedDocument(isWeb ? null : normalized);
 				dispatch({ type: "load", document: normalized });
 				setImageUrl(media.url);
@@ -450,6 +448,10 @@ export default function ScreenshotEditor() {
 	const copy = () => renderAndPersist(tauriApi.copyScreenshotPng, t("screenshot.copied"));
 	const dirty = imageReady && document !== renderedDocument;
 
+	const showBackgroundError = useCallback(
+		() => setMessage(translate("settings.background.loadError")),
+		[translate],
+	);
 	const activeToolLabel = t(`screenshot.tools.${tool}`);
 	const toolButtonClass =
 		"flex size-9 shrink-0 items-center justify-center rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400";
@@ -486,7 +488,7 @@ export default function ScreenshotEditor() {
 
 	return (
 		<main className="flex h-full flex-col bg-[hsl(var(--editor-bg))] text-foreground">
-			<header className="flex min-h-14 shrink-0 items-center gap-2 border-b border-white/10 bg-[hsl(var(--editor-header))] px-3">
+			<header className="flex min-h-14 shrink-0 items-center gap-2 border-b border-foreground/10 bg-[hsl(var(--editor-header))] px-3">
 				<div className="hidden shrink-0 pr-2 text-sm font-semibold lg:block">
 					{t("screenshot.title")}
 				</div>
@@ -501,7 +503,7 @@ export default function ScreenshotEditor() {
 							<button
 								key={id}
 								type="button"
-								className={`${toolButtonClass} ${tool === id ? "bg-blue-500/20 text-blue-300 ring-1 ring-blue-400/60" : "bg-white/5 text-white/70 hover:bg-white/10 hover:text-white"}`}
+								className={`${toolButtonClass} ${tool === id ? "bg-blue-500/20 text-blue-600 dark:text-blue-300 ring-1 ring-blue-400/60" : "bg-foreground/5 text-foreground/70 hover:bg-foreground/10 hover:text-foreground"}`}
 								onClick={() => {
 									cancelDrawing();
 									setTool(id);
@@ -515,27 +517,27 @@ export default function ScreenshotEditor() {
 						);
 					})}
 				</div>
-				<div className="h-6 w-px shrink-0 bg-white/10" />
+				<div className="h-6 w-px shrink-0 bg-foreground/10" />
 				<Popover open={colorOpen} onOpenChange={setColorOpen}>
 					<PopoverTrigger asChild>
 						<button
 							type="button"
-							className={`${toolButtonClass} gap-1 bg-white/5 text-white/80 hover:bg-white/10`}
+							className={`${toolButtonClass} gap-1 bg-foreground/5 text-foreground/80 hover:bg-foreground/10`}
 							aria-label={t("screenshot.annotationColor")}
 							title={t("screenshot.annotationColor")}
 						>
 							<PaletteIcon size={17} />
 							<span
-								className="size-2.5 rounded-full ring-1 ring-white/30"
+								className="size-2.5 rounded-full ring-1 ring-foreground/30"
 								style={{ backgroundColor: color }}
 							/>
 						</button>
 					</PopoverTrigger>
 					<PopoverContent
 						align="start"
-						className="w-60 border-white/15 bg-[hsl(var(--editor-header))] p-3 text-white shadow-xl"
+						className="w-60 border-foreground/15 bg-[hsl(var(--editor-header))] p-3 text-foreground shadow-xl"
 					>
-						<div className="mb-3 text-xs font-medium text-white/70">
+						<div className="mb-3 text-xs font-medium text-foreground/70">
 							{t("screenshot.annotationColor")}
 						</div>
 						<div className="flex flex-wrap gap-2">
@@ -543,7 +545,7 @@ export default function ScreenshotEditor() {
 								<button
 									key={value}
 									type="button"
-									className={`size-7 rounded-full ring-offset-2 ring-offset-[hsl(var(--editor-header))] focus-visible:outline-2 focus-visible:outline-blue-400 ${color === value ? "ring-2 ring-blue-400" : "ring-1 ring-white/25"}`}
+									className={`size-7 rounded-full ring-offset-2 ring-offset-[hsl(var(--editor-header))] focus-visible:outline-2 focus-visible:outline-blue-400 ${color === value ? "ring-2 ring-blue-400" : "ring-1 ring-foreground/25"}`}
 									style={{ backgroundColor: value }}
 									aria-label={value}
 									aria-pressed={color === value}
@@ -554,14 +556,14 @@ export default function ScreenshotEditor() {
 								/>
 							))}
 						</div>
-						<label className="mt-3 flex items-center justify-between text-xs text-white/70">
+						<label className="mt-3 flex items-center justify-between text-xs text-foreground/70">
 							{t("screenshot.customColor")}
 							<input
 								type="color"
 								value={color}
 								onChange={(event) => setColor(event.target.value)}
 								aria-label={t("screenshot.customColor")}
-								className="h-8 w-10 cursor-pointer rounded border border-white/20 bg-transparent"
+								className="h-8 w-10 cursor-pointer rounded border border-foreground/20 bg-transparent"
 							/>
 						</label>
 					</PopoverContent>
@@ -569,7 +571,7 @@ export default function ScreenshotEditor() {
 				<div className="flex shrink-0 items-center gap-1">
 					<button
 						type="button"
-						className={`${toolButtonClass} ${history.past.length === 0 && !history.transactionStart ? "text-white/30" : "text-white/75 hover:bg-white/10"}`}
+						className={`${toolButtonClass} ${history.past.length === 0 && !history.transactionStart ? "text-foreground/30" : "text-foreground/75 hover:bg-foreground/10"}`}
 						disabled={history.past.length === 0 && !history.transactionStart}
 						onClick={() => {
 							cancelDrawing();
@@ -582,7 +584,7 @@ export default function ScreenshotEditor() {
 					</button>
 					<button
 						type="button"
-						className={`${toolButtonClass} ${history.future.length === 0 ? "text-white/30" : "text-white/75 hover:bg-white/10"}`}
+						className={`${toolButtonClass} ${history.future.length === 0 ? "text-foreground/30" : "text-foreground/75 hover:bg-foreground/10"}`}
 						disabled={history.future.length === 0}
 						onClick={() => {
 							cancelDrawing();
@@ -618,7 +620,7 @@ export default function ScreenshotEditor() {
 						type="button"
 						disabled={busy}
 						onClick={() => void save()}
-						className="relative rounded-md bg-white/10 px-3 py-1.5 text-xs text-white/85 hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-blue-400 disabled:opacity-60"
+						className="relative rounded-md bg-foreground/10 px-3 py-1.5 text-xs text-foreground/85 hover:bg-foreground/15 focus-visible:outline-2 focus-visible:outline-blue-400 disabled:opacity-60"
 						title={`${translate("common.actions.save")} (Ctrl+S)`}
 					>
 						{translate("common.actions.save")}
@@ -639,108 +641,50 @@ export default function ScreenshotEditor() {
 					</button>
 				</div>
 			</header>
-			<section ref={viewportRef} className="min-h-0 flex-1 overflow-auto">
-				<div
-					className="flex items-center justify-center"
-					style={{ width: contentWidth, height: contentHeight }}
-				>
+			<div className="flex min-h-0 flex-1 flex-col md:flex-row">
+				<section ref={viewportRef} className="min-h-0 min-w-0 flex-1 overflow-auto">
 					<div
-						ref={canvasContainerRef}
-						className="relative shrink-0"
-						style={{
-							width: canvasWidth * displayScale,
-							height: canvasHeight * displayScale,
-						}}
+						className="flex items-center justify-center"
+						style={{ width: contentWidth, height: contentHeight }}
 					>
-						<ScreenshotBackdrop
-							background={background}
-							imagePath={imagePath}
-							onError={showBackgroundError}
-						/>
-						<canvas
-							ref={canvasRef}
-							className="absolute inset-0 h-full w-full rounded-xl"
-						/>
-						<canvas
-							ref={previewRef}
-							className="absolute inset-0 h-full w-full touch-none"
-							onPointerDown={pointerDown}
-							onPointerMove={pointerMove}
-							onPointerUp={pointerUp}
-							onPointerCancel={cancelDrawing}
-							onLostPointerCapture={cancelDrawing}
-							aria-label={t("screenshot.canvasLabel")}
-						/>
+						<div
+							ref={canvasContainerRef}
+							className="relative shrink-0"
+							style={{
+								width: canvasWidth * displayScale,
+								height: canvasHeight * displayScale,
+							}}
+						>
+							<ScreenshotBackdrop
+								background={background}
+								imagePath={imagePath}
+								onError={showBackgroundError}
+							/>
+							<canvas
+								ref={canvasRef}
+								className="absolute inset-0 h-full w-full rounded-xl"
+							/>
+							<canvas
+								ref={previewRef}
+								className="absolute inset-0 h-full w-full touch-none"
+								onPointerDown={pointerDown}
+								onPointerMove={pointerMove}
+								onPointerUp={pointerUp}
+								onPointerCancel={cancelDrawing}
+								onLostPointerCapture={cancelDrawing}
+								aria-label={t("screenshot.canvasLabel")}
+							/>
+						</div>
 					</div>
-				</div>
-			</section>
-			<div className="flex shrink-0 items-center gap-3 border-t border-white/10 bg-[hsl(var(--editor-panel))] px-4 py-2 text-xs text-white/65">
-				<label className="flex items-center gap-2">
-					{t("screenshot.background")}
-					<input
-						type="color"
-						aria-label={t("screenshot.backgroundColor")}
-						value={
-							document.frame.background.kind === "solid"
-								? document.frame.background.color
-								: document.frame.background.kind === "gradient"
-									? document.frame.background.from
-									: "#202124"
-						}
-						onChange={(event) => {
-							const nextColor = event.target.value;
-							dispatch({
-								type: "preview",
-								update: (current) => ({
-									...current,
-									frame: {
-										...current.frame,
-										background: { kind: "solid", color: nextColor },
-									},
-								}),
-							});
-						}}
-						onBlur={() => dispatch({ type: "finish" })}
-						onKeyUp={() => dispatch({ type: "finish" })}
-						className="h-7 w-9 cursor-pointer rounded border border-white/20 bg-transparent"
-					/>
-				</label>
-				<GradientPicker background={document.frame.background} dispatch={dispatch} />
-				<ImageBackgroundPicker
-					background={document.frame.background}
+				</section>
+				<ScreenshotStylePanel
+					frame={document.frame}
 					dispatch={dispatch}
 					imagePath={imagePath}
 					sidecarPath={sidecarPath}
 				/>
-				<label className="ml-2 flex items-center gap-2">
-					{t("screenshot.padding")}
-					<input
-						type="range"
-						min="0"
-						max="160"
-						value={document.frame.padding}
-						aria-label={t("screenshot.padding")}
-						onPointerDown={() => dispatch({ type: "begin" })}
-						onChange={(event) => {
-							const padding = Number(event.target.value);
-							dispatch({
-								type: "preview",
-								update: (current) => ({
-									...current,
-									frame: { ...current.frame, padding },
-								}),
-							});
-						}}
-						onPointerUp={() => dispatch({ type: "finish" })}
-						onPointerCancel={() => dispatch({ type: "finish" })}
-						onBlur={() => dispatch({ type: "finish" })}
-						onKeyUp={() => dispatch({ type: "finish" })}
-						className="w-24 accent-blue-500"
-					/>
-				</label>
-				<TiltPicker tilt={tilt} dispatch={dispatch} />
 			</div>
-			<footer className="flex min-h-10 shrink-0 items-center gap-3 border-t border-white/10 px-4 py-1 text-xs text-white/50">
+			<footer className="flex min-h-10 shrink-0 items-center gap-3 border-t border-foreground/10 px-4 py-1 text-xs text-foreground/50">
 				<span className="min-w-0 flex-1 truncate">
 					{message && `${message} · `}
 					{`${t("screenshot.tool")}: ${activeToolLabel}`}
@@ -762,7 +706,7 @@ export default function ScreenshotEditor() {
 									? "screenshot.viewFit"
 									: "screenshot.viewNativeDescription",
 							)}
-							className={`rounded-md px-2.5 py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 disabled:opacity-40 ${viewMode === mode ? "bg-blue-500/20 text-blue-300 ring-1 ring-blue-400/60" : "bg-white/5 text-white/70 hover:bg-white/10 hover:text-white"}`}
+							className={`rounded-md px-2.5 py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 disabled:opacity-40 ${viewMode === mode ? "bg-blue-500/20 text-blue-600 dark:text-blue-300 ring-1 ring-blue-400/60" : "bg-foreground/5 text-foreground/70 hover:bg-foreground/10 hover:text-foreground"}`}
 						>
 							{t(mode === "fit" ? "screenshot.viewFit" : "screenshot.viewNative")}
 						</button>

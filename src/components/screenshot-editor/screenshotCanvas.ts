@@ -225,6 +225,13 @@ function paintBackground(
 	ctx.fillRect(0, 0, width, height);
 }
 
+/** Canvas shadows ignore the transform, so supersampled renders have to scale them. */
+function applyCardShadow(ctx: CanvasRenderingContext2D, shadow: number, renderScale: number) {
+	ctx.shadowColor = "rgba(0,0,0,.38)";
+	ctx.shadowBlur = shadow * renderScale;
+	ctx.shadowOffsetY = Math.min(8, shadow / 3) * renderScale;
+}
+
 function paintCardShadow(
 	ctx: CanvasRenderingContext2D,
 	padding: number,
@@ -232,11 +239,11 @@ function paintCardShadow(
 	cardHeight: number,
 	radius: number,
 	shadow: number,
+	renderScale: number,
 ) {
+	if (shadow <= 0) return;
 	ctx.save();
-	ctx.shadowColor = "rgba(0,0,0,.38)";
-	ctx.shadowBlur = shadow;
-	ctx.shadowOffsetY = 8;
+	applyCardShadow(ctx, shadow, renderScale);
 	ctx.beginPath();
 	ctx.roundRect(padding, padding, cardWidth, cardHeight, radius);
 	ctx.fillStyle = "#000";
@@ -316,11 +323,11 @@ function drawScreenshot(
 			effectCtx.clearRect(0, 0, effectCanvas.width, effectCanvas.height);
 			effectCtx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
 			fillBackground(effectCtx);
-			paintCardShadow(effectCtx, padding, cardWidth, cardHeight, radius, shadow);
+			paintCardShadow(effectCtx, padding, cardWidth, cardHeight, radius, shadow, renderScale);
 			compositeDownsampled(ctx, effectCanvas, width, height);
 		} else {
 			fillBackground(ctx);
-			paintCardShadow(ctx, padding, cardWidth, cardHeight, radius, shadow);
+			paintCardShadow(ctx, padding, cardWidth, cardHeight, radius, shadow, 1);
 		}
 
 		ctx.save();
@@ -401,18 +408,14 @@ function drawScreenshot(
 		effectCtx.setTransform(1, 0, 0, 1, 0, 0);
 		effectCtx.clearRect(0, 0, effectCanvas.width, effectCanvas.height);
 		effectCtx.save();
-		effectCtx.shadowColor = "rgba(0,0,0,.38)";
-		effectCtx.shadowBlur = shadow * renderScale;
-		effectCtx.shadowOffsetY = 8 * renderScale;
+		if (shadow > 0) applyCardShadow(effectCtx, shadow, renderScale);
 		effectCtx.imageSmoothingEnabled = false;
 		effectCtx.drawImage(warped, padding * renderScale, padding * renderScale);
 		effectCtx.restore();
 		compositeDownsampled(ctx, effectCanvas, width, height);
 	} else {
 		ctx.save();
-		ctx.shadowColor = "rgba(0,0,0,.38)";
-		ctx.shadowBlur = shadow;
-		ctx.shadowOffsetY = 8;
+		if (shadow > 0) applyCardShadow(ctx, shadow, 1);
 		ctx.imageSmoothingEnabled = false;
 		ctx.drawImage(warped, padding, padding);
 		ctx.restore();

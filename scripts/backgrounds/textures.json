@@ -1,0 +1,290 @@
+[
+	{
+		"id": "ember",
+		"family": "liquid",
+		"seed": 3,
+		"palette": ["#120304", "#4A0A0C", "#A8161A", "#E0302A", "#FF7A5C"]
+	},
+	{
+		"id": "abyss",
+		"family": "liquid",
+		"seed": 11,
+		"palette": ["#02060F", "#07213F", "#0C4F8A", "#1F9BD1", "#A6F0F2"]
+	},
+	{
+		"id": "venom",
+		"family": "liquid",
+		"seed": 24,
+		"palette": ["#050A05", "#12301A", "#2F7A2C", "#9FE02E", "#F2FFB0"]
+	},
+	{
+		"id": "nebula",
+		"family": "liquid",
+		"seed": 37,
+		"palette": ["#0A0418", "#2E0F5C", "#7A22C4", "#F0489B", "#FFC08A"]
+	},
+	{
+		"id": "signal",
+		"family": "ascii",
+		"seed": 12,
+		"palette": ["#08090B", "#1A1C21", "#4C5058", "#A4A9B2", "#F4F5F7"]
+	},
+	{
+		"id": "terminal",
+		"family": "ascii",
+		"seed": 21,
+		"palette": ["#020805", "#06210F", "#0E6B34", "#2BD968", "#D0FFDC"]
+	},
+	{
+		"id": "blood",
+		"family": "ascii",
+		"seed": 33,
+		"palette": ["#0B0304", "#2A070A", "#7D1218", "#EE3A34", "#FFD2C4"]
+	},
+	{
+		"id": "cobalt",
+		"family": "ascii",
+		"seed": 8,
+		"palette": ["#03061A", "#0A1450", "#2438C8", "#6F8CFF", "#E6ECFF"]
+	},
+	{
+		"id": "dusk",
+		"family": "glass",
+		"seed": 2,
+		"palette": ["#120A2A", "#4B1D7A", "#D8386E", "#FF8A3D", "#FFE2A8"]
+	},
+	{
+		"id": "lagoon",
+		"family": "glass",
+		"seed": 14,
+		"palette": ["#031A24", "#075763", "#10A79A", "#7BE8B4", "#F4FFD9"]
+	},
+	{
+		"id": "orchid",
+		"family": "glass",
+		"seed": 26,
+		"palette": ["#1B1140", "#4A3FD0", "#9C7BFF", "#F5A8E0", "#FFF0EC"]
+	},
+	{
+		"id": "tangerine",
+		"family": "glass",
+		"seed": 39,
+		"palette": ["#1A0603", "#8A1C08", "#F2500F", "#FFA23A", "#FFE9C2"]
+	},
+	{
+		"id": "mercury",
+		"family": "chrome",
+		"seed": 7,
+		"palette": ["#07080A", "#2A2E36", "#7C8490", "#D5DAE2", "#FFFFFF"]
+	},
+	{
+		"id": "holo",
+		"family": "chrome",
+		"seed": 15,
+		"palette": ["#1C1440", "#5B6CFF", "#7FE8E4", "#FFB4E4", "#FFFFFF"]
+	},
+	{
+		"id": "gold",
+		"family": "chrome",
+		"seed": 27,
+		"palette": ["#140A02", "#5C3208", "#C98A1E", "#FFD777", "#FFF9E4"]
+	},
+	{
+		"id": "gunmetal",
+		"family": "chrome",
+		"seed": 33,
+		"palette": ["#04070C", "#101E30", "#34557A", "#92B8DA", "#F0F8FF"]
+	},
+	{
+		"id": "onyx",
+		"family": "silk",
+		"seed": 4,
+		"palette": ["#050506", "#121316", "#2A2C32", "#5C6069", "#A8ADB8"]
+	},
+	{
+		"id": "wine",
+		"family": "silk",
+		"seed": 16,
+		"palette": ["#10020A", "#3A0620", "#7E1040", "#CB2F62", "#FF9AB0"]
+	},
+	{
+		"id": "ultramarine",
+		"family": "silk",
+		"seed": 28,
+		"palette": ["#02041A", "#0A1258", "#1C2FB8", "#4F74F5", "#BCD2FF"]
+	},
+	{
+		"id": "pearl",
+		"family": "silk",
+		"seed": 40,
+		"palette": ["#9A8F8A", "#C6BBB4", "#E2DAD3", "#F4EFEA", "#FFFFFF"]
+	},
+	{
+		"id": "riso",
+		"family": "halftone",
+		"seed": 6,
+		"palette": ["#F6EBDD", "#F6EBDD", "#FF5A3C", "#2A3BD0", "#1A1440"]
+	},
+	{
+		"id": "newsprint",
+		"family": "halftone",
+		"seed": 19,
+		"palette": ["#0B0B0C", "#0B0B0C", "#5A5D64", "#F2F2EE", "#FFFFFF"]
+	},
+	{
+		"id": "acid",
+		"family": "halftone",
+		"seed": 31,
+		"palette": ["#D9FF3F", "#D9FF3F", "#0E9F5C", "#0B1A12", "#000000"]
+	},
+	{
+		"id": "bubblegum",
+		"family": "halftone",
+		"seed": 44,
+		"palette": ["#2A0B4E", "#2A0B4E", "#FF4FA3", "#FFC2E0", "#FFF3B8"]
+	},
+	{
+		"id": "sunrise",
+		"family": "halo",
+		"seed": 1,
+		"palette": ["#FDF1E7", "#FBB018", "#F2501C", "#E0185A", "#F3E2CC"]
+	},
+	{
+		"id": "eclipse",
+		"family": "halo",
+		"seed": 2,
+		"palette": ["#C4161C", "#FFC878", "#FF5A1F", "#A80F38", "#160A14"]
+	},
+	{
+		"id": "moonrise",
+		"family": "halo",
+		"seed": 3,
+		"palette": ["#E9F1FF", "#8FD0FF", "#3B6BFF", "#4A1FB8", "#090B22"]
+	},
+	{
+		"id": "peach",
+		"family": "halo",
+		"seed": 4,
+		"palette": ["#FFF6F0", "#FFB48A", "#FF7FA8", "#B58CFF", "#EDEAF6"]
+	},
+	{
+		"id": "solar",
+		"family": "ray",
+		"seed": 1,
+		"palette": ["#0D0810", "#5A0F2A", "#E8341C", "#FF9A2A", "#FFF1A6"]
+	},
+	{
+		"id": "plasma",
+		"family": "ray",
+		"seed": 2,
+		"palette": ["#08061A", "#2B1470", "#8A2BE8", "#FF6AD0", "#FFE6FA"]
+	},
+	{
+		"id": "glacier",
+		"family": "ray",
+		"seed": 3,
+		"palette": ["#040B14", "#06354F", "#0F86B8", "#5FE0E8", "#F0FFFF"]
+	},
+	{
+		"id": "aurora",
+		"family": "ray",
+		"seed": 4,
+		"palette": ["#04100E", "#07443A", "#14A86A", "#9CF06A", "#FBFFD6"]
+	},
+	{
+		"id": "amber",
+		"family": "crystal",
+		"seed": 1,
+		"palette": ["#3A0805", "#B82A08", "#F25A12", "#E2B48C", "#FFF0D2"]
+	},
+	{
+		"id": "sapphire",
+		"family": "crystal",
+		"seed": 2,
+		"palette": ["#050A2C", "#14309A", "#3D74F0", "#9CC4F5", "#F4FAFF"]
+	},
+	{
+		"id": "emerald",
+		"family": "crystal",
+		"seed": 3,
+		"palette": ["#03201A", "#0A5C46", "#1FA878", "#A6DDB8", "#F6FFE8"]
+	},
+	{
+		"id": "rose",
+		"family": "crystal",
+		"seed": 4,
+		"palette": ["#3A0A2A", "#9C2160", "#EC5E96", "#F4B6C4", "#FFF4EE"]
+	},
+	{
+		"id": "meadow",
+		"family": "landscape",
+		"seed": 2,
+		"palette": ["#2E86DE", "#F4F1E4", "#24482A", "#7FA046", "#C9B878"]
+	},
+	{
+		"id": "prairie",
+		"family": "landscape",
+		"seed": 3,
+		"palette": ["#8FA3AE", "#EADCC8", "#3E4A2C", "#B08A3C", "#D98E32"]
+	},
+	{
+		"id": "goldenhour",
+		"family": "landscape",
+		"seed": 4,
+		"palette": ["#6A4C93", "#FFC38A", "#3A2342", "#B4553E", "#F29A4A"]
+	},
+	{
+		"id": "moonlight",
+		"family": "landscape",
+		"seed": 5,
+		"palette": ["#0E1C44", "#8FA8D8", "#0B1626", "#24456A", "#3E6C86"]
+	},
+	{
+		"id": "tide",
+		"family": "flow",
+		"seed": 1,
+		"palette": ["#0A2A8C", "#2F6BFF", "#BFD6FF", "#FF4B33", "#FFC04A"]
+	},
+	{
+		"id": "current",
+		"family": "flow",
+		"seed": 2,
+		"palette": ["#0B1B5E", "#4A78F0", "#E6ECFF", "#FF8A4C", "#FFB52E"]
+	},
+	{
+		"id": "ribbon",
+		"family": "flow",
+		"seed": 3,
+		"palette": ["#0C0A38", "#3F63DC", "#DCEBFA", "#D2602A", "#F6E3A0"]
+	},
+	{
+		"id": "coral",
+		"family": "flow",
+		"seed": 4,
+		"palette": ["#0A1478", "#3A5CF5", "#C4DCFF", "#FF5540", "#FF9C8A"]
+	},
+	{
+		"id": "horizon",
+		"family": "cosmos",
+		"seed": 1,
+		"palette": ["#11162E", "#1F4FA8", "#EAF1FF", "#FF9276", "#43C97C"]
+	},
+	{
+		"id": "crescent",
+		"family": "cosmos",
+		"seed": 2,
+		"palette": ["#05080F", "#1668C8", "#DCE9FF", "#4FD8D0", "#FFFFFF"]
+	},
+	{
+		"id": "polaris",
+		"family": "cosmos",
+		"seed": 3,
+		"palette": ["#14224A", "#2C5CD0", "#DDE8FF", "#FF9A6A", "#FFFFFF"]
+	},
+	{
+		"id": "orbit",
+		"family": "cosmos",
+		"seed": 4,
+		"palette": ["#0C0E1C", "#2A68B8", "#C2D8FA", "#FF7A30", "#FFE0A0"]
+	}
+]

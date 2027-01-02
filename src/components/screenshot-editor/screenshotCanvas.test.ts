@@ -86,17 +86,17 @@ describe("gradientLine", () => {
 });
 
 describe("screenshotCanvas", () => {
-	const withImageBackground: ScreenshotDocument = {
+	const withImageBackground = (shadow: number): ScreenshotDocument => ({
 		version: 1,
 		source: { path: "image.png", width: 200, height: 100 },
 		frame: {
 			padding: 50,
 			radius: 0,
-			shadow: 0,
+			shadow,
 			background: { kind: "image", src: "wallpaper.jpg" },
 		},
 		annotations: [],
-	};
+	});
 
 	it("covers and centers an image background when publishing", () => {
 		const background = createImage(400, 100);
@@ -104,11 +104,23 @@ describe("screenshotCanvas", () => {
 		drawScreenshotExport(
 			canvas as unknown as HTMLCanvasElement,
 			createImage(),
-			withImageBackground,
+			withImageBackground(0),
 			"publication",
 			background,
 		);
 		expect(canvas.context.drawImage).toHaveBeenCalledWith(background, -250, 0, 800, 200);
+	});
+
+	it("leaves the background of the preview to its own layer", () => {
+		const canvas = createMockCanvas();
+		const image = createImage();
+		drawScreenshotPreview(
+			canvas as unknown as HTMLCanvasElement,
+			image,
+			withImageBackground(0),
+		);
+		expect(canvas.context.drawImage.mock.calls).toEqual([[image, 50, 50]]);
+		expect(canvas.context.fillRect).not.toHaveBeenCalled();
 	});
 
 	it("paints the base under a transparent image, as the editor does", () => {
@@ -121,7 +133,7 @@ describe("screenshotCanvas", () => {
 		drawScreenshotExport(
 			canvas as unknown as HTMLCanvasElement,
 			createImage(),
-			withImageBackground,
+			withImageBackground(0),
 			"publication",
 			createImage(400, 100),
 		);
@@ -133,18 +145,24 @@ describe("screenshotCanvas", () => {
 			drawScreenshotExport(
 				createMockCanvas() as unknown as HTMLCanvasElement,
 				createImage(),
-				withImageBackground,
+				withImageBackground(0),
 				"publication",
 			),
 		).toThrow("not loaded");
 	});
 
-	it("leaves the background of the preview to its own layer", () => {
-		const canvas = createMockCanvas();
-		const image = createImage();
-		drawScreenshotPreview(canvas as unknown as HTMLCanvasElement, image, withImageBackground);
-		expect(canvas.context.drawImage.mock.calls).toEqual([[image, 50, 50]]);
-		expect(canvas.context.fillRect).not.toHaveBeenCalled();
+	it("draws the shadow of the preview, and none at zero", () => {
+		const preview = (shadow: number) => {
+			const canvas = createMockCanvas();
+			drawScreenshotPreview(
+				canvas as unknown as HTMLCanvasElement,
+				createImage(),
+				withImageBackground(shadow),
+			);
+			return canvas.context;
+		};
+		expect(preview(0).fill).not.toHaveBeenCalled();
+		expect(preview(24)).toMatchObject({ shadowBlur: 24, shadowOffsetY: 8 });
 	});
 
 	it("strokes a live rectangle draft in the selected color without redrawing the screenshot", () => {
@@ -287,6 +305,8 @@ describe("screenshotCanvas", () => {
 		expect(effect.width).toBe(1184);
 		expect(effect.height).toBe(784);
 		expect(effect.context.setTransform).toHaveBeenCalledWith(4, 0, 0, 4, 0, 0);
+		// Canvas shadows ignore the transform, so they are scaled to look like the preview.
+		expect(effect.context).toMatchObject({ shadowBlur: 96, shadowOffsetY: 32 });
 		expect(canvas.context.drawImage).toHaveBeenCalledWith(effect, 0, 0, 296, 196);
 		expect(canvas.context.drawImage).toHaveBeenCalledWith(image, 48, 48);
 		vi.unstubAllGlobals();

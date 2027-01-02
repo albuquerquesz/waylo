@@ -1,6 +1,9 @@
 import type { RefObject } from "react";
 import { BackdropImage } from "@/components/backgrounds/BackdropImage";
 
+/** The preview is never much wider than this, and smaller copies switch faster. */
+const BACKDROP_MAX_EDGE = 1920;
+
 /** Background layer of the video preview; exports paint their own. */
 export function VideoBackdrop({
 	kind,
@@ -17,7 +20,7 @@ export function VideoBackdrop({
 	if (kind === "image") {
 		return (
 			<div className="absolute inset-0">
-				{value && <BackdropImage url={value} blur={blur} />}
+				{value && <BackdropImage url={value} maxEdge={BACKDROP_MAX_EDGE} blur={blur} />}
 			</div>
 		);
 	}

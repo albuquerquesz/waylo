@@ -20,16 +20,6 @@
 		"viewNative": "100%",
 		"viewNativeDescription": "一個影像像素對應一個螢幕像素",
 		"background": "背景",
-		"backgroundColor": "背景顏色",
-		"gradient": "漸層",
-		"gradientCatalog": "目錄",
-		"gradientMine": "我的漸層",
-		"gradientCustom": "自訂",
-		"gradientFrom": "起始",
-		"gradientTo": "結束",
-		"gradientAngle": "角度",
-		"saveGradient": "儲存漸層",
-		"removeGradient": "刪除漸層",
 		"tilt": "角度",
 		"tiltPresets": "預設",
 		"tiltFront": "正面",
@@ -53,7 +43,9 @@
 		"exportSize": "匯出尺寸",
 		"exportPublication": "發布 · 1920 px",
 		"exportOriginal": "原始尺寸",
-		"toastEdit": "編輯"
+		"toastEdit": "編輯",
+		"corners": "圓角",
+		"shadow": "陰影"
 	},
 	"playback": {
 		"play": "播放",

@@ -215,17 +215,28 @@ describe("editorPreferences", () => {
 		});
 	});
 
-	it("preserves a stored wallpaper choice on startup", () => {
+	it.each([
+		["/wallpapers/texture-tide.webp", "/wallpapers/texture-tide.webp"],
+		["/wallpapers/waylo-dark.jpg", "/wallpapers/waylo-dark.jpg"],
+		["/wallpapers/wallpaper1.jpg", "/wallpapers/texture-tangerine.webp"],
+		["/wallpapers/wispysky.mp4", "/wallpapers/photo-snowy-range.webp"],
+	])("starts with the stored wallpaper %s", (stored, expected) => {
 		vi.stubGlobal(
 			"localStorage",
 			createStorageMock({
 				[EDITOR_PREFERENCES_STORAGE_KEY]: JSON.stringify({
-					wallpaper: "/wallpapers/wallpaper1.jpg",
+					wallpaper: stored,
+					backgroundBlur: 3.5,
+					customWallpapers: ["data:image/jpeg;base64,abc", "/home/user/clip.mp4"],
 				}),
 			}),
 		);
 
-		expect(loadEditorPreferences().wallpaper).toBe("/wallpapers/wallpaper1.jpg");
+		expect(loadEditorPreferences()).toMatchObject({
+			wallpaper: expected,
+			backgroundBlur: 3.5,
+			customWallpapers: ["data:image/jpeg;base64,abc", "/home/user/clip.mp4"],
+		});
 	});
 
 	it("preserves the last valid custom aspect inputs while typing", () => {
