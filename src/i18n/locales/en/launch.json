@@ -2,6 +2,7 @@
 	"recording": {
 		"microphoneLost": "The microphone stopped recording. Stop and record again.",
 		"systemAudioLost": "System audio stopped recording. Stop and record again.",
+		"audioRecovered": "Audio is back. Check that part of the recording.",
 		"disableSystemAudio": "Disable system audio",
 		"enableSystemAudio": "Enable system audio",
 		"disableMicrophone": "Disable microphone",
