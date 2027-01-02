@@ -473,6 +473,8 @@ export interface AnnotationRegion {
 	imageContent?: string; // Separate storage for image data URL
 	position: AnnotationPosition;
 	size: AnnotationSize;
+	/** Of covers: the crop its position and size are relative to. Without it, the current one. */
+	crop?: CropRegion;
 	style: AnnotationTextStyle;
 	zIndex: number;
 	trackIndex?: number;

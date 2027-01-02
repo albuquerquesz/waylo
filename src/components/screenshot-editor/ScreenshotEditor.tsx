@@ -14,10 +14,7 @@ import {
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useI18n, useScopedT } from "../../contexts/I18nContext";
-import type {
-	ScreenshotAnnotation,
-	ScreenshotDocument,
-} from "../../lib/tauriApi";
+import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
 import { tauriApi } from "../../lib/tauriApi";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { GradientPicker } from "./GradientPicker";
@@ -31,6 +28,7 @@ import {
 	canvasSizeForDocument,
 	drawScreenshotDocument,
 	drawScreenshotDraft,
+	getScreenshotPadding,
 	releaseScreenshotScratchCanvases,
 	type ScreenshotPoint,
 } from "./screenshotCanvas";
@@ -136,8 +134,8 @@ export default function ScreenshotEditor() {
 	const imageRef = useRef<HTMLImageElement>(null);
 	const gestureRef = useRef<DrawingGesture | null>(null);
 	const previewFrameRef = useRef<number | null>(null);
-	const paddingRef = useRef(document.frame.padding);
-	paddingRef.current = document.frame.padding;
+	const paddingRef = useRef(getScreenshotPadding(document));
+	paddingRef.current = getScreenshotPadding(document);
 	const tilt = normalizeTilt(document.frame.tilt);
 	const tiltRef = useRef(tilt);
 	tiltRef.current = tilt;
@@ -181,13 +179,7 @@ export default function ScreenshotEditor() {
 		const canvas = previewRef.current;
 		const image = imageRef.current;
 		if (canvas && image)
-			drawScreenshotDraft(
-				canvas,
-				null,
-				image,
-				paddingRef.current,
-				tiltRef.current,
-			);
+			drawScreenshotDraft(canvas, null, image, paddingRef.current, tiltRef.current);
 	}, []);
 
 	const cancelDrawing = useCallback(() => {

@@ -1,7 +1,9 @@
 import type { Span } from "dnd-timeline";
 import { type Dispatch, type MutableRefObject, type SetStateAction, useCallback } from "react";
+import { type AnnotationArea, changeAnnotationType, placeInFrame } from "../coverArea";
 import {
 	type AnnotationRegion,
+	type CropRegion,
 	DEFAULT_ANNOTATION_POSITION,
 	DEFAULT_ANNOTATION_SIZE,
 	DEFAULT_ANNOTATION_STYLE,
@@ -10,6 +12,7 @@ import {
 } from "../types";
 
 interface UseAnnotationRegionCommandsParams {
+	cropRegion: CropRegion;
 	setAnnotationRegions: Dispatch<SetStateAction<AnnotationRegion[]>>;
 	selectedAnnotationId: string | null;
 	setSelectedAnnotationId: Dispatch<SetStateAction<string | null>>;
@@ -19,6 +22,7 @@ interface UseAnnotationRegionCommandsParams {
 }
 
 export function useAnnotationRegionCommands({
+	cropRegion,
 	setAnnotationRegions,
 	selectedAnnotationId,
 	setSelectedAnnotationId,
@@ -107,7 +111,7 @@ export function useAnnotationRegionCommands({
 			setAnnotationRegions((current) =>
 				current.map((region) => {
 					if (region.id !== id) return region;
-					const updated = { ...region, type };
+					const updated = { ...changeAnnotationType(region, type, cropRegion) };
 					if (type === "text") updated.content = region.textContent || "Enter text...";
 					else if (type === "image") updated.content = region.imageContent || "";
 					else if (type === "figure") {
@@ -120,7 +124,7 @@ export function useAnnotationRegionCommands({
 				}),
 			);
 		},
-		[setAnnotationRegions],
+		[cropRegion, setAnnotationRegions],
 	);
 
 	const updateRegion = useCallback(
@@ -150,13 +154,15 @@ export function useAnnotationRegionCommands({
 		(id: string, blurColor: string) => updateRegion(id, { blurColor }),
 		[updateRegion],
 	);
-	const handleAnnotationPositionChange = useCallback(
-		(id: string, position: { x: number; y: number }) => updateRegion(id, { position }),
-		[updateRegion],
-	);
-	const handleAnnotationSizeChange = useCallback(
-		(id: string, size: { width: number; height: number }) => updateRegion(id, { size }),
-		[updateRegion],
+	const handleAnnotationAreaChange = useCallback(
+		(id: string, area: AnnotationArea) => {
+			setAnnotationRegions((current) =>
+				current.map((region) =>
+					region.id === id ? placeInFrame(region, area, cropRegion) : region,
+				),
+			);
+		},
+		[cropRegion, setAnnotationRegions],
 	);
 
 	return {
@@ -168,7 +174,6 @@ export function useAnnotationRegionCommands({
 		handleAnnotationStyleChange,
 		handleAnnotationFigureDataChange,
 		handleAnnotationBlurColorChange,
-		handleAnnotationPositionChange,
-		handleAnnotationSizeChange,
+		handleAnnotationAreaChange,
 	};
 }

@@ -155,13 +155,19 @@ function paintAnnotation(ctx: CanvasRenderingContext2D, annotation: ScreenshotAn
 	}
 }
 
+/** In whole pixels, or what is drawn from it would be only partly painted on its edges. */
+export function getScreenshotPadding({ frame }: ScreenshotDocument) {
+	return Math.round(frame.padding);
+}
+
 export function canvasSizeForDocument(
 	image: HTMLImageElement,
 	document: ScreenshotDocument,
 ): { width: number; height: number } {
+	const padding = getScreenshotPadding(document);
 	return {
-		width: image.naturalWidth + document.frame.padding * 2,
-		height: image.naturalHeight + document.frame.padding * 2,
+		width: image.naturalWidth + padding * 2,
+		height: image.naturalHeight + padding * 2,
 	};
 }
 
@@ -254,7 +260,8 @@ export function drawScreenshotDocument(
 	document: ScreenshotDocument,
 	quality: ScreenshotRenderQuality = "preview",
 ) {
-	const { padding, background, radius, shadow } = document.frame;
+	const { background, radius, shadow } = document.frame;
+	const padding = getScreenshotPadding(document);
 	const cardWidth = image.naturalWidth;
 	const cardHeight = image.naturalHeight;
 	const width = cardWidth + padding * 2;
