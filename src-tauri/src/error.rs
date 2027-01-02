@@ -31,6 +31,8 @@ pub enum AppError {
     ArtifactInvalid(String),
     #[error("recording storage failed: {0}")]
     Storage(String),
+    #[error("backup of the original file failed: {0}")]
+    BackupFailed(String),
     #[error("window operation failed: {0}")]
     Window(String),
     #[error("recording recovery is required: {0}")]
@@ -145,6 +147,12 @@ impl AppError {
                 RuntimeErrorCode::StorageFailed,
                 "The recording could not be saved safely.",
                 "Check the recording directory permissions and available disk space.",
+                true,
+            ),
+            Self::BackupFailed(_) => (
+                RuntimeErrorCode::BackupFailed,
+                "The original file could not be backed up, so the changes were not saved.",
+                "Free up disk space and try again.",
                 true,
             ),
             Self::Window(_) => (

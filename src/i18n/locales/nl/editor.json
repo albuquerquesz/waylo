@@ -20,16 +20,6 @@
 		"viewNative": "100%",
 		"viewNativeDescription": "Eén afbeeldingspixel per schermpixel",
 		"background": "Achtergrond",
-		"backgroundColor": "Achtergrondkleur",
-		"gradient": "Kleurverloop",
-		"gradientCatalog": "Catalogus",
-		"gradientMine": "Mijn kleurverlopen",
-		"gradientCustom": "Aanpassen",
-		"gradientFrom": "Van",
-		"gradientTo": "Naar",
-		"gradientAngle": "Hoek",
-		"saveGradient": "Kleurverloop opslaan",
-		"removeGradient": "Kleurverloop verwijderen",
 		"tilt": "Hoek",
 		"tiltPresets": "Voorinstellingen",
 		"tiltFront": "Voorkant",
@@ -53,7 +43,9 @@
 		"exportSize": "Exportgrootte",
 		"exportPublication": "Publicatie · 1920 px",
 		"exportOriginal": "Origineel",
-		"toastEdit": "Bewerken"
+		"toastEdit": "Bewerken",
+		"corners": "Hoeken",
+		"shadow": "Schaduw"
 	},
 	"playback": {
 		"play": "Afspelen",

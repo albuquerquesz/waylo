@@ -4,13 +4,12 @@ import {
 	PresentationChart,
 	Trash as Trash2,
 	UploadSimple as Upload,
-	X,
 } from "@phosphor-icons/react";
-import { AnimatePresence, LayoutGroup, motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import minimalCursorUrl from "@/assets/cursors/custom/minimal-cursor.svg";
-import { BackdropImage, TILE_MAX_EDGE } from "@/components/backgrounds/BackdropImage";
+import { BackgroundGallery } from "@/components/backgrounds/BackgroundGallery";
 import { Button } from "@/components/ui/button";
 import {
 	Select,
@@ -22,16 +21,10 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useTheme } from "@/contexts/ThemeContext";
-import { getRenderableVideoUrl } from "@/lib/assetPath";
+import { isCssGradient } from "@/lib/cssGradient";
 import { countRender } from "@/lib/perfProbe";
 import { cn } from "@/lib/utils";
-import type { BuiltInWallpaper, WallpaperTile } from "@/lib/wallpapers";
-import {
-	BUILT_IN_WALLPAPERS,
-	getAvailableWallpapers,
-	getImageWallpaperTiles,
-	isVideoWallpaperSource,
-} from "@/lib/wallpapers";
+import { DEFAULT_WALLPAPER_PATH, isVideoWallpaperSource, WALLPAPER_PATHS } from "@/lib/wallpapers";
 import { type AspectRatio } from "@/utils/aspectRatioUtils";
 import { useI18n, useScopedT } from "../../contexts/I18nContext";
 import type { AppLocale } from "../../i18n/config";
@@ -152,7 +145,8 @@ const CLICK_EFFECT_COLOR_OPTIONS = [
 	"#F97316",
 ] as const;
 
-type BackgroundTab = "image" | "video" | "color" | "gradient";
+const noop = () => undefined;
+
 function isHexWallpaper(value: string): boolean {
 	return /^#(?:[0-9a-f]{3}){1,2}$/i.test(value);
 }
@@ -170,69 +164,11 @@ function hexToRgba(hex: string, alpha: number) {
 	return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
 }
 
-function getBackgroundTabForWallpaper(value: string): BackgroundTab {
-	if (GRADIENTS.includes(value)) {
-		return "gradient";
-	}
-
-	if (isHexWallpaper(value)) {
-		return "color";
-	}
-
-	if (isVideoWallpaperSource(value)) {
-		return "video";
-	}
-
-	return "image";
-}
-
 function SectionLabel({ children }: { children: React.ReactNode }) {
 	return (
 		<p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
 			{children}
 		</p>
-	);
-}
-
-function WallpaperVideoPreview({ src }: { src: string }) {
-	const [resolvedSrc, setResolvedSrc] = useState(src);
-
-	useEffect(() => {
-		let cancelled = false;
-		setResolvedSrc(src);
-
-		void (async () => {
-			try {
-				const nextSrc = await getRenderableVideoUrl(src);
-				if (!cancelled) {
-					setResolvedSrc(nextSrc);
-				}
-			} catch {
-				if (!cancelled) {
-					setResolvedSrc(src);
-				}
-			}
-		})();
-
-		return () => {
-			cancelled = true;
-		};
-	}, [src]);
-
-	return (
-		<video
-			src={resolvedSrc}
-			muted
-			playsInline
-			preload="metadata"
-			className="h-full w-full select-none object-cover [transform:translateZ(0)]"
-			draggable={false}
-			onMouseEnter={(e) => e.currentTarget.play().catch(() => undefined)}
-			onMouseLeave={(e) => {
-				e.currentTarget.pause();
-				e.currentTarget.currentTime = 0;
-			}}
-		/>
 	);
 }
 
@@ -1075,8 +1011,6 @@ export function SettingsPanel({
 	const { preference: themePreference, setPreference: setThemePreference } = useTheme();
 	const isBackgroundPanel = panelMode === "background";
 	const initialEditorPreferences = useMemo(() => loadEditorPreferences(), []);
-	const [builtInWallpapers, setBuiltInWallpapers] =
-		useState<BuiltInWallpaper[]>(BUILT_IN_WALLPAPERS);
 	const [customImages, setCustomImages] = useState<string[]>(
 		initialEditorPreferences.customWallpapers,
 	);
@@ -1089,10 +1023,6 @@ export function SettingsPanel({
 		padding: Padding;
 	} | null>(null);
 	const fileInputRef = useRef<HTMLInputElement>(null);
-	const builtInWallpaperPaths = useMemo(
-		() => builtInWallpapers.map((wallpaper) => wallpaper.publicPath),
-		[builtInWallpapers],
-	);
 	const captionCueCount = autoCaptions.length;
 	const updateAutoCaptionSettings = (partial: Partial<AutoCaptionSettings>) => {
 		onAutoCaptionSettingsChange?.({
@@ -1139,58 +1069,8 @@ export function SettingsPanel({
 		}
 	};
 
-	useEffect(() => {
-		if (
-			!isBackgroundPanel &&
-			activeEffectSection !== "scene" &&
-			activeEffectSection !== "frame" &&
-			activeEffectSection !== "crop" &&
-			activeEffectSection !== "extensions" &&
-			!activeEffectSection.startsWith("ext:")
-		) {
-			return;
-		}
-
-		let mounted = true;
-		void getAvailableWallpapers().then((availableWallpapers) => {
-			if (mounted) setBuiltInWallpapers(availableWallpapers);
-		});
-		return () => {
-			mounted = false;
-		};
-	}, [activeEffectSection, isBackgroundPanel]);
-
-	const colorPalette = [
-		"#FF0000",
-		"#FFD700",
-		"#00FF00",
-		"#FFFFFF",
-		"#0000FF",
-		"#FF6B00",
-		"#9B59B6",
-		"#E91E63",
-		"#00BCD4",
-		"#FF5722",
-		"#8BC34A",
-		"#FFC107",
-		"#2563EB",
-		"#000000",
-		"#607D8B",
-		"#795548",
-	];
-
-	const [selectedColor, setSelectedColor] = useState(
-		isHexWallpaper(selected) ? selected : "#ADADAD",
-	);
-	const [gradient, setGradient] = useState<string>(
-		GRADIENTS.includes(selected) ? selected : GRADIENTS[0],
-	);
 	const removeBackgroundEnabled = aspectRatio === "native" && isZeroPadding(padding);
 
-	const [backgroundTab, setBackgroundTab] = useState<BackgroundTab>(() =>
-		getBackgroundTabForWallpaper(selected),
-	);
-	const customColorInputRef = useRef<HTMLInputElement | null>(null);
 	const cursorClickEffectColorInputRef = useRef<HTMLInputElement | null>(null);
 	const defaultWebcam = initialEditorPreferences.webcam;
 	const [builtInCursorPreviewUrls, setBuiltInCursorPreviewUrls] = useState<
@@ -1234,47 +1114,10 @@ export function SettingsPanel({
 	}, []);
 
 	useEffect(() => {
-		setBackgroundTab(getBackgroundTabForWallpaper(selected));
-
-		if (isHexWallpaper(selected)) {
-			setSelectedColor(selected);
-		}
-
-		if (GRADIENTS.includes(selected)) {
-			setGradient(selected);
+		if (selected.startsWith("data:image") || isVideoWallpaperSource(selected)) {
+			setCustomImages((prev) => (prev.includes(selected) ? prev : [selected, ...prev]));
 		}
 	}, [selected]);
-
-	useEffect(() => {
-		if (selected.startsWith("data:image")) {
-			setCustomImages((prev) => (prev.includes(selected) ? prev : [selected, ...prev]));
-			return;
-		}
-
-		const isKnownWallpaper = builtInWallpaperPaths.includes(selected);
-
-		if (!isKnownWallpaper && isVideoWallpaperSource(selected)) {
-			setCustomImages((prev) => (prev.includes(selected) ? prev : [selected, ...prev]));
-		}
-	}, [builtInWallpaperPaths, selected]);
-
-	const imageWallpaperTiles = useMemo(
-		() => getImageWallpaperTiles(builtInWallpapers),
-		[builtInWallpapers],
-	);
-
-	const videoWallpaperTiles = useMemo<WallpaperTile[]>(() => {
-		const builtInTiles = builtInWallpapers
-			.filter((wallpaper) => isVideoWallpaperSource(wallpaper.publicPath))
-			.map((wallpaper) => ({
-				key: `builtin/${wallpaper.id}`,
-				label: wallpaper.label,
-				value: wallpaper.publicPath,
-				previewUrl: wallpaper.publicPath,
-			}));
-
-		return builtInTiles;
-	}, [builtInWallpapers]);
 
 	useEffect(() => {
 		saveEditorPreferences({ customWallpapers: customImages });
@@ -1345,77 +1188,12 @@ export function SettingsPanel({
 	};
 
 	const webcamFileName = webcam?.sourcePath?.split(/[\\/]/).pop() ?? null;
-	const visibleColorPalette = colorPalette.slice(0, 15);
 	const webcamPositionPreset = webcam?.positionPreset ?? DEFAULT_WEBCAM_POSITION_PRESET;
 	const webcamPositionX = webcam?.positionX ?? DEFAULT_WEBCAM_POSITION_X;
 	const webcamPositionY = webcam?.positionY ?? DEFAULT_WEBCAM_POSITION_Y;
 	const webcamWidth = webcam?.width ?? webcam?.size ?? DEFAULT_WEBCAM_SIZE;
 	const webcamHeight = webcam?.height ?? webcam?.size ?? DEFAULT_WEBCAM_SIZE;
 	const webcamCrop = normalizeWebcamCropRegion(webcam?.cropRegion);
-
-	const getWallpaperTileState = (candidateValue: string, previewPath?: string) => {
-		if (!selected) return false;
-		if (selected === candidateValue || (previewPath && selected === previewPath)) return true;
-		try {
-			const clean = (s: string) => s.replace(/^file:\/\//, "").replace(/^\//, "");
-			if (clean(selected).endsWith(clean(candidateValue))) return true;
-			if (clean(candidateValue).endsWith(clean(selected))) return true;
-			if (previewPath && clean(selected).endsWith(clean(previewPath))) return true;
-			if (previewPath && clean(previewPath).endsWith(clean(selected))) return true;
-		} catch {
-			return false;
-		}
-		return false;
-	};
-
-	const wallpaperTileClass = (isSelected: boolean) =>
-		cn(
-			"group relative aspect-square w-full overflow-hidden rounded-[10px] border bg-editor-bg transition-colors duration-150",
-			isSelected
-				? "border-[#2563EB] bg-foreground/[0.08]"
-				: "border-foreground/10 bg-foreground/[0.045] hover:border-foreground/20 hover:bg-foreground/[0.07]",
-		);
-
-	const renderWallpaperImageTile = (
-		wallpaperUrl: string,
-		isSelected: boolean,
-		props?: {
-			key?: string;
-			ariaLabel?: string;
-			title?: string;
-			onClick?: () => void;
-			children?: React.ReactNode;
-		},
-	) => (
-		<div
-			key={props?.key}
-			className={wallpaperTileClass(isSelected)}
-			aria-label={props?.ariaLabel}
-			title={props?.title}
-			onClick={props?.onClick}
-			role="button"
-		>
-			<div className="absolute inset-[1px] overflow-hidden rounded-[8px] bg-editor-dialog">
-				{isVideoWallpaperSource(wallpaperUrl) ? (
-					<WallpaperVideoPreview src={wallpaperUrl} />
-				) : wallpaperUrl.startsWith("data:") ? (
-					<BackdropImage url={wallpaperUrl} maxEdge={TILE_MAX_EDGE} />
-				) : (
-					<img
-						src={wallpaperUrl}
-						alt={
-							props?.title ??
-							props?.ariaLabel ??
-							tSettings("background.wallpaperPreview", "Wallpaper preview")
-						}
-						className="h-full w-full select-none object-cover [transform:translateZ(0)]"
-						draggable={false}
-					/>
-				)}
-			</div>
-			{props?.children}
-		</div>
-	);
 
 	const crop = cropRegion ?? {
 		x: 0,
@@ -1463,17 +1241,11 @@ export function SettingsPanel({
 
 		const preferredWallpaper = initialEditorPreferences.wallpaper;
 		const hasPreferredWallpaper =
-			(preferredWallpaper && builtInWallpaperPaths.includes(preferredWallpaper)) ||
-			(preferredWallpaper && customImages.includes(preferredWallpaper)) ||
-			(preferredWallpaper && isHexWallpaper(preferredWallpaper)) ||
-			(preferredWallpaper && GRADIENTS.includes(preferredWallpaper));
-
-		onWallpaperChange(
-			(hasPreferredWallpaper ? preferredWallpaper : "") ||
-				builtInWallpaperPaths[0] ||
-				BUILT_IN_WALLPAPERS[0]?.publicPath ||
-				"",
-		);
+			WALLPAPER_PATHS.includes(preferredWallpaper) ||
+			customImages.includes(preferredWallpaper) ||
+			isHexWallpaper(preferredWallpaper) ||
+			isCssGradient(preferredWallpaper);
+		onWallpaperChange(hasPreferredWallpaper ? preferredWallpaper : DEFAULT_WALLPAPER_PATH);
 	};
 
 	const resetZoomSection = () => {
@@ -1634,25 +1406,22 @@ export function SettingsPanel({
 			if (!result?.success || !result.path) return;
 			const filePath = result.path;
 			if (!isVideoWallpaperSource(filePath)) {
-				toast.error("Unsupported format", {
-					description: "Please select a video file (mp4, webm, mov, etc.)",
-				});
+				toast.error(tSettings("background.videoUnsupported"));
 				return;
 			}
 			setCustomImages((prev) => [filePath, ...prev]);
 			onWallpaperChange(filePath);
-			toast.success("Video background added");
+			toast.success(tSettings("background.videoAdded"));
 		} catch {
-			toast.error("Failed to import video background");
+			toast.error(tSettings("background.videoError"));
 		}
 	};
 
-	const handleRemoveCustomImage = (imageUrl: string, event: React.MouseEvent) => {
-		event.stopPropagation();
+	const handleRemoveCustomImage = (imageUrl: string) => {
 		setCustomImages((prev) => prev.filter((img) => img !== imageUrl));
 		// If the removed image was selected, clear selection
 		if (selected === imageUrl) {
-			onWallpaperChange(builtInWallpaperPaths[0] ?? BUILT_IN_WALLPAPERS[0]?.publicPath ?? "");
+			onWallpaperChange(DEFAULT_WALLPAPER_PATH);
 		}
 	};
 
@@ -1687,265 +1456,31 @@ export function SettingsPanel({
 				/>
 			</section>
 
-			<div className="w-full">
-				<LayoutGroup id="background-picker-switcher">
-					<div className="grid h-8 w-full grid-cols-4 rounded-xl border border-foreground/10 bg-foreground/[0.04] p-1">
-						{(
-							[
-								{ value: "image", label: tSettings("background.image") },
-								{ value: "video", label: tSettings("background.video", "Video") },
-								{ value: "color", label: tSettings("background.color") },
-								{ value: "gradient", label: tSettings("background.gradient") },
-							] as const
-						).map((option) => {
-							const isActive = backgroundTab === option.value;
-							return (
-								<button
-									key={option.value}
-									type="button"
-									onClick={() => setBackgroundTab(option.value)}
-									className="relative rounded-lg text-[10px] font-semibold tracking-wide transition-colors"
-								>
-									{isActive ? (
-										<motion.span
-											layoutId="background-picker-pill"
-											className="absolute inset-0 rounded-lg bg-[#2563EB]"
-											transition={{
-												type: "spring",
-												stiffness: 420,
-												damping: 34,
-											}}
-										/>
-									) : null}
-									<span
-										className={cn(
-											"relative z-10",
-											isActive
-												? "text-white"
-												: "text-muted-foreground hover:text-foreground",
-										)}
-									>
-										{option.label}
-									</span>
-								</button>
-							);
-						})}
-					</div>
-				</LayoutGroup>
-
-				<div className="pt-2">
-					<AnimatePresence mode="wait" initial={false}>
-						<motion.div
-							key={backgroundTab}
-							initial={{ opacity: 0, y: 10, filter: "blur(8px)" }}
-							animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-							exit={{ opacity: 0, y: -8, filter: "blur(6px)" }}
-							transition={{ duration: 0.2, ease: "easeOut" }}
-						>
-							{backgroundTab === "image" ? (
-								<div className="mt-0 space-y-2">
-									<input
-										type="file"
-										ref={fileInputRef}
-										onChange={handleImageUpload}
-										accept=".jpg,.jpeg,image/jpeg"
-										className="hidden"
-									/>
-									<Button
-										onClick={() => fileInputRef.current?.click()}
-										variant="outline"
-										className="w-full gap-2 bg-foreground/5 text-foreground border-foreground/10 hover:bg-[#2563EB] hover:text-white hover:border-[#2563EB] transition-all h-7 text-[10px]"
-									>
-										<Upload className="w-3 h-3" />
-										{tSettings("background.uploadCustom")}
-									</Button>
-
-									<div className="grid grid-cols-8 gap-1.5">
-										{customImages.map((imageUrl, idx) => {
-											const isSelected = getWallpaperTileState(imageUrl);
-											return renderWallpaperImageTile(imageUrl, isSelected, {
-												key: `custom-${idx}`,
-												ariaLabel: isVideoWallpaperSource(imageUrl)
-													? (imageUrl.split(/[\\/]/).pop() ??
-														tSettings(
-															"background.video",
-															"Video background",
-														))
-													: undefined,
-												title: isVideoWallpaperSource(imageUrl)
-													? imageUrl.split(/[\\/]/).pop()
-													: undefined,
-												onClick: () => onWallpaperChange(imageUrl),
-												children: (
-													<button
-														onClick={(e) =>
-															handleRemoveCustomImage(imageUrl, e)
-														}
-														className="absolute top-0.5 right-0.5 w-3 h-3 bg-red-500/90 hover:bg-red-500 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"
-													>
-														<X className="w-2 h-2 text-white" />
-													</button>
-												),
-											});
-										})}
-
-										{imageWallpaperTiles.map((tile) => {
-											const isSelected = getWallpaperTileState(
-												tile.value,
-												tile.previewUrl,
-											);
-											return renderWallpaperImageTile(
-												tile.previewUrl,
-												isSelected,
-												{
-													key: tile.key,
-													ariaLabel: tile.label,
-													title: tile.label,
-													onClick: () => onWallpaperChange(tile.value),
-												},
-											);
-										})}
-									</div>
-								</div>
-							) : backgroundTab === "video" ? (
-								<div className="mt-0 space-y-2">
-									<Button
-										onClick={handleVideoUpload}
-										variant="outline"
-										className="w-full gap-2 bg-foreground/5 text-foreground border-foreground/10 hover:bg-[#2563EB] hover:text-white hover:border-[#2563EB] transition-all h-7 text-[10px]"
-									>
-										<Upload className="w-3 h-3" />
-										{tSettings("background.uploadCustomVideo", "Upload Video")}
-									</Button>
-
-									<div className="grid grid-cols-8 gap-1.5">
-										{customImages
-											.filter(isVideoWallpaperSource)
-											.map((videoUrl, idx) => {
-												const isSelected = getWallpaperTileState(videoUrl);
-												return renderWallpaperImageTile(
-													videoUrl,
-													isSelected,
-													{
-														key: `custom-video-${idx}`,
-														ariaLabel:
-															videoUrl.split(/[\\/]/).pop() ??
-															"Video background",
-														title: videoUrl.split(/[\\/]/).pop(),
-														onClick: () => onWallpaperChange(videoUrl),
-														children: (
-															<button
-																onClick={(e) =>
-																	handleRemoveCustomImage(
-																		videoUrl,
-																		e,
-																	)
-																}
-																className="absolute top-0.5 right-0.5 w-3 h-3 bg-red-500/90 hover:bg-red-500 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"
-															>
-																<X className="w-2 h-2 text-white" />
-															</button>
-														),
-													},
-												);
-											})}
-
-										{videoWallpaperTiles.map((wallpaper) => {
-											const isSelected = getWallpaperTileState(
-												wallpaper.value,
-												wallpaper.previewUrl,
-											);
-											return renderWallpaperImageTile(
-												wallpaper.previewUrl,
-												isSelected,
-												{
-													key: wallpaper.key,
-													ariaLabel: wallpaper.label,
-													title: wallpaper.label,
-													onClick: () =>
-														onWallpaperChange(wallpaper.value),
-												},
-											);
-										})}
-									</div>
-								</div>
-							) : backgroundTab === "color" ? (
-								<div className="mt-0 space-y-2">
-									<input
-										ref={customColorInputRef}
-										type="color"
-										value={selectedColor}
-										onChange={(event) => {
-											setSelectedColor(event.target.value);
-											onWallpaperChange(event.target.value);
-										}}
-										className="sr-only"
-									/>
-									<div className="grid grid-cols-8 gap-1.5">
-										{visibleColorPalette.map((color) => {
-											const isSelected =
-												selected.toLowerCase() === color.toLowerCase();
-											return (
-												<button
-													key={color}
-													type="button"
-													onClick={() => {
-														setSelectedColor(color);
-														onWallpaperChange(color);
-													}}
-													className={wallpaperTileClass(isSelected)}
-													style={{ background: color }}
-													aria-label={`Color ${color}`}
-												/>
-											);
-										})}
-										<button
-											type="button"
-											onClick={() => customColorInputRef.current?.click()}
-											className={wallpaperTileClass(
-												isHexWallpaper(selected) &&
-													!visibleColorPalette.some(
-														(color) =>
-															color.toLowerCase() ===
-															selected.toLowerCase(),
-													),
-											)}
-											style={{
-												background: `linear-gradient(135deg, ${selectedColor} 0%, ${selectedColor} 58%, rgba(255,255,255,0.92) 58%, rgba(255,255,255,0.92) 100%)`,
-											}}
-											aria-label="Custom color picker"
-										>
-											<div className="absolute inset-0 flex items-center justify-center text-[9px] font-semibold uppercase tracking-[0.18em] text-foreground/90">
-												Pick
-											</div>
-										</button>
-									</div>
-								</div>
-							) : (
-								<div className="mt-0 grid grid-cols-8 gap-1.5">
-									{GRADIENTS.map((g, idx) => (
-										<div
-											key={g}
-											className={wallpaperTileClass(gradient === g)}
-											aria-label={`Gradient ${idx + 1}`}
-											onClick={() => {
-												setGradient(g);
-												onWallpaperChange(g);
-											}}
-											role="button"
-										>
-											<div
-												className="absolute inset-[1px] overflow-hidden rounded-[8px]"
-												style={{ background: g }}
-											/>
-										</div>
-									))}
-								</div>
-							)}
-						</motion.div>
-					</AnimatePresence>
-				</div>
-			</div>
+			<BackgroundGallery
+				value={selected}
+				onSelect={onWallpaperChange}
+				onPreview={onWallpaperChange}
+				onPreviewEnd={noop}
+				gradients={GRADIENTS}
+				images={{
+					values: customImages.filter((item) => !isVideoWallpaperSource(item)),
+					onAdd: () => fileInputRef.current?.click(),
+					onRemove: handleRemoveCustomImage,
+				}}
+				videos={{
+					values: customImages.filter(isVideoWallpaperSource),
+					onAdd: () => void handleVideoUpload(),
+					onRemove: handleRemoveCustomImage,
+				}}
+				className="max-h-[380px]"
+			/>
+			<input
+				type="file"
+				ref={fileInputRef}
+				onChange={handleImageUpload}
+				accept=".jpg,.jpeg,image/jpeg"
+				className="hidden"
+			/>
 		</div>
 	);
 

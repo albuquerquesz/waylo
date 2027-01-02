@@ -20,16 +20,6 @@
 		"viewNative": "100%",
 		"viewNativeDescription": "Un pixel dell’immagine per pixel dello schermo",
 		"background": "Sfondo",
-		"backgroundColor": "Colore sfondo",
-		"gradient": "Sfumatura",
-		"gradientCatalog": "Catalogo",
-		"gradientMine": "Le mie sfumature",
-		"gradientCustom": "Personalizza",
-		"gradientFrom": "Da",
-		"gradientTo": "A",
-		"gradientAngle": "Angolo",
-		"saveGradient": "Salva sfumatura",
-		"removeGradient": "Rimuovi sfumatura",
 		"tilt": "Angolo",
 		"tiltPresets": "Preimpostazioni",
 		"tiltFront": "Fronte",
@@ -53,7 +43,9 @@
 		"exportSize": "Dimensione esportazione",
 		"exportPublication": "Pubblicazione · 1920 px",
 		"exportOriginal": "Originale",
-		"toastEdit": "Modifica"
+		"toastEdit": "Modifica",
+		"corners": "Angoli",
+		"shadow": "Ombra"
 	},
 	"playback": {
 		"play": "Riproduci",

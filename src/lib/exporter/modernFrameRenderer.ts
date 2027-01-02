@@ -73,6 +73,7 @@ import {
 } from "@/components/video-editor/webcamOverlay";
 import { getAssetPath, getExportableVideoUrl, getRenderableAssetUrl } from "@/lib/assetPath";
 import { getExportedBackgroundBlur, paintBlurredBackdrop } from "@/lib/blurredBackdrop";
+import { BACKGROUND_BASE_COLOR, createCssGradient } from "@/lib/cssGradient";
 import { drawSquircleOnCanvas, drawSquircleOnGraphics } from "@/lib/geometry/squircle";
 import {
 	clampMediaTimeToDuration,
@@ -348,7 +349,6 @@ function drawSourceCoverToCanvas(
 		drawY = (targetHeight - drawHeight) / 2;
 	}
 
-	ctx.clearRect(0, 0, targetWidth, targetHeight);
 	ctx.drawImage(source, drawX, drawY, drawWidth, drawHeight);
 }
 
@@ -1168,6 +1168,9 @@ export class FrameRenderer {
 				throw new Error("Failed to get 2D context for background canvas");
 			}
 
+			bgCtx.fillStyle = BACKGROUND_BASE_COLOR;
+			bgCtx.fillRect(0, 0, this.config.width, this.config.height);
+
 			if (
 				wallpaper.startsWith("file://") ||
 				wallpaper.startsWith("data:") ||
@@ -1214,42 +1217,14 @@ export class FrameRenderer {
 				wallpaper.startsWith("linear-gradient") ||
 				wallpaper.startsWith("radial-gradient")
 			) {
-				const gradientMatch = wallpaper.match(/(linear|radial)-gradient\((.+)\)/);
-				if (!gradientMatch) {
-					bgCtx.fillStyle = "#000000";
-					bgCtx.fillRect(0, 0, this.config.width, this.config.height);
-				} else {
-					const [, type, params] = gradientMatch;
-					const parts = params.split(",").map((value) => value.trim());
-					const gradient =
-						type === "linear"
-							? bgCtx.createLinearGradient(0, 0, 0, this.config.height)
-							: bgCtx.createRadialGradient(
-									this.config.width / 2,
-									this.config.height / 2,
-									0,
-									this.config.width / 2,
-									this.config.height / 2,
-									Math.max(this.config.width, this.config.height) / 2,
-								);
-
-					parts.forEach((part, index) => {
-						if (type === "linear" && (part.startsWith("to ") || part.includes("deg"))) {
-							return;
-						}
-
-						const colorMatch = part.match(/^(#[0-9a-fA-F]{3,8}|rgba?\([^)]+\)|[a-z]+)/);
-						if (!colorMatch) {
-							return;
-						}
-
-						const position = index / Math.max(parts.length - 1, 1);
-						gradient.addColorStop(position, colorMatch[1]);
-					});
-
-					bgCtx.fillStyle = gradient;
-					bgCtx.fillRect(0, 0, this.config.width, this.config.height);
-				}
+				const gradient = createCssGradient(
+					bgCtx,
+					wallpaper,
+					this.config.width,
+					this.config.height,
+				);
+				bgCtx.fillStyle = gradient ?? "#000000";
+				bgCtx.fillRect(0, 0, this.config.width, this.config.height);
 			} else {
 				bgCtx.fillStyle = wallpaper;
 				bgCtx.fillRect(0, 0, this.config.width, this.config.height);

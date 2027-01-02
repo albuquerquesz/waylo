@@ -17,6 +17,7 @@ mod screenshot_publication;
 mod screenshot_shortcuts;
 mod state;
 mod touchpad_tap;
+mod wallpaper_backup;
 #[cfg(target_os = "linux")]
 mod tray;
 mod web_capture;

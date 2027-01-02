@@ -1,4 +1,36 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
+import type { ScreenshotDocument } from "../../lib/tauriApi";
+import { migrateRemovedWallpaper } from "../../lib/wallpapers";
+import { gradientToCss, parseGradient } from "../backgrounds/gradients";
+
+export type ScreenshotBackground = ScreenshotDocument["frame"]["background"];
+
+/** The background as the single value used by the gallery. */
+export function backgroundToValue(background: ScreenshotBackground): string {
+	if (background.kind === "solid") return background.color;
+	return background.kind === "gradient" ? gradientToCss(background) : background.src;
+}
+
+export function backgroundFromValue(value: string): ScreenshotBackground {
+	if (value.startsWith("#")) return { kind: "solid", color: value };
+	const gradient = parseGradient(value);
+	return gradient ? { kind: "gradient", ...gradient } : { kind: "image", src: value };
+}
+
+export function withBackground(value: string) {
+	return (document: ScreenshotDocument): ScreenshotDocument => ({
+		...document,
+		frame: { ...document.frame, background: backgroundFromValue(value) },
+	});
+}
+
+/** Points captures saved with a wallpaper that is no longer bundled to its replacement. */
+export function migrateScreenshotBackground(document: ScreenshotDocument): ScreenshotDocument {
+	const { background } = document.frame;
+	if (background.kind !== "image") return document;
+	const src = migrateRemovedWallpaper(background.src);
+	return src === background.src ? document : withBackground(src)(document);
+}
 
 export function screenshotBackgroundLoadUrl(src: string, imagePath: string): string {
 	if (!src.startsWith("local:")) return src;

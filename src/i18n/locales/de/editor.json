@@ -20,16 +20,6 @@
 		"viewNative": "100%",
 		"viewNativeDescription": "Ein Bildpixel pro Bildschirmpixel",
 		"background": "Hintergrund",
-		"backgroundColor": "Hintergrundfarbe",
-		"gradient": "Farbverlauf",
-		"gradientCatalog": "Katalog",
-		"gradientMine": "Meine Farbverläufe",
-		"gradientCustom": "Anpassen",
-		"gradientFrom": "Von",
-		"gradientTo": "Bis",
-		"gradientAngle": "Winkel",
-		"saveGradient": "Farbverlauf speichern",
-		"removeGradient": "Farbverlauf entfernen",
 		"tilt": "Winkel",
 		"tiltPresets": "Vorlagen",
 		"tiltFront": "Vorne",
@@ -53,7 +43,9 @@
 		"exportSize": "Exportgröße",
 		"exportPublication": "Veröffentlichung · 1920 px",
 		"exportOriginal": "Original",
-		"toastEdit": "Bearbeiten"
+		"toastEdit": "Bearbeiten",
+		"corners": "Ecken",
+		"shadow": "Schatten"
 	},
 	"playback": {
 		"play": "Wiedergabe",

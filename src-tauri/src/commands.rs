@@ -12,6 +12,7 @@ use crate::runtime::{
 };
 use crate::screenshot;
 use crate::state::{AppState, ExportStreamSession, RecordingSessionData};
+use crate::wallpaper_backup::keep_original_with_removed_wallpaper;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::fs::{self, OpenOptions};
@@ -822,6 +823,7 @@ fn save_project_to_path(
             .unwrap_or("project"),
         std::process::id()
     ));
+    keep_original_with_removed_wallpaper(&path)?;
     fs::write(&temporary, &serialized)?;
     fs::rename(&temporary, &path)?;
     if let Some(video_path) = project.get("videoPath").and_then(Value::as_str) {
@@ -833,7 +835,9 @@ fn save_project_to_path(
                         ".project.{PROJECT_FILE_EXTENSION}.tmp-{}",
                         std::process::id()
                     ));
-                    if fs::write(&sidecar_tmp, &serialized).is_ok() {
+                    if keep_original_with_removed_wallpaper(&sidecar).is_ok()
+                        && fs::write(&sidecar_tmp, &serialized).is_ok()
+                    {
                         let _ = fs::rename(&sidecar_tmp, &sidecar);
                     }
                 }

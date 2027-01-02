@@ -17,4 +17,35 @@ Libraries installed through npm and Cargo keep their own licenses. See `package.
 
 Original work of this project: the app icon, the cursor drawings in `src/assets/cursors/waylo/` and `src/assets/cursors/custom/minimal-cursor.svg`, and the `waylo-light.jpg` and `waylo-dark.jpg` wallpapers (generated gradients).
 
-Some other bundled wallpapers do not have a documented source and license. They are being replaced with original work or with assets whose source and license are recorded here (see `BACKLOG.md`, item 23).
+### Background textures
+
+The `public/wallpapers/texture-*.webp` files are rendered by `scripts/backgrounds/generate-textures.mjs`. The shader in `scripts/backgrounds/textures.glsl` and the palettes in `scripts/backgrounds/textures.json` are adapted from `Sources/Textures.swift` of **Scrunny** (https://github.com/runelay/scrunny). Waylo is not affiliated with Scrunny and does not use its name, logo or icon.
+
+```
+MIT License
+
+Copyright (c) 2026 Scrunny contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
+### Background photos
+
+The `public/wallpapers/photo-*.webp` files are reduced, recompressed copies made by `scripts/backgrounds/build-photos.sh` from the originals below. Each SHA-256 belongs to the original file.
+
+These six were published on Unsplash before June 2017, while its license said that "all photos published on Unsplash are licensed under Creative Commons Zero" ([page archived on 3 April 2017](https://web.archive.org/web/20170403233634/https://unsplash.com/license)). Creative Commons Zero cannot be revoked. The originals were downloaded from Wikimedia Commons.
+
+| File | Author | Source | Published | SHA-256 of the original |
+| --- | --- | --- | --- | --- |
+| `photo-matterhorn.webp` | Sam Ferrara | [Unsplash IEHPDNk2-8w](https://unsplash.com/photos/IEHPDNk2-8w) | 2 August 2016 | `d41fcb5693d7cc319583cf7a37ca487dabce490c138e9e34c9d3110ece0a17fc` |
+| `photo-dunes.webp` | Lionello DelPiccolo | [Unsplash 9i9RquPtXsg](https://unsplash.com/photos/9i9RquPtXsg) | 7 June 2016 | `73a7cc83894e34bcf22371bd441522ad3fe0794284f2f23afd2ffcac5f1ea8a6` |
+| `photo-milky-way.webp` | Jakub Gorajek | [Unsplash oli1Pe9cXJY](https://unsplash.com/photos/oli1Pe9cXJY) | 7 September 2016 | `de87295744aafc96e2f510653ba45c9f46dd9dab8db6ecc42561b6762466e223` |
+| `photo-misty-peak.webp` | Slawek K | [Unsplash ZD3xqhV39P4](https://unsplash.com/photos/ZD3xqhV39P4) | 22 March 2017 | `6b0867e69e10676f9342c9a5b83fed32a0f0bbf934a9bfaa968f37d29e4022b0` |
+| `photo-snowy-range.webp` | Barbara Xia | [Unsplash znpemFcGDuU](https://unsplash.com/photos/znpemFcGDuU) | 5 November 2015 | `ce4ef7645e157bc7cc2f0ba1cbed3086980cf8d8077bb70dfd77ff44a4cb2d04` |
+| `photo-fjord.webp` | Colton Brown | [Unsplash Z2U4yU8D1uo](https://unsplash.com/photos/Z2U4yU8D1uo) | 21 April 2015 | `a3c5cea1a1e35c189af4edbd9c50f86333fa30e40476c426da359bd19315ffe6` |
+
+`photo-cosmic-cliffs.webp`: "Cosmic Cliffs" in the Carina Nebula, image weic2205a. Credit: **NASA, ESA, CSA, and STScI**. Source: https://esawebb.org/images/weic2205a/. License: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), as stated in https://esawebb.org/copyright/. Changes: reduced and recompressed. The credited organizations do not endorse Waylo. SHA-256 of the original: `99771479d4d83f439c95792b54069e7fd368f416c021346b1aa85058b3ca4d79`.

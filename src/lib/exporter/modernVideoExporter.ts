@@ -49,6 +49,7 @@ import {
 	getWebcamOverlaySizePx,
 	isWebcamCropRegionDefault,
 } from "@/components/video-editor/webcamOverlay";
+import { BACKGROUND_BASE_COLOR, createCssGradient } from "@/lib/cssGradient";
 import { getEffectiveVideoStreamDurationSeconds } from "@/lib/mediaTiming";
 import {
 	DEFAULT_WALLPAPER_PATH,
@@ -1745,11 +1746,13 @@ export class ModernVideoExporter {
 				return null;
 			}
 
-			const gradient = this.createNativeStaticLayoutGradient(ctx, wallpaper);
+			const gradient = createCssGradient(ctx, wallpaper, canvas.width, canvas.height);
 			if (!gradient) {
 				return null;
 			}
 
+			ctx.fillStyle = BACKGROUND_BASE_COLOR;
+			ctx.fillRect(0, 0, canvas.width, canvas.height);
 			ctx.fillStyle = gradient;
 			ctx.fillRect(0, 0, canvas.width, canvas.height);
 			const blob = await new Promise<Blob | null>((resolve) =>
@@ -1774,85 +1777,6 @@ export class ModernVideoExporter {
 			console.warn("[VideoExporter] Unable to materialize native gradient background", error);
 			return null;
 		}
-	}
-
-	private createNativeStaticLayoutGradient(
-		ctx: CanvasRenderingContext2D,
-		wallpaper: string,
-	): CanvasGradient | null {
-		const gradientMatch = wallpaper.match(/(linear|radial)-gradient\((.+)\)/);
-		if (!gradientMatch) {
-			return null;
-		}
-
-		const [, type, params] = gradientMatch;
-		const parts = this.splitCssGradientArguments(params).map((part) => part.trim());
-		const colorStops = parts
-			.map(
-				(part) =>
-					part.match(/^(#[0-9a-fA-F]{3,8}|rgba?\([^)]+\)|hsla?\([^)]+\)|[a-z]+)/i)?.[1],
-			)
-			.filter((color): color is string => Boolean(color));
-		if (colorStops.length === 0) {
-			return null;
-		}
-
-		const gradient =
-			type === "linear"
-				? ctx.createLinearGradient(0, 0, 0, this.config.height)
-				: ctx.createRadialGradient(
-						this.config.width / 2,
-						this.config.height / 2,
-						0,
-						this.config.width / 2,
-						this.config.height / 2,
-						Math.max(this.config.width, this.config.height) / 2,
-					);
-
-		if (colorStops.length === 1) {
-			gradient.addColorStop(0, colorStops[0]);
-			gradient.addColorStop(1, colorStops[0]);
-			return gradient;
-		}
-
-		colorStops.forEach((color, index) => {
-			gradient.addColorStop(index / (colorStops.length - 1), color);
-		});
-		return gradient;
-	}
-
-	private splitCssGradientArguments(params: string): string[] {
-		const parts: string[] = [];
-		let current = "";
-		let depth = 0;
-
-		for (const char of params) {
-			if (char === "(") {
-				depth++;
-				current += char;
-				continue;
-			}
-			if (char === ")") {
-				depth = Math.max(0, depth - 1);
-				current += char;
-				continue;
-			}
-			if (char === "," && depth === 0) {
-				if (current.trim()) {
-					parts.push(current.trim());
-				}
-				current = "";
-				continue;
-			}
-
-			current += char;
-		}
-
-		if (current.trim()) {
-			parts.push(current.trim());
-		}
-
-		return parts;
 	}
 
 	private async writeNativeStaticLayoutTempAsset(

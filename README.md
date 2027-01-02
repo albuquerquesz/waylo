@@ -109,7 +109,7 @@ Web capture uses a separate temporary browser profile. Scroll, dismiss cookie ba
 
 ### Frame Styling and Backgrounds
 
-- Built-in wallpapers and runtime wallpaper discovery
+- 48 built-in textures in 12 families and 7 photos
 - Custom uploaded backgrounds
 - Solid color and gradient backgrounds
 - Frame padding, rounded corners, background blur, drop shadows

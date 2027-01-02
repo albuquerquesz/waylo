@@ -1,6 +1,8 @@
 import { type RefObject, useCallback, useEffect, useRef } from "react";
 import { toast } from "sonner";
+import { useScopedT } from "@/contexts/I18nContext";
 import { timed } from "@/lib/perfProbe";
+import { isBackupError } from "@/lib/runtime/runtimeErrors";
 import { createProjectData, type EditorProjectData } from "../projectPersistence";
 import type { useProjectState } from "../state/useProjectState";
 import { cloneStructured, getErrorMessage } from "../videoEditorUtils";
@@ -74,6 +76,16 @@ export function useProjectSaveActions({
 		setIsSavingProjectName,
 		setProjectBrowserOpen,
 	} = project;
+	const t = useScopedT("settings");
+	// Autosaves report it too: the work on screen is not on disk until this is solved.
+	const handleSaveError = useCallback(
+		(error: unknown) => {
+			if (!isBackupError(error)) throw error;
+			toast.error(t("background.backupError"), { id: "project-backup", duration: 10_000 });
+			return false;
+		},
+		[t],
+	);
 	const autosaveTimeoutRef = useRef<number | null>(null);
 	const saveQueueRef = useRef<ReturnType<typeof createSaveQueue> | null>(null);
 	const clearPendingAutosave = useCallback(() => {
@@ -192,6 +204,8 @@ export function useProjectSaveActions({
 						if (refreshLibrary) await refreshProjectLibrary();
 						if (!options?.silent) toast.success(`Project saved to ${result.path}`);
 						return true;
+					} catch (error) {
+						return handleSaveError(error);
 					} finally {
 						if (
 							savedSourcePath !== null &&
@@ -225,6 +239,7 @@ export function useProjectSaveActions({
 			captureProjectThumbnail,
 			refreshProjectLibrary,
 			remountPreview,
+			handleSaveError,
 		],
 	);
 
@@ -308,6 +323,8 @@ export function useProjectSaveActions({
 				await refreshProjectLibrary();
 				toast.success(result.path ? `Project saved to ${result.path}` : "Project saved");
 				return true;
+			} catch (error) {
+				return handleSaveError(error);
 			} finally {
 				if (
 					savedSourcePath !== null &&
@@ -329,6 +346,7 @@ export function useProjectSaveActions({
 			captureProjectThumbnail,
 			refreshProjectLibrary,
 			remountPreview,
+			handleSaveError,
 		],
 	);
 

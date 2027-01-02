@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_WEBCAM_OVERLAY } from "../../components/video-editor/types";
 import { applyZoomTransform } from "../../components/video-editor/videoPlayback/zoomTransform";
+import { BACKGROUND_BASE_COLOR } from "../../lib/cssGradient";
 
 const {
 	cancelForwardFrameSourceMock,
@@ -1039,6 +1040,12 @@ describe("ModernFrameRenderer Tauri backgrounds", () => {
 		await renderer.setupBackground();
 		expect(loadedUrl).toBe(url);
 		expect(canvas.context.drawImage).toHaveBeenCalled();
+		// The base stays under the image: nothing may clear the canvas after it is painted.
+		const [based] = canvas.context.fillRect.mock.invocationCallOrder;
+		expect(canvas.context.fillStyle).toBe(BACKGROUND_BASE_COLOR);
+		expect(
+			canvas.context.clearRect.mock.invocationCallOrder.filter((order) => order > based),
+		).toEqual([]);
 		expect(renderer.backgroundSprite).not.toBeNull();
 	});
 

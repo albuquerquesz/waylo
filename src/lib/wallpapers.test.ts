@@ -1,16 +1,81 @@
-import { existsSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-	BUILT_IN_WALLPAPERS,
 	DEFAULT_WALLPAPER_PATH,
 	DEFAULT_WALLPAPER_RELATIVE_PATH,
-	getAvailableWallpapers,
-	getImageWallpaperTiles,
 	getWallpaperThumbnailPath,
 	isVideoWallpaperSource,
 	migrateRemovedWallpaper,
 	resolveAvailableWallpaperPath,
+	TEXTURE_FAMILIES,
+	WALLPAPER_PATHS,
 } from "./wallpapers";
+
+/** Every wallpaper bundled by a previous version or by the gradients of PR #27. */
+const REMOVED_FILES = [
+	"bluerays.jpeg",
+	"cherrypop.jpg",
+	"cityscape.jpg",
+	"energy-17.jpg",
+	"energy-19.jpg",
+	"farmvalley.jpg",
+	"glassmorphism-3.jpg",
+	"glassmorphism-4.jpg",
+	"ipad-17-dark.jpg",
+	"ipad-17-light.jpg",
+	"iridescent-9.jpg",
+	"lemonade.jpeg",
+	"levels.jpg",
+	"luisdelrio.jpg",
+	"midnight-8.jpg",
+	"mountaintrees.jpg",
+	"sequoia-blue-orange.jpg",
+	"sequoia-blue.jpg",
+	"sonoma-clouds.jpg",
+	"sonoma-dark.jpg",
+	"sonoma-evening.jpg",
+	"sonoma-horizon.jpg",
+	"sonoma-light.jpg",
+	"tahoe-dark.jpg",
+	"tahoe-light.jpg",
+	"ventura-dark.jpg",
+	"ventura.jpg",
+	"wallpaper1.jpg",
+	"wallpaper1.png",
+	"wallpaper10.jpg",
+	"wallpaper11.jpg",
+	"wallpaper12.jpg",
+	"wallpaper13.jpg",
+	"wallpaper14.jpg",
+	"wallpaper15.jpg",
+	"wallpaper16.jpg",
+	"wallpaper17.jpg",
+	"wallpaper18.jpg",
+	"wallpaper19.jpg",
+	"wallpaper2.jpg",
+	"wallpaper20.jpg",
+	"wallpaper21.jpg",
+	"wallpaper22.jpg",
+	"wallpaper23.jpg",
+	"wallpaper3.jpg",
+	"wallpaper4.jpg",
+	"wallpaper5.jpg",
+	"wallpaper6.jpg",
+	"wallpaper7.jpg",
+	"wallpaper8.jpg",
+	"wallpaper9.jpg",
+	"waylo-dawn.jpg",
+	"waylo-ember.jpg",
+	"waylo-forest.jpg",
+	"waylo-midnight.jpg",
+	"waylo-mint.jpg",
+	"waylo-ocean.jpg",
+	"waylo-rose.jpg",
+	"waylo-sand.jpg",
+	"waylo-slate.jpg",
+	"waylo-violet.jpg",
+	"wispysky.mp4",
+];
 
 describe("wallpapers", () => {
 	beforeEach(() => {
@@ -21,23 +86,30 @@ describe("wallpapers", () => {
 		vi.unstubAllGlobals();
 	});
 
-	it("keeps the curated wallpaper list and default path aligned", () => {
-		expect(DEFAULT_WALLPAPER_PATH).toBe("/wallpapers/waylo-light.jpg");
-		expect(DEFAULT_WALLPAPER_RELATIVE_PATH).toBe("wallpapers/waylo-light.jpg");
-		expect(BUILT_IN_WALLPAPERS.at(0)?.publicPath).toBe(DEFAULT_WALLPAPER_PATH);
-		expect(BUILT_IN_WALLPAPERS.at(1)?.publicPath).toBe("/wallpapers/waylo-dark.jpg");
-		expect(BUILT_IN_WALLPAPERS).toHaveLength(14);
+	it("bundles every listed wallpaper with its thumbnail and nothing else", () => {
+		const names = (folder: string) =>
+			readdirSync(folder, { withFileTypes: true })
+				.filter((entry) => entry.isFile())
+				.map((entry) => entry.name)
+				.sort();
+		expect(names("public/wallpapers")).toEqual(
+			WALLPAPER_PATHS.map((path) => path.replace("/wallpapers/", "")).sort(),
+		);
+		expect(
+			names("public/wallpapers/thumbs").map((name) => `/wallpapers/thumbs/${name}`),
+		).toEqual(WALLPAPER_PATHS.map(getWallpaperThumbnailPath).sort());
 	});
 
-	it("fills the picker grid with the pre-scaled thumbnails, never the full-size files", () => {
-		const tiles = getImageWallpaperTiles(BUILT_IN_WALLPAPERS);
-		const images = BUILT_IN_WALLPAPERS.filter((w) => !isVideoWallpaperSource(w.publicPath));
-
-		expect(tiles.map((tile) => tile.value)).toEqual(images.map((w) => w.publicPath));
-		for (const { previewUrl } of tiles) {
-			expect(previewUrl).toMatch(/^\/wallpapers\/thumbs\/[^/]+\.webp$/);
-			expect(existsSync(`public${previewUrl}`)).toBe(true);
-		}
+	it("has 12 families of 4 textures matching the generator", () => {
+		const generated: { id: string; family: string }[] = JSON.parse(
+			readFileSync("scripts/backgrounds/textures.json", "utf8"),
+		);
+		expect(
+			TEXTURE_FAMILIES.flatMap(({ id, textures }) =>
+				textures.map((texture) => ({ id: texture, family: id })),
+			),
+		).toEqual(generated.map(({ id, family }) => ({ id, family })));
+		expect(TEXTURE_FAMILIES.map(({ textures }) => textures.length)).toEqual(Array(12).fill(4));
 	});
 
 	it("has no thumbnail for videos, custom files and thumbnails", () => {
@@ -51,43 +123,21 @@ describe("wallpapers", () => {
 		}
 	});
 
-	it("migrates removed wallpapers and keeps the others", () => {
-		expect(migrateRemovedWallpaper("/wallpapers/sonoma-light.jpg")).toBe(
-			DEFAULT_WALLPAPER_PATH,
-		);
-		expect(migrateRemovedWallpaper("/wallpapers/ventura-dark.jpg")).toBe(
-			"/wallpapers/waylo-dark.jpg",
-		);
-		expect(migrateRemovedWallpaper("/wallpapers/levels.jpg")).toBe("/wallpapers/levels.jpg");
-		expect(migrateRemovedWallpaper("#123456")).toBe("#123456");
+	it.each(REMOVED_FILES)("migrates the removed %s to a bundled wallpaper", (fileName) => {
+		expect(WALLPAPER_PATHS).toContain(migrateRemovedWallpaper(`/wallpapers/${fileName}`));
 	});
 
-	it("preserves the curated order when asset discovery returns extra files", async () => {
-		vi.stubGlobal("window", {
-			wayloAPI: {
-				listAssetDirectory: vi.fn(async () => ({
-					success: true,
-					files: [
-						"wallpaper1.jpg",
-						"energy-17.jpg",
-						"midnight-8.jpg",
-						"wallpaper4.jpg",
-						"wispysky.mp4",
-						"cityscape.jpg",
-						"waylo-dark.jpg",
-					],
-				})),
-			},
-		});
-
-		await expect(getAvailableWallpapers()).resolves.toEqual([
-			BUILT_IN_WALLPAPERS[1],
-			BUILT_IN_WALLPAPERS[2],
-			BUILT_IN_WALLPAPERS[7],
-			BUILT_IN_WALLPAPERS[8],
-			BUILT_IN_WALLPAPERS[12],
-			BUILT_IN_WALLPAPERS[13],
-		]);
+	it("keeps values that do not point to a removed wallpaper", () => {
+		for (const value of [
+			...WALLPAPER_PATHS,
+			"#123456",
+			"linear-gradient(90deg, #000000, #ffffff)",
+			"/home/user/wallpapers/levels.jpg",
+			"/home/user/wispysky.mp4",
+			"data:image/jpeg;base64,AA",
+		]) {
+			expect(migrateRemovedWallpaper(value)).toBe(value);
+		}
 	});
 
 	it("falls back to the default wallpaper when a bundled wallpaper is missing", async () => {

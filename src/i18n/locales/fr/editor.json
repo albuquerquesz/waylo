@@ -20,16 +20,6 @@
 		"viewNative": "100%",
 		"viewNativeDescription": "Un pixel de l’image par pixel de l’écran",
 		"background": "Arrière-plan",
-		"backgroundColor": "Couleur de fond",
-		"gradient": "Dégradé",
-		"gradientCatalog": "Catalogue",
-		"gradientMine": "Mes dégradés",
-		"gradientCustom": "Personnaliser",
-		"gradientFrom": "De",
-		"gradientTo": "À",
-		"gradientAngle": "Angle",
-		"saveGradient": "Enregistrer le dégradé",
-		"removeGradient": "Supprimer le dégradé",
 		"tilt": "Angle",
 		"tiltPresets": "Préréglages",
 		"tiltFront": "Face",
@@ -53,7 +43,9 @@
 		"exportSize": "Taille d’exportation",
 		"exportPublication": "Publication · 1920 px",
 		"exportOriginal": "Original",
-		"toastEdit": "Modifier"
+		"toastEdit": "Modifier",
+		"corners": "Coins",
+		"shadow": "Ombre"
 	},
 	"playback": {
 		"play": "Lecture",

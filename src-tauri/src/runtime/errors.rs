@@ -15,6 +15,7 @@ pub enum RuntimeErrorCode {
     FinalizationFailed,
     ArtifactInvalid,
     StorageFailed,
+    BackupFailed,
     WindowFailed,
     RecoveryRequired,
 }

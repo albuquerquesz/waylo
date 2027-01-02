@@ -12,6 +12,7 @@ const knownCodes = new Set<RuntimeErrorCode>([
 	"finalization_failed",
 	"artifact_invalid",
 	"storage_failed",
+	"backup_failed",
 	"window_failed",
 	"recovery_required",
 ]);
@@ -25,6 +26,11 @@ export function isRuntimeError(value: unknown): value is RuntimeError {
 		typeof candidate.message === "string" &&
 		typeof candidate.retryable === "boolean"
 	);
+}
+
+/** Whether a save stopped because the original file could not be copied first. */
+export function isBackupError(error: unknown) {
+	return isRuntimeError(error) && error.code === "backup_failed";
 }
 
 export function toRuntimeError(error: unknown, fallbackCode: RuntimeErrorCode = "capture_failed") {

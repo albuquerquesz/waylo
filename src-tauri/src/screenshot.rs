@@ -1,4 +1,5 @@
 use crate::error::AppError;
+use crate::wallpaper_backup::keep_original_with_removed_wallpaper;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::Write;
@@ -202,6 +203,7 @@ pub fn load_document(path: &Path) -> Result<serde_json::Value, AppError> {
         .map_err(|error| AppError::Storage(error.to_string()))
 }
 pub fn save_document(path: &Path, document: &serde_json::Value) -> Result<(), AppError> {
+    keep_original_with_removed_wallpaper(path)?;
     atomic_write(path, &serde_json::to_vec_pretty(document).unwrap())
 }
 pub fn write_export(path: &Path, bytes: &[u8]) -> Result<(), AppError> {

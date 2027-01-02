@@ -49,6 +49,8 @@ export function useEditorGlobalInteractions({
 				return;
 			}
 			if (!matchesShortcut(event, shortcuts.playPause, isMac) || editable) return;
+			// Space picks the background reached with the keyboard instead of starting playback.
+			if (target?.matches("[data-tile]:focus-visible")) return;
 			event.preventDefault();
 			const playback = videoPlaybackRef.current;
 			if (!playback?.video) return;
