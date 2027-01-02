@@ -2,7 +2,9 @@
 	"recording": {
 		"microphoneLost": "마이크 녹음이 중단되었습니다. 중지한 후 다시 녹화하세요.",
 		"systemAudioLost": "시스템 오디오 녹음이 중단되었습니다. 중지한 후 다시 녹화하세요.",
-		"audioRecovered": "오디오가 다시 들어옵니다. 녹화의 해당 구간을 확인하세요.",
+		"microphoneSwitched": "마이크 연결이 끊겨 다른 입력이 녹음되고 있습니다. 중지한 후 다시 녹화하세요.",
+		"systemAudioSwitched": "시스템 오디오가 다른 소스로 바뀌었습니다. 중지한 후 다시 녹화하세요.",
+		"audioRecovered": "오디오가 돌아왔지만 끊긴 이후로 영상과 어긋날 수 있습니다. 녹화를 확인하세요.",
 		"disableSystemAudio": "시스템 오디오 끄기",
 		"enableSystemAudio": "시스템 오디오 켜기",
 		"disableMicrophone": "마이크 끄기",

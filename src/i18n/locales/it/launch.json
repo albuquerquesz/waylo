@@ -2,7 +2,9 @@
 	"recording": {
 		"microphoneLost": "Il microfono ha smesso di registrare. Ferma e registra di nuovo.",
 		"systemAudioLost": "L'audio di sistema non viene più registrato. Ferma e registra di nuovo.",
-		"audioRecovered": "L’audio è tornato. Controlla quella parte della registrazione.",
+		"microphoneSwitched": "Il microfono è stato scollegato e si sta registrando un altro ingresso. Ferma e registra di nuovo.",
+		"systemAudioSwitched": "L'audio di sistema è passato a un'altra sorgente. Ferma e registra di nuovo.",
+		"audioRecovered": "L'audio è tornato, ma può essere fuori sincrono dal guasto in poi. Controlla la registrazione.",
 		"disableSystemAudio": "Disabilita audio di sistema",
 		"enableSystemAudio": "Abilita audio di sistema",
 		"disableMicrophone": "Disabilita microfono",

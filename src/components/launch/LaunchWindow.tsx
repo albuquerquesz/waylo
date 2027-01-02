@@ -20,17 +20,18 @@ import { useScopedT } from "../../contexts/I18nContext";
 import { useMicrophoneDevices } from "../../hooks/useMicrophoneDevices";
 import { useScreenRecorder } from "../../hooks/useScreenRecorder";
 import { useVideoDevices } from "../../hooks/useVideoDevices";
-import { findSavedCamera } from "./findSavedCamera";
 import { supportsHudCaptureProtection } from "../../lib/hudCaptureProtection";
 import { isTauriRuntime, tauriApi } from "../../lib/tauriApi";
 import { Button } from "../ui/button";
+import { AudioNotices } from "./AudioNotices";
 import { HudInteractionContext } from "./contexts/HudInteractionContext";
+import { findSavedCamera } from "./findSavedCamera";
 import { canToggleFloatingWebcamPreview } from "./floatingWebcamPreview";
+import { useAudioWarnings } from "./hooks/useAudioWarnings";
 import { useHudBarDrag } from "./hooks/useHudBarDrag";
 import { useLaunchHudInteractionState } from "./hooks/useLaunchHudInteractionState";
 import { useLaunchWindowActions } from "./hooks/useLaunchWindowActions";
 import { useLaunchWindowSystemState } from "./hooks/useLaunchWindowSystemState";
-import { useLostAudioWarning } from "./hooks/useLostAudioWarning";
 import { useRecordingTimer } from "./hooks/useRecordingTimer";
 import { useWebcamPreviewOverlay } from "./hooks/useWebcamPreviewOverlay";
 import styles from "./LaunchWindow.module.css";
@@ -146,7 +147,7 @@ function LaunchWindowContent() {
 			.catch((error) => console.warn("Could not update Waylo's tray menu:", error));
 	}, [recording, starting, countdownActive, finalizing]);
 
-	useLostAudioWarning(recording, t);
+	const audioNotices = useAudioWarnings(recording);
 	const { elapsed, formatTime } = useRecordingTimer(recording, paused);
 	const hudContentRef = useRef<HTMLDivElement>(null);
 	const hudBarRef = useRef<HTMLDivElement>(null);
@@ -556,10 +557,12 @@ function LaunchWindowContent() {
 					<div className="flex flex-col items-center pointer-events-none p-2">
 						<div
 							ref={hudBarTransformRef}
+							className="relative"
 							style={{
 								transform: `translate3d(${recordingHudOffset.x}px, ${recordingHudOffset.y}px, 0)`,
 							}}
 						>
+							<AudioNotices notices={audioNotices} />
 							<motion.div
 								ref={hudBarRef}
 								layout={shouldAnimateHudLayout}

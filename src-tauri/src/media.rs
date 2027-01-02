@@ -2,6 +2,7 @@ use crate::capture::{CaptureSource, PortalSelection};
 use crate::error::AppError;
 use gstreamer as gst;
 use gstreamer::prelude::*;
+use serde::Serialize;
 use std::os::fd::{AsRawFd, OwnedFd};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -20,6 +21,10 @@ const FIRST_FRAME_TIMEOUT: Duration = Duration::from_secs(10);
 // imagefreeze, so an output gap means the recording timeline froze.
 const SOURCE_GAP_THRESHOLD: Duration = Duration::from_secs(3);
 const OUTPUT_STALL_THRESHOLD: Duration = Duration::from_secs(3);
+// Resuming a dead input can still deliver what it had queued, so it only counts
+// as back after delivering without interruption for this long.
+const RECOVERY_THRESHOLD: Duration = Duration::from_secs(1);
+const RECOVERY_MAX_GAP: Duration = Duration::from_millis(500);
 
 #[derive(Clone, Debug)]
 pub struct MediaFailure {
@@ -42,8 +47,25 @@ pub struct MediaCaptureOptions<'a> {
     pub system_audio_node: Option<&'a str>,
 }
 
+/// What is wrong with an audio input while the recording goes on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AudioProblem {
+    Stopped,
+    /// The sound server moved the recording to another input.
+    Switched,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct AudioWarning {
+    pub source: &'static str,
+    pub problem: AudioProblem,
+}
+
 struct PipelineHealth {
     label: String,
+    /// Optional inputs can come back, so their stalls never become a failure.
+    optional: bool,
     paused: AtomicBool,
     intentional_stop: AtomicBool,
     terminal: AtomicBool,
@@ -54,13 +76,30 @@ struct PipelineHealth {
     last_source_buffer: Mutex<Option<Instant>>,
     source_gap_since: Mutex<Option<Instant>>,
     output_stalled_since: Mutex<Option<Instant>>,
+    recovering_since: Mutex<Option<Instant>>,
+    /// The input being recorded: the chosen one, or the first one seen for the default.
+    expected_device: Mutex<Option<String>>,
+    switched: AtomicBool,
     warnings: Mutex<Vec<MediaFailure>>,
 }
 
 impl PipelineHealth {
     fn new(label: impl Into<String>) -> Arc<Self> {
-        Arc::new(Self {
+        Arc::new(Self::build(label, false, None))
+    }
+
+    fn for_audio(label: impl Into<String>, node: &str) -> Arc<Self> {
+        let chosen = !matches!(
+            node,
+            "" | "default" | "@DEFAULT_SOURCE@" | "@DEFAULT_MONITOR@"
+        );
+        Arc::new(Self::build(label, true, chosen.then(|| node.to_owned())))
+    }
+
+    fn build(label: impl Into<String>, optional: bool, expected_device: Option<String>) -> Self {
+        Self {
             label: label.into(),
+            optional,
             paused: AtomicBool::new(false),
             intentional_stop: AtomicBool::new(false),
             terminal: AtomicBool::new(false),
@@ -71,8 +110,11 @@ impl PipelineHealth {
             last_source_buffer: Mutex::new(None),
             source_gap_since: Mutex::new(None),
             output_stalled_since: Mutex::new(None),
+            recovering_since: Mutex::new(None),
+            expected_device: Mutex::new(expected_device),
+            switched: AtomicBool::new(false),
             warnings: Mutex::new(Vec::new()),
-        })
+        }
     }
 
     fn elapsed_ms(&self, at: Instant) -> u128 {
@@ -100,21 +142,71 @@ impl PipelineHealth {
     }
 
     fn record_buffer(&self) {
-        let now = Instant::now();
-        if let Ok(mut last_buffer) = self.last_buffer.lock() {
-            *last_buffer = Some(now);
-        }
-        let stalled_since = self
-            .output_stalled_since
+        self.record_buffer_at(Instant::now());
+    }
+
+    fn record_buffer_at(&self, now: Instant) {
+        let previous = self
+            .last_buffer
             .lock()
             .ok()
-            .and_then(|mut since| since.take());
-        if let Some(since) = stalled_since {
-            tracing::info!(
-                pipeline = %self.label,
-                stalled_ms = now.saturating_duration_since(since).as_millis() as u64,
-                "media pipeline output resumed"
+            .and_then(|mut last| last.replace(now));
+        let Ok(mut stalled_since) = self.output_stalled_since.lock() else {
+            return;
+        };
+        let Some(since) = *stalled_since else {
+            return;
+        };
+        if let (true, Ok(mut recovering_since)) = (self.optional, self.recovering_since.lock()) {
+            let continuous = previous
+                .is_some_and(|last| now.saturating_duration_since(last) <= RECOVERY_MAX_GAP);
+            let start = match *recovering_since {
+                Some(start) if continuous => start,
+                _ => now,
+            };
+            *recovering_since = Some(start);
+            if now.saturating_duration_since(start) < RECOVERY_THRESHOLD {
+                return;
+            }
+            *recovering_since = None;
+        }
+        *stalled_since = None;
+        tracing::info!(
+            pipeline = %self.label,
+            stalled_ms = now.saturating_duration_since(since).as_millis() as u64,
+            "media pipeline output resumed"
+        );
+    }
+
+    /// Compares the input in use with the chosen one.
+    fn check_device(&self, current: Option<String>) {
+        if self.paused.load(Ordering::Acquire) || self.is_intentional_stop() {
+            return;
+        }
+        let Some(current) = current.filter(|name| !name.is_empty()) else {
+            return;
+        };
+        let Ok(mut expected) = self.expected_device.lock() else {
+            return;
+        };
+        let expected = expected.get_or_insert_with(|| current.clone());
+        let switched = *expected != current;
+        if switched && !self.switched.swap(switched, Ordering::AcqRel) {
+            self.warn_event(
+                "media_source_switched",
+                format!("{} moved from {expected} to {current}", self.label),
             );
+        }
+        self.switched.store(switched, Ordering::Release);
+    }
+
+    fn audio_problem(&self) -> Option<AudioProblem> {
+        if self.is_lost() {
+            Some(AudioProblem::Stopped)
+        } else if self.switched.load(Ordering::Acquire) {
+            Some(AudioProblem::Switched)
+        } else {
+            None
         }
     }
 
@@ -172,7 +264,14 @@ impl PipelineHealth {
                 *waiting_since = Instant::now();
             }
             if let Ok(mut last_buffer) = self.last_buffer.lock() {
-                *last_buffer = None;
+                // An optional input that worked before is stalled, not failed, if
+                // nothing arrives after the pause.
+                *last_buffer = last_buffer
+                    .filter(|_| self.optional)
+                    .map(|_| Instant::now());
+            }
+            if let Ok(mut since) = self.recovering_since.lock() {
+                *since = None;
             }
             if let Ok(mut last) = self.last_source_buffer.lock() {
                 *last = None;
@@ -180,8 +279,8 @@ impl PipelineHealth {
             if let Ok(mut since) = self.source_gap_since.lock() {
                 *since = None;
             }
-            // A stall that started before the pause stays open until a buffer
-            // arrives, so a dead input is not reported as recovered on resume.
+            // A stall that started before the pause stays open until the input
+            // delivers steadily, so a dead input is not reported as recovered on resume.
         }
     }
 
@@ -269,6 +368,12 @@ impl PipelineHealth {
                 .map(|waiting_since| waiting_since.elapsed() >= FIRST_FRAME_TIMEOUT)
                 .unwrap_or(false)
         {
+            if self.optional {
+                if let Ok(waiting_since) = self.waiting_since.lock().map(|since| *since) {
+                    self.check_for_gaps(waiting_since);
+                }
+                return;
+            }
             self.fail(
                 "media_stalled",
                 format!(
@@ -322,7 +427,11 @@ struct PipelineMonitor {
 }
 
 impl PipelineMonitor {
-    fn start(pipeline: &gst::Pipeline, health: Arc<PipelineHealth>) -> Result<Self, AppError> {
+    fn start(
+        pipeline: &gst::Pipeline,
+        health: Arc<PipelineHealth>,
+        current_device: fn(&gst::Pipeline) -> Option<String>,
+    ) -> Result<Self, AppError> {
         let weak_pipeline = pipeline.downgrade();
         let bus = pipeline
             .bus()
@@ -393,6 +502,9 @@ impl PipelineMonitor {
                         }
                     }
                     health.check_for_stall();
+                    if let Some(pipeline) = weak_pipeline.upgrade() {
+                        health.check_device(current_device(&pipeline));
+                    }
                 }
             })
             .map_err(|error| {
@@ -470,10 +582,15 @@ struct AudioCapture {
 }
 
 impl AudioCapture {
-    fn watch(source: &'static str, pipeline: gst::Pipeline) -> Self {
-        let health = PipelineHealth::new(source);
+    fn watch(
+        source: &'static str,
+        node: &str,
+        pipeline: gst::Pipeline,
+        current_device: fn(&gst::Pipeline) -> Option<String>,
+    ) -> Self {
+        let health = PipelineHealth::for_audio(source, node);
         let monitor = attach_buffer_probe(&pipeline, "audio_stop_gate", &health)
-            .and_then(|()| PipelineMonitor::start(&pipeline, Arc::clone(&health)))
+            .and_then(|()| PipelineMonitor::start(&pipeline, Arc::clone(&health), current_device))
             .map_err(|error| warn!(source, %error, "audio capture will not be monitored"))
             .ok();
         Self {
@@ -571,7 +688,7 @@ impl MediaRecorder {
         attach_source_probe(&pipeline, "screen_source", &video_health)?;
         let timeline = CaptureTimeline::attach(&pipeline)?;
         set_pipeline_playing(&pipeline, "capture")?;
-        let video_monitor = PipelineMonitor::start(&pipeline, Arc::clone(&video_health))?;
+        let video_monitor = PipelineMonitor::start(&pipeline, Arc::clone(&video_health), |_| None)?;
 
         let mut audio_pipelines = Vec::new();
         let mut microphone_output_path = None;
@@ -600,7 +717,12 @@ impl MediaRecorder {
             };
             match start_audio_pipeline(node, path) {
                 Ok(audio_pipeline) => {
-                    audio_pipelines.push(AudioCapture::watch(kind, audio_pipeline));
+                    audio_pipelines.push(AudioCapture::watch(
+                        kind,
+                        node,
+                        audio_pipeline,
+                        pulse_device_in_use,
+                    ));
                     if kind == "microphone" {
                         microphone_output_path = Some(path.to_path_buf());
                     } else {
@@ -658,12 +780,16 @@ impl MediaRecorder {
         }
     }
 
-    /// Audio inputs that stopped delivering while the recording goes on.
-    pub fn lost_audio_sources(&self) -> Vec<&'static str> {
+    /// Audio inputs that stopped, or were swapped, while the recording goes on.
+    pub fn audio_warnings(&self) -> Vec<AudioWarning> {
         self.audio_pipelines
             .iter()
-            .filter(|audio| audio.health.is_lost())
-            .map(|audio| audio.source)
+            .filter_map(|audio| {
+                audio.health.audio_problem().map(|problem| AudioWarning {
+                    source: audio.source,
+                    problem,
+                })
+            })
             .collect()
     }
 
@@ -908,7 +1034,7 @@ fn start_audio_pipeline(node: &str, output_path: &Path) -> Result<gst::Pipeline,
     let location = escape_gst_string(&output_path.to_string_lossy());
     let description = format!(
         concat!(
-            "pulsesrc device=\"{}\" do-timestamp=true ! ",
+            "pulsesrc name=audio_source device=\"{}\" do-timestamp=true ! ",
             "valve name=audio_stop_gate drop=false drop-mode=transform-to-gap ! ",
             "queue ! audioconvert ! audioresample ! ",
             "audio/x-raw,rate=48000,channels=2 ! wavenc ! ",
@@ -923,6 +1049,13 @@ fn start_audio_pipeline(node: &str, output_path: &Path) -> Result<gst::Pipeline,
         .map_err(|_| AppError::Media("audio pipeline is not a pipeline".to_owned()))?;
     set_pipeline_playing(&pipeline, "audio")?;
     Ok(pipeline)
+}
+
+/// The input the sound server is really recording from, which may not be the chosen one.
+fn pulse_device_in_use(pipeline: &gst::Pipeline) -> Option<String> {
+    let source = pipeline.by_name("audio_source")?;
+    source.find_property("current-device")?;
+    source.property::<Option<String>>("current-device")
 }
 
 fn set_pipeline_playing(pipeline: &gst::Pipeline, label: &str) -> Result<(), AppError> {
@@ -1181,8 +1314,9 @@ fn escape_gst_string(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        even_dimensions_fragment, transition_pipelines, PipelineHealth, FIRST_FRAME_TIMEOUT,
-        OUTPUT_STALL_THRESHOLD, SOURCE_GAP_THRESHOLD,
+        even_dimensions_fragment, transition_pipelines, AudioCapture, AudioProblem, AudioWarning,
+        MediaRecorder, PipelineHealth, FIRST_FRAME_TIMEOUT, OUTPUT_STALL_THRESHOLD,
+        RECOVERY_THRESHOLD, SOURCE_GAP_THRESHOLD,
     };
     use crate::capture::{CaptureSource, PortalSelection};
     use gstreamer as gst;
@@ -1483,13 +1617,177 @@ mod tests {
 
     #[test]
     fn audio_input_is_lost_after_an_error_or_a_stall() {
-        let health = PipelineHealth::new("microphone");
-        assert!(!health.is_lost());
+        let health = PipelineHealth::for_audio("microphone", "mic");
+        assert_eq!(health.audio_problem(), None);
         health.check_for_gaps(Instant::now() - OUTPUT_STALL_THRESHOLD);
-        assert!(health.is_lost());
-        health.record_buffer();
-        assert!(!health.is_lost());
+        assert_eq!(health.audio_problem(), Some(AudioProblem::Stopped));
+        let back = Instant::now();
+        for ms in (0..=1_000).step_by(100) {
+            assert_eq!(health.audio_problem(), Some(AudioProblem::Stopped));
+            health.record_buffer_at(back + Duration::from_millis(ms));
+        }
+        assert_eq!(health.audio_problem(), None);
         health.mark_error("device removed".to_owned());
-        assert!(health.is_lost());
+        assert_eq!(health.audio_problem(), Some(AudioProblem::Stopped));
+    }
+
+    #[test]
+    fn a_stray_buffer_after_a_pause_is_not_a_recovery() {
+        let health = PipelineHealth::for_audio("microphone", "mic");
+        health.check_for_gaps(Instant::now() - OUTPUT_STALL_THRESHOLD);
+        health.set_paused(true);
+        health.set_paused(false);
+        let now = Instant::now();
+        // Two leftovers far apart are not a steady input either.
+        health.record_buffer_at(now);
+        health.record_buffer_at(now + RECOVERY_THRESHOLD * 2);
+        assert_eq!(health.audio_problem(), Some(AudioProblem::Stopped));
+    }
+
+    #[test]
+    fn an_input_silent_after_a_pause_can_still_come_back() {
+        let health = PipelineHealth::for_audio("microphone", "mic");
+        health.record_buffer();
+        health.set_paused(true);
+        health.set_paused(false);
+        let long_ago = Instant::now() - FIRST_FRAME_TIMEOUT - Duration::from_secs(1);
+        *health.waiting_since.lock().unwrap() = long_ago;
+        if let Some(last_buffer) = health.last_buffer.lock().unwrap().as_mut() {
+            *last_buffer = long_ago;
+        }
+        health.check_for_stall();
+        assert_eq!(health.audio_problem(), Some(AudioProblem::Stopped));
+        assert!(health.failure().is_none(), "a failure would never clear");
+    }
+
+    #[test]
+    fn notices_another_input_only_when_it_changes() {
+        let problem_after = |node: &str, devices: &[&str]| {
+            let health = PipelineHealth::for_audio("microphone", node);
+            for device in devices {
+                health.check_device(Some((*device).to_owned()));
+            }
+            health.check_device(None);
+            (health.audio_problem(), health.warnings().len())
+        };
+        let switched = Some(AudioProblem::Switched);
+        assert_eq!(problem_after("mic", &["mic", "mic"]), (None, 0));
+        assert_eq!(problem_after("mic", &["mic", "mic2", "mic2"]), (switched, 1));
+        assert_eq!(problem_after("mic", &["saida.monitor"]), (switched, 1));
+        assert_eq!(problem_after("mic", &["mic2", "mic"]), (None, 1));
+        for default in ["default", "@DEFAULT_SOURCE@", ""] {
+            assert_eq!(problem_after(default, &["mic", "mic"]), (None, 0));
+            assert_eq!(problem_after(default, &["mic", "mic2"]), (switched, 1));
+        }
+    }
+
+    /// A recorder with test sources. Closing the valve `cut` silences the microphone.
+    fn recorder(
+        directory: &std::path::Path,
+        current_device: fn(&gst::Pipeline) -> Option<String>,
+    ) -> MediaRecorder {
+        gst::init().unwrap();
+        let launch = |description: &str| {
+            let pipeline = gst::parse::launch(description)
+                .unwrap()
+                .downcast::<gst::Pipeline>()
+                .unwrap();
+            super::set_pipeline_playing(&pipeline, "test").unwrap();
+            pipeline
+        };
+        let output_path = directory.join("capture.raw");
+        let pipeline = launch(&format!(
+            "videotestsrc is-live=true ! video/x-raw,width=64,height=64 ! valve name=video_stop_gate ! identity name=video_encoder ! filesink location=\"{}\"",
+            output_path.display()
+        ));
+        let microphone = launch(
+            "audiotestsrc is-live=true ! valve name=cut ! valve name=audio_stop_gate ! fakesink",
+        );
+        let video_health = PipelineHealth::new("capture");
+        MediaRecorder {
+            timeline: super::CaptureTimeline::attach(&pipeline).unwrap(),
+            audio_pipelines: vec![AudioCapture::watch(
+                "microphone",
+                "mic",
+                microphone,
+                current_device,
+            )],
+            video_stop_gate: pipeline.by_name("video_stop_gate").unwrap(),
+            video_monitor: None,
+            video_health,
+            pipeline,
+            output_path,
+            microphone_path: None,
+            system_audio_path: None,
+            _remote_fd: File::open("/dev/null").unwrap().into(),
+        }
+    }
+
+    fn wait_for_problem(recorder: &MediaRecorder, problem: Option<AudioProblem>) {
+        let expected: Vec<_> = problem
+            .map(|problem| AudioWarning {
+                source: "microphone",
+                problem,
+            })
+            .into_iter()
+            .collect();
+        let deadline = Instant::now() + Duration::from_secs(8);
+        while recorder.audio_warnings() != expected {
+            assert!(Instant::now() < deadline, "never became {expected:?}");
+            thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    #[test]
+    fn recorder_warns_while_the_microphone_is_gone_even_across_a_pause() {
+        let directory = tempfile::tempdir().unwrap();
+        let recorder = recorder(directory.path(), |_| Some("mic".to_owned()));
+        let cut = recorder.audio_pipelines[0].pipeline.by_name("cut").unwrap();
+        thread::sleep(Duration::from_millis(300));
+        assert!(recorder.audio_warnings().is_empty());
+
+        cut.set_property("drop", true);
+        wait_for_problem(&recorder, Some(AudioProblem::Stopped));
+        recorder.pause().unwrap();
+        recorder.resume().unwrap();
+        cut.set_property("drop", false);
+        thread::sleep(Duration::from_millis(100));
+        cut.set_property("drop", true);
+        for _ in 0..40 {
+            assert_eq!(recorder.audio_warnings().len(), 1, "false recovery");
+            thread::sleep(Duration::from_millis(50));
+        }
+        cut.set_property("drop", false);
+        wait_for_problem(&recorder, None);
+
+        // Nothing is expected to arrive during a pause.
+        recorder.pause().unwrap();
+        thread::sleep(OUTPUT_STALL_THRESHOLD + Duration::from_millis(500));
+        assert!(recorder.audio_warnings().is_empty());
+    }
+
+    #[test]
+    fn recorder_warns_when_the_server_records_another_input() {
+        let directory = tempfile::tempdir().unwrap();
+        let recorder = recorder(directory.path(), |_| Some("saida.monitor".to_owned()));
+        wait_for_problem(&recorder, Some(AudioProblem::Switched));
+    }
+
+    #[test]
+    fn recorder_pauses_and_reports_a_microphone_that_failed() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut recorder = recorder(directory.path(), |_| None);
+        let microphone = recorder.audio_pipelines[0].pipeline.clone();
+        gst::element_error!(microphone, gst::CoreError::Failed, ["device removed"]);
+        wait_for_problem(&recorder, Some(AudioProblem::Stopped));
+        let _ = microphone.set_state(gst::State::Null);
+        recorder.pause().unwrap();
+        assert_eq!(microphone.current_state(), gst::State::Null);
+        let report = recorder.stop().unwrap();
+        assert!(report.failure.is_none());
+        assert!(report
+            .warnings
+            .iter()
+            .any(|warning| warning.code == "media_pipeline_error"));
     }
 }

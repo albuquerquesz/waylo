@@ -170,7 +170,7 @@ pub fn run() {
             commands::resume_recording,
             commands::resume_runtime_recording,
             commands::stop_recording,
-            commands::get_lost_audio_sources,
+            commands::get_audio_warnings,
             commands::stop_runtime_recording,
             commands::release_failed_recording,
             commands::get_log_file_path,
