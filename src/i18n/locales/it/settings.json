@@ -262,6 +262,7 @@
 		"removeVideo": "Rimuovi video",
 		"createGradient": "Crea sfumatura",
 		"loadError": "Impossibile caricare l’immagine di sfondo",
+		"backupError": "Impossibile creare una copia del file originale, quindi le modifiche non sono state salvate. Libera spazio su disco e riprova.",
 		"videoUnsupported": "Scegli un file video, come MP4, WebM o MOV.",
 		"videoAdded": "Sfondo video aggiunto",
 		"videoError": "Impossibile aggiungere lo sfondo video"

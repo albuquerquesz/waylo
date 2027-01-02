@@ -262,6 +262,7 @@
 		"removeVideo": "刪除影片",
 		"createGradient": "建立漸層",
 		"loadError": "無法載入背景圖片",
+		"backupError": "無法備份原始檔案，因此變更未儲存。請釋放磁碟空間後再試一次。",
 		"videoUnsupported": "請選擇影片檔，例如 MP4、WebM 或 MOV。",
 		"videoAdded": "已新增影片背景",
 		"videoError": "無法新增影片背景"

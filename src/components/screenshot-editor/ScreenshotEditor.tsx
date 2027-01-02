@@ -14,6 +14,7 @@ import {
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useI18n, useScopedT } from "../../contexts/I18nContext";
+import { getRuntimeErrorMessage, isBackupError } from "../../lib/runtime/runtimeErrors";
 import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
 import { tauriApi } from "../../lib/tauriApi";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
@@ -127,6 +128,7 @@ export default function ScreenshotEditor() {
 	const [imageUrl, setImageUrl] = useState("");
 	const [imageReady, setImageReady] = useState(false);
 	const [message, setMessage] = useState("");
+	const [backupFailed, setBackupFailed] = useState(false);
 	const [saveEpoch, setSaveEpoch] = useState(0);
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const exportCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -144,6 +146,10 @@ export default function ScreenshotEditor() {
 	const [renderedDocument, setRenderedDocument] = useState<ScreenshotDocument | null>(null);
 	const [busy, setBusy] = useState(false);
 	const busyRef = useRef(false);
+	const showSaveError = useCallback((error: unknown) => {
+		if (isBackupError(error)) setBackupFailed(true);
+		else setMessage(getRuntimeErrorMessage(error));
+	}, []);
 	const clearPreview = useCallback(() => {
 		if (previewFrameRef.current !== null) {
 			window.cancelAnimationFrame(previewFrameRef.current);
@@ -242,17 +248,18 @@ export default function ScreenshotEditor() {
 			try {
 				await tauriApi.saveScreenshotDocument(sidecarPath, document);
 				lastSavedRef.current = document;
+				setBackupFailed(false);
 				// A newer edit or undo arrived while writing; save its state next.
 				if (cancelled) setSaveEpoch((value) => value + 1);
 			} catch (error) {
-				if (!cancelled) setMessage(String(error));
+				if (!cancelled) showSaveError(error);
 			}
 		}, AUTOSAVE_DELAY_MS);
 		return () => {
 			cancelled = true;
 			window.clearTimeout(timer);
 		};
-	}, [document, imageReady, editing, sidecarPath, saveEpoch]);
+	}, [document, imageReady, editing, sidecarPath, saveEpoch, showSaveError]);
 
 	useEffect(() => {
 		const handleKeyDown = (event: KeyboardEvent) => {
@@ -432,12 +439,13 @@ export default function ScreenshotEditor() {
 			const bytes = await renderBytes();
 			if (deliver) await deliver(bytes);
 			await tauriApi.saveScreenshotDocument(sidecarPath, rendered);
+			setBackupFailed(false);
 			await tauriApi.exportScreenshotPng(bytes, editedPath);
 			lastSavedRef.current = rendered;
 			setRenderedDocument(rendered);
 			setMessage(doneMessage);
 		} catch (error) {
-			setMessage(String(error));
+			showSaveError(error);
 		} finally {
 			busyRef.current = false;
 			setBusy(false);
@@ -685,6 +693,14 @@ export default function ScreenshotEditor() {
 					sidecarPath={sidecarPath}
 				/>
 			</div>
+			{backupFailed && (
+				<p
+					role="alert"
+					className="shrink-0 border-t border-foreground/10 bg-red-500/10 px-4 py-2 text-xs text-red-700 dark:text-red-300"
+				>
+					{translate("settings.background.backupError")}
+				</p>
+			)}
 			<footer className="flex min-h-10 shrink-0 items-center gap-3 border-t border-foreground/10 px-4 py-1 text-xs text-foreground/50">
 				<span className="min-w-0 flex-1 truncate">
 					{message && `${message} · `}

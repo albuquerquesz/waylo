@@ -12,6 +12,7 @@ export type RuntimeErrorCode =
 	| "finalization_failed"
 	| "artifact_invalid"
 	| "storage_failed"
+	| "backup_failed"
 	| "window_failed"
 	| "recovery_required";
 

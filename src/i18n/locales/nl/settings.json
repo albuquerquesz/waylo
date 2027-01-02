@@ -262,6 +262,7 @@
 		"removeVideo": "Video verwijderen",
 		"createGradient": "Verloop maken",
 		"loadError": "Kan de achtergrondafbeelding niet laden",
+		"backupError": "Er kon geen kopie van het originele bestand worden gemaakt, dus je wijzigingen zijn niet opgeslagen. Maak schijfruimte vrij en probeer het opnieuw.",
 		"videoUnsupported": "Kies een videobestand, zoals MP4, WebM of MOV.",
 		"videoAdded": "Video-achtergrond toegevoegd",
 		"videoError": "Kan de video-achtergrond niet toevoegen"

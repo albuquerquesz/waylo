@@ -262,6 +262,7 @@
 		"removeVideo": "Eliminar vídeo",
 		"createGradient": "Crear degradado",
 		"loadError": "No se pudo cargar la imagen de fondo",
+		"backupError": "No se pudo guardar una copia del archivo original, así que los cambios no se guardaron. Libera espacio en el disco e inténtalo de nuevo.",
 		"videoUnsupported": "Elige un archivo de vídeo, como MP4, WebM o MOV.",
 		"videoAdded": "Fondo de vídeo añadido",
 		"videoError": "No se pudo añadir el fondo de vídeo"

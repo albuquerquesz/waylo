@@ -262,6 +262,7 @@
 		"removeVideo": "Video entfernen",
 		"createGradient": "Verlauf erstellen",
 		"loadError": "Das Hintergrundbild konnte nicht geladen werden",
+		"backupError": "Die Originaldatei konnte nicht gesichert werden, daher wurden deine Änderungen nicht gespeichert. Gib Speicherplatz frei und versuche es erneut.",
 		"videoUnsupported": "Wähle eine Videodatei, zum Beispiel MP4, WebM oder MOV.",
 		"videoAdded": "Videohintergrund hinzugefügt",
 		"videoError": "Der Videohintergrund konnte nicht hinzugefügt werden"
