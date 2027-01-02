@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AudioRegion, SpeedRegion } from "@/components/video-editor/types";
+import { BACKGROUND_BASE_COLOR } from "@/lib/cssGradient";
 import { ModernVideoExporter } from "./modernVideoExporter";
 import type { DecodedVideoInfo } from "./streamingDecoder";
 
@@ -71,6 +72,35 @@ function createExporter(overrides: Record<string, unknown> = {}) {
 
 afterEach(() => {
 	vi.unstubAllGlobals();
+});
+
+it("draws translucent gradients over the base color for the native export", async () => {
+	const fills: unknown[] = [];
+	const gradient = { addColorStop: () => undefined };
+	const context = {
+		fillStyle: "" as unknown,
+		createLinearGradient: () => gradient,
+		fillRect: (...area: number[]) => fills.push([context.fillStyle, ...area]),
+	};
+	vi.stubGlobal("document", {
+		createElement: () => ({
+			getContext: () => context,
+			toBlob: (done: (blob: Blob) => void) => done(new Blob(["png"])),
+		}),
+	});
+	const exporter = createExporter({
+		wallpaper: "linear-gradient(90deg, rgba(0, 0, 0, 0.5), rgba(255, 255, 255, 0))",
+	});
+	Object.assign(exporter, {
+		writeNativeStaticLayoutTempAsset: async () => "/tmp/background.png",
+	});
+
+	await exporter.resolveNativeStaticLayoutBackground();
+
+	expect(fills).toEqual([
+		[BACKGROUND_BASE_COLOR, 0, 0, 1920, 1080],
+		[gradient, 0, 0, 1920, 1080],
+	]);
 });
 
 describe("ModernVideoExporter native static-layout eligibility", () => {
