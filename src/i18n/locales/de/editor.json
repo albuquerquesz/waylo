@@ -9,7 +9,7 @@
 			"arrow": "Pfeil",
 			"pen": "Stift",
 			"highlighter": "Textmarker",
-			"blur": "Weichzeichnen",
+			"blur": "Schwärzen",
 			"text": "Text"
 		},
 		"annotationColor": "Farbe für neue Anmerkungen",
@@ -69,7 +69,7 @@
 		"text": "Text",
 		"image": "Bild",
 		"arrow": "Pfeil",
-		"blur": "Weichzeichnen",
+		"redact": "Schwärzen",
 		"textContent": "Textinhalt",
 		"textPlaceholder": "Geben Sie Ihren Text ein...",
 		"fontStyle": "Schriftart",
@@ -97,8 +97,8 @@
 		"tipCycleBackward": "Verwenden Sie Umschalt+Tab, um rückwärts zu blättern.",
 		"imageUploadSuccess": "Bild erfolgreich hochgeladen!",
 		"imageUploadError": "Bitte lade eine JPG-, PNG-, GIF- oder WebP-Bilddatei hoch.",
-		"blurStrength": "Unschärfestärke: {{strength}}",
-		"solidColor": "Einfarbig (Zensur)",
+		"coverColor": "Abdeckfarbe",
+		"defaultColor": "Standard",
 		"borderRadius": "Randradius"
 	},
 	"fontStyles": {

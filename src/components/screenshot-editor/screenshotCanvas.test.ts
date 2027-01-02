@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { COVER_COLOR } from "../../lib/obscureArea";
 import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
 import {
+	canvasSizeForDocument,
 	drawScreenshotDraft,
 	drawScreenshotExport,
 	drawScreenshotPreview,
@@ -147,6 +149,87 @@ describe("screenshotCanvas", () => {
 		expect(canvas.context.fillRect).not.toHaveBeenCalled();
 	});
 
+	describe("covered areas", () => {
+		const document: ScreenshotDocument = {
+			version: 1,
+			source: { path: "image.png", width: 200, height: 100 },
+			frame: {
+				padding: 50,
+				radius: 0,
+				shadow: 0,
+				background: { kind: "solid", color: "#ffffff" },
+			},
+			annotations: [{ id: "cover", type: "blur", x: 80, y: 60, width: -40, height: -20 }],
+		};
+		// The module keeps the canvases it creates, and each test brings its own.
+		async function draw(
+			canvas: ReturnType<typeof createMockCanvas>,
+			image: HTMLImageElement,
+			edited: ScreenshotDocument,
+			quality?: "preview" | "export",
+		) {
+			vi.resetModules();
+			const { drawScreenshotExport, drawScreenshotPreview } = await import(
+				"./screenshotCanvas"
+			);
+			const target = canvas as unknown as HTMLCanvasElement;
+			if (quality === "export") drawScreenshotExport(target, image, edited, "original");
+			else drawScreenshotPreview(target, image, edited);
+		}
+		afterEach(() => {
+			vi.unstubAllGlobals();
+			vi.mocked(warpCanvas).mockClear();
+		});
+
+		/** Covers painted on a canvas once the picture is there. */
+		function paintedCovers(canvas: ReturnType<typeof createMockCanvas>, image: unknown) {
+			const covers: unknown[] = [];
+			canvas.context.fillRect.mockImplementation((...area: number[]) => {
+				const drawn: unknown[][] = canvas.context.drawImage.mock.calls;
+				if (canvas.context.fillStyle !== COVER_COLOR) return;
+				expect(drawn.some(([source]) => source === image)).toBe(true);
+				covers.push(area);
+			});
+			return covers;
+		}
+
+		it.each([
+			"preview",
+			"export",
+		] as const)("are painted straight on the picture in %s", async (quality) => {
+			vi.stubGlobal("document", { createElement: vi.fn(() => createMockCanvas()) });
+			const canvas = createMockCanvas();
+			const image = createImage();
+			const covers = paintedCovers(canvas, image);
+			await draw(canvas, image, document, quality);
+			expect(covers).toContainEqual([40, 40, 40, 20]);
+			expect(canvas.context.translate).toHaveBeenCalledWith(50, 50);
+		});
+
+		it("are painted on a tilted picture", async () => {
+			const card = createMockCanvas();
+			vi.stubGlobal("document", { createElement: vi.fn(() => card) });
+			const image = createImage();
+			const covers = paintedCovers(card, image);
+			await draw(createMockCanvas(), image, {
+				...document,
+				frame: { ...document.frame, tilt: { x: 5, y: 25, z: 0 } },
+			});
+			expect(covers).toContainEqual([40, 40, 40, 20]);
+		});
+
+		it("are not left out of a file when their canvas cannot be created", async () => {
+			const createElement = vi
+				.fn()
+				.mockReturnValueOnce(createMockCanvas())
+				.mockReturnValue({ getContext: () => null });
+			vi.stubGlobal("document", { createElement });
+			await expect(
+				draw(createMockCanvas(), createImage(), document, "export"),
+			).rejects.toThrow("canvas for annotations");
+		});
+	});
+
 	it("strokes a live rectangle draft in the selected color without redrawing the screenshot", () => {
 		const canvas = createMockCanvas(296, 196);
 		const annotation: ScreenshotAnnotation = {
@@ -253,6 +336,26 @@ describe("screenshotCanvas", () => {
 		expect(canvas.height).toBe(196);
 		expect(canvas.context.imageSmoothingEnabled).toBe(false);
 		expect(canvas.context.drawImage).toHaveBeenCalledWith(image, 48, 48);
+	});
+
+	it("keeps the edges sharp with a fractional margin", () => {
+		const canvas = createMockCanvas();
+		const image = createImage();
+		const document: ScreenshotDocument = {
+			version: 1,
+			source: { path: "image.png", width: 200, height: 100 },
+			frame: {
+				padding: 40.4,
+				radius: 0,
+				shadow: 0,
+				background: { kind: "solid", color: "#202124" },
+			},
+			annotations: [],
+		};
+		drawScreenshotPreview(canvas as unknown as HTMLCanvasElement, image, document);
+		expect(canvas.context.drawImage).toHaveBeenCalledWith(image, 40, 40);
+		expect([canvas.width, canvas.height]).toEqual([280, 180]);
+		expect(canvasSizeForDocument(image, document)).toEqual({ width: 280, height: 180 });
 	});
 
 	it("supersamples frame effects without enlarging the exported canvas", () => {

@@ -196,6 +196,9 @@ export function EditorPreviewPanel(props: Props) {
 									timeline={timeline}
 									audio={audio}
 									effectiveZoomRegions={projection.effectiveZoomRegions}
+									effectiveAnnotationRegions={
+										projection.effectiveAnnotationRegions
+									}
 									effectiveSpeedRegions={projection.effectiveSpeedRegions}
 									effectiveCursorTelemetry={effectiveCursorTelemetry}
 									effectiveShowCursor={effectiveShowCursor}
@@ -210,10 +213,8 @@ export function EditorPreviewPanel(props: Props) {
 										onZoomFocusChange: zoomCommands.handleZoomFocusChange,
 										onEditAutoCaption: handleSaveAutoCaptionEdit,
 										onSelectAnnotation: handleSelectAnnotation,
-										onAnnotationPositionChange:
-											annotationCommands.handleAnnotationPositionChange,
-										onAnnotationSizeChange:
-											annotationCommands.handleAnnotationSizeChange,
+										onAnnotationAreaChange:
+											annotationCommands.handleAnnotationAreaChange,
 									}}
 								/>
 								{previewHealth === "stalled" && (

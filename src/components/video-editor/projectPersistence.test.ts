@@ -113,4 +113,34 @@ describe("normalizeProjectEditor", () => {
 		expect(editor.webcam.height).toBe(80);
 		expect(editor.webcam.roundness).toBeCloseTo(4.34, 1);
 	});
+
+	it("keeps the areas blurred by older versions, which are now covered", () => {
+		const blurred = {
+			id: "annotation-1",
+			type: "blur",
+			startMs: 500,
+			endMs: 1500,
+			position: { x: 25, y: 40 },
+			size: { width: 50, height: 20 },
+			blurIntensity: 1,
+		};
+		const [region] = normalizeProjectEditor({
+			annotationRegions: [blurred as never],
+		}).annotationRegions;
+		const { blurIntensity, ...area } = blurred;
+		expect(region).toMatchObject(area);
+		expect(region).not.toHaveProperty("blurIntensity");
+	});
+
+	it("keeps the part of the recording an annotation belongs to", () => {
+		const open = (recordedSpan: unknown) =>
+			normalizeProjectEditor({
+				annotationRegions: [
+					{ id: "a", type: "blur", startMs: 500, endMs: 1500, recordedSpan } as never,
+				],
+			}).annotationRegions[0].recordedSpan;
+		expect(open({ startMs: 1000, endMs: 3000 })).toEqual({ startMs: 1000, endMs: 3000 });
+		expect(open({ startMs: 3000, endMs: 1000 })).toBeUndefined();
+		expect(open({ startMs: "0" })).toBeUndefined();
+	});
 });

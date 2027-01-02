@@ -5,6 +5,8 @@ import { createFallbackDemuxerSource, resolveMediaResourceUrl } from "./localMed
 
 const DEFAULT_MAX_DECODE_QUEUE = 6;
 const DEFAULT_MAX_PENDING_FRAMES = 10;
+/** Half a frame at 30 fps, well inside the time margin of a blur annotation. */
+const MAX_EARLY_FRAME_SECONDS = 1 / 60;
 const STARTUP_STABILIZATION_SECONDS = 1.25;
 const STARTUP_MAX_DECODE_QUEUE = 6;
 const STARTUP_MAX_PENDING_FRAMES = 8;
@@ -442,14 +444,6 @@ export class StreamingVideoDecoder {
 
 				segmentIdx++;
 				segmentFrameIndex = 0;
-				if (
-					heldFrame &&
-					segmentIdx < segments.length &&
-					heldFrameSec < segments[segmentIdx].startSec - epsilonSec
-				) {
-					heldFrame.close();
-					heldFrame = null;
-				}
 			}
 
 			if (segmentIdx >= segments.length) {
@@ -459,20 +453,22 @@ export class StreamingVideoDecoder {
 
 			const currentSegment = segments[segmentIdx];
 
-			// Before current segment (trimmed region or pre-roll).
-			if (frameTimeSec < currentSegment.startSec - epsilonSec) {
-				frame.close();
-				continue;
-			}
-
-			if (!heldFrame) {
+			// Before current segment (trimmed region or pre-roll): still on screen when the segment
+			// starts if no other frame arrives until then.
+			if (!heldFrame || frameTimeSec < currentSegment.startSec - epsilonSec) {
+				heldFrame?.close();
 				heldFrame = frame;
 				heldFrameSec = frameTimeSec;
 				continue;
 			}
 
 			// Any target timestamp before this midpoint is closer to heldFrame than current frame.
-			const handoffBoundarySec = (heldFrameSec + frameTimeSec) / 2;
+			// Across a long gap the next frame waits for its time, or it would appear before the
+			// annotations that cover it.
+			const handoffBoundarySec = Math.max(
+				(heldFrameSec + frameTimeSec) / 2,
+				frameTimeSec - MAX_EARLY_FRAME_SECONDS,
+			);
 			while (!this.cancelled) {
 				const segmentFrameCount = segmentOutputFrameCounts[segmentIdx];
 				if (segmentFrameIndex >= segmentFrameCount) {

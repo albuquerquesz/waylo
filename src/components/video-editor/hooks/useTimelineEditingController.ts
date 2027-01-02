@@ -76,6 +76,7 @@ export function useTimelineEditingController(input: Input) {
 	});
 	const projection = useTimelineProjection({
 		timeline,
+		cropRegion: input.appearance.cropRegion,
 		duration: input.duration,
 		currentTime: input.currentTime,
 		nextClipIdRef: input.nextClipIdRef,
@@ -202,6 +203,7 @@ export function useTimelineEditingController(input: Input) {
 		nextAudioIdRef: input.nextAudioIdRef,
 	});
 	const annotationCommands = useAnnotationRegionCommands({
+		cropRegion: input.appearance.cropRegion,
 		setAnnotationRegions: timeline.setAnnotationRegions,
 		selectedAnnotationId: timeline.selectedAnnotationId,
 		setSelectedAnnotationId: timeline.setSelectedAnnotationId,

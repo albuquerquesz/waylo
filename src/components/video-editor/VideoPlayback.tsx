@@ -33,7 +33,8 @@ import {
 } from "@/lib/wallpapers";
 import { withTimeout } from "@/lib/withTimeout";
 import { type AspectRatio, formatAspectRatioForCSS } from "@/utils/aspectRatioUtils";
-import { AnnotationOverlay } from "./AnnotationOverlay";
+import { AnnotationLayer, getCameraTransform, PLAYING_COVER_LEAD_MS } from "./AnnotationLayer";
+import type { AnnotationArea } from "./coverArea";
 import { type CaptionEditTarget, normalizeCaptionEditText } from "./captionEditing";
 import { buildActiveCaptionLayout } from "./captionLayout";
 import { getCaptionMeasureContext } from "./captionMeasureContext";
@@ -294,8 +295,7 @@ interface VideoPlaybackProps {
 	onEditAutoCaption?: (target: CaptionEditTarget, text: string) => void;
 	selectedAnnotationId?: string | null;
 	onSelectAnnotation?: (id: string | null) => void;
-	onAnnotationPositionChange?: (id: string, position: { x: number; y: number }) => void;
-	onAnnotationSizeChange?: (id: string, size: { width: number; height: number }) => void;
+	onAnnotationAreaChange?: (id: string, area: AnnotationArea) => void;
 	cursorTelemetry?: CursorTelemetryPoint[];
 	showCursor?: boolean;
 	cursorStyle?: CursorStyle;
@@ -379,8 +379,7 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 			onEditAutoCaption,
 			selectedAnnotationId,
 			onSelectAnnotation,
-			onAnnotationPositionChange,
-			onAnnotationSizeChange,
+			onAnnotationAreaChange,
 			cursorTelemetry = [],
 			showCursor = false,
 			cursorStyle = DEFAULT_CURSOR_STYLE,
@@ -440,6 +439,8 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 		const nativePreviewFrameRef = useRef<HTMLDivElement | null>(null);
 		const nativeCursorRef = useRef<HTMLCanvasElement | null>(null);
 		const nativeCursorAssetsReadyRef = useRef(false);
+		const nativeAnnotationLayerRef = useRef<HTMLDivElement | null>(null);
+		const nativeCameraTransformRef = useRef("none");
 		const nativePreviewTickerRef = useRef<(() => void) | null>(null);
 		const appRef = useRef<Application | null>(null);
 		const videoSpriteRef = useRef<Sprite | null>(null);
@@ -1032,6 +1033,25 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 			videoEffectsContainer.filterArea = new Rectangle(0, 0, stageWidth, stageHeight);
 		}, []);
 
+		const attachNativeAnnotationLayer = useCallback((layer: HTMLDivElement | null) => {
+			nativeAnnotationLayerRef.current = layer;
+			if (layer) layer.style.transform = nativeCameraTransformRef.current;
+		}, []);
+
+		const syncAnnotationRecordingRect = useCallback(
+			({ x, y, width, height }: AnnotationRecordingRect) => {
+				setAnnotationRecordingRect((current) =>
+					Math.abs(current.x - x) < 0.1 &&
+					Math.abs(current.y - y) < 0.1 &&
+					Math.abs(current.width - width) < 0.1 &&
+					Math.abs(current.height - height) < 0.1
+						? current
+						: { x, y, width, height },
+				);
+			},
+			[],
+		);
+
 		const updateNativePreviewTransform = useCallback(
 			(transform: { scale: number; x: number; y: number }) => {
 				const container = containerRef.current;
@@ -1076,6 +1096,8 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 					endY: layout.cropStartY + videoHeight * crop.height,
 				};
 
+				syncAnnotationRecordingRect(baseMaskRef.current);
+
 				frame.style.left = `${layout.centerOffsetX}px`;
 				frame.style.top = `${layout.centerOffsetY}px`;
 				frame.style.width = `${layout.croppedDisplayWidth}px`;
@@ -1085,6 +1107,12 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 					layout.croppedDisplayHeight,
 					borderRadius,
 				)}px`;
+
+				nativeCameraTransformRef.current = getCameraTransform(transform);
+				if (nativeAnnotationLayerRef.current) {
+					nativeAnnotationLayerRef.current.style.transform =
+						nativeCameraTransformRef.current;
+				}
 
 				const cameraScale = Math.max(0.001, transform.scale);
 				video.style.left = `${
@@ -1099,7 +1127,7 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 				video.style.bottom = "auto";
 				video.style.objectFit = "fill";
 			},
-			[borderRadius, cropRegion, padding],
+			[syncAnnotationRecordingRect, borderRadius, cropRegion, padding],
 		);
 
 		const updateNativeCursor = useCallback(
@@ -1266,23 +1294,7 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 					renderWidth: result.maskRect.width * renderResolution,
 					renderHeight: result.maskRect.height * renderResolution,
 				};
-				setAnnotationRecordingRect((current) => {
-					if (
-						Math.abs(current.x - result.maskRect.x) < 0.1 &&
-						Math.abs(current.y - result.maskRect.y) < 0.1 &&
-						Math.abs(current.width - result.maskRect.width) < 0.1 &&
-						Math.abs(current.height - result.maskRect.height) < 0.1
-					) {
-						return current;
-					}
-
-					return {
-						x: result.maskRect.x,
-						y: result.maskRect.y,
-						width: result.maskRect.width,
-						height: result.maskRect.height,
-					};
-				});
+				syncAnnotationRecordingRect(result.maskRect);
 				cropBoundsRef.current = result.cropBounds;
 
 				// Reset camera container to identity
@@ -1304,6 +1316,7 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 			padding,
 			applyWebcamBubbleLayout,
 			syncPreviewMotionBlurQuality,
+			syncAnnotationRecordingRect,
 		]);
 
 		useEffect(() => {
@@ -2798,6 +2811,22 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 			return 16 / 9;
 		})();
 
+		const annotationLayer = (
+			<AnnotationLayer
+				annotations={annotationRegions ?? []}
+				selectedId={selectedAnnotationId}
+				currentTimeMs={currentTime * 1000}
+				recordingRect={annotationRecordingRect}
+				coverLeadMs={
+					isPlaying ? PLAYING_COVER_LEAD_MS * (videoRef.current?.playbackRate ?? 1) : 0
+				}
+				camera={annotationSceneTransform}
+				layerRef={useNativePreview ? attachNativeAnnotationLayer : undefined}
+				onSelect={onSelectAnnotation}
+				onAreaChange={onAnnotationAreaChange}
+			/>
+		);
+
 		return (
 			<div
 				ref={previewFrameRef}
@@ -3122,113 +3151,7 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 								</div>
 							</div>
 						) : null}
-						<div
-							className="absolute inset-0"
-							style={{
-								pointerEvents: "none",
-								transform: `matrix(${annotationSceneTransform.scale}, 0, 0, ${annotationSceneTransform.scale}, ${annotationSceneTransform.x}, ${annotationSceneTransform.y})`,
-								transformOrigin: "top left",
-							}}
-						>
-							<div
-								className="absolute"
-								style={{
-									pointerEvents: "none",
-									left: annotationRecordingRect.x || 0,
-									top: annotationRecordingRect.y || 0,
-									width:
-										annotationRecordingRect.width ||
-										overlayRef.current?.clientWidth ||
-										800,
-									height:
-										annotationRecordingRect.height ||
-										overlayRef.current?.clientHeight ||
-										600,
-								}}
-							>
-								{(() => {
-									const filtered = (annotationRegions || []).filter(
-										(annotation) => {
-											if (
-												typeof annotation.startMs !== "number" ||
-												typeof annotation.endMs !== "number"
-											)
-												return false;
-
-											if (annotation.id === selectedAnnotationId) return true;
-
-											const timeMs = Math.round(currentTime * 1000);
-											return (
-												timeMs >= annotation.startMs &&
-												timeMs <= annotation.endMs
-											);
-										},
-									);
-
-									const sorted = [...filtered].sort(
-										(a, b) => a.zIndex - b.zIndex,
-									);
-
-									const handleAnnotationClick = (clickedId: string) => {
-										if (!onSelectAnnotation) return;
-
-										if (
-											clickedId === selectedAnnotationId &&
-											sorted.length > 1
-										) {
-											const currentIndex = sorted.findIndex(
-												(a) => a.id === clickedId,
-											);
-											const nextIndex = (currentIndex + 1) % sorted.length;
-											onSelectAnnotation(sorted[nextIndex].id);
-										} else {
-											onSelectAnnotation(clickedId);
-										}
-									};
-
-									return sorted.map((annotation) => (
-										<AnnotationOverlay
-											key={annotation.id}
-											annotation={annotation}
-											isSelected={annotation.id === selectedAnnotationId}
-											containerWidth={
-												annotationRecordingRect.width ||
-												overlayRef.current?.clientWidth ||
-												800
-											}
-											containerHeight={
-												annotationRecordingRect.height ||
-												overlayRef.current?.clientHeight ||
-												600
-											}
-											recordingRect={{
-												x: 0,
-												y: 0,
-												width:
-													annotationRecordingRect.width ||
-													overlayRef.current?.clientWidth ||
-													800,
-												height:
-													annotationRecordingRect.height ||
-													overlayRef.current?.clientHeight ||
-													600,
-											}}
-											sceneTransform={{ scale: 1, x: 0, y: 0 }}
-											interactionScale={annotationSceneTransform.scale}
-											onPositionChange={(id, position) =>
-												onAnnotationPositionChange?.(id, position)
-											}
-											onSizeChange={(id, size) =>
-												onAnnotationSizeChange?.(id, size)
-											}
-											onClick={handleAnnotationClick}
-											zIndex={annotation.zIndex}
-											isSelectedBoost={annotation.id === selectedAnnotationId}
-										/>
-									));
-								})()}
-							</div>
-						</div>
+						{annotationLayer}
 					</div>
 				)}
 				{/* Keep the source video mounted for Pixi; in native mode this frame also
@@ -3287,6 +3210,11 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>(
 						/>
 					)}
 				</div>
+				{useNativePreview && videoReady && (
+					<div className="pointer-events-none absolute inset-0 z-10 select-none">
+						{annotationLayer}
+					</div>
+				)}
 			</div>
 		);
 	},
