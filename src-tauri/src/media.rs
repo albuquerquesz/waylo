@@ -1644,25 +1644,41 @@ mod tests {
         assert_eq!(health.audio_problem(), Some(AudioProblem::Stopped));
     }
 
+    /// Fails instead of hanging the whole suite when `check` blocks on a lock.
+    fn within(limit: Duration, check: impl FnOnce() + Send + 'static) {
+        let (done, finished) = std::sync::mpsc::channel();
+        let running = thread::spawn(move || {
+            check();
+            let _ = done.send(());
+        });
+        if finished.recv_timeout(limit) == Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
+            panic!("still running after {limit:?}");
+        }
+        running.join().unwrap();
+    }
+
     #[test]
     fn an_input_silent_after_a_pause_can_still_come_back() {
-        // One that worked is missed soon; one that never did gets the time to start.
-        for (worked, silence) in [(true, OUTPUT_STALL_THRESHOLD), (false, FIRST_FRAME_TIMEOUT)] {
-            let health = PipelineHealth::for_audio("microphone", "mic");
-            if worked {
-                health.record_buffer();
+        within(Duration::from_secs(10), || {
+            // One that worked is missed soon; one that never did gets the time to start.
+            for (worked, silence) in [(true, OUTPUT_STALL_THRESHOLD), (false, FIRST_FRAME_TIMEOUT)]
+            {
+                let health = PipelineHealth::for_audio("microphone", "mic");
+                if worked {
+                    health.record_buffer();
+                }
+                health.set_paused(true);
+                health.set_paused(false);
+                let long_ago = Instant::now() - silence;
+                *health.waiting_since.lock().unwrap() = long_ago;
+                if let Some(last_buffer) = health.last_buffer.lock().unwrap().as_mut() {
+                    *last_buffer = long_ago;
+                }
+                health.check_for_stall();
+                assert_eq!(health.audio_problem(), Some(AudioProblem::Stopped));
+                assert!(health.failure().is_none(), "a failure would never clear");
             }
-            health.set_paused(true);
-            health.set_paused(false);
-            let long_ago = Instant::now() - silence;
-            *health.waiting_since.lock().unwrap() = long_ago;
-            if let Some(last_buffer) = health.last_buffer.lock().unwrap().as_mut() {
-                *last_buffer = long_ago;
-            }
-            health.check_for_stall();
-            assert_eq!(health.audio_problem(), Some(AudioProblem::Stopped));
-            assert!(health.failure().is_none(), "a failure would never clear");
-        }
+        });
     }
 
     #[test]
