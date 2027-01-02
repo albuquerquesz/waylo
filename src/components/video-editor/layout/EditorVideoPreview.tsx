@@ -13,8 +13,7 @@ type Handlers = Pick<
 	| "onZoomFocusChange"
 	| "onEditAutoCaption"
 	| "onSelectAnnotation"
-	| "onAnnotationPositionChange"
-	| "onAnnotationSizeChange"
+	| "onAnnotationAreaChange"
 >;
 
 type Props = {

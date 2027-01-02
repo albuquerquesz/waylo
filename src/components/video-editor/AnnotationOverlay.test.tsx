@@ -24,13 +24,13 @@ function render(annotation: AnnotationRegion) {
 	return renderToStaticMarkup(
 		<AnnotationOverlay
 			annotation={annotation}
+			isActive
 			isSelected={false}
 			containerWidth={100}
 			containerHeight={50}
 			recordingRect={{ x: 0, y: 0, width: 100, height: 50 }}
 			sceneTransform={{ scale: 1, x: 0, y: 0 }}
-			onPositionChange={vi.fn()}
-			onSizeChange={vi.fn()}
+			onAreaChange={vi.fn()}
 			onClick={vi.fn()}
 			zIndex={1}
 			isSelectedBoost={false}

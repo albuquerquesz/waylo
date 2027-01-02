@@ -2,7 +2,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { COVER_COLOR } from "../../lib/obscureArea";
 import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
 import * as backgrounds from "./screenshotBackgrounds";
-import { drawScreenshotDocument, drawScreenshotDraft, gradientLine } from "./screenshotCanvas";
+import {
+	canvasSizeForDocument,
+	drawScreenshotDocument,
+	drawScreenshotDraft,
+	gradientLine,
+} from "./screenshotCanvas";
 import { warpCanvas } from "./screenshotWarp";
 
 const warpedCanvas = { width: 200, height: 100 };
@@ -294,6 +299,26 @@ describe("screenshotCanvas", () => {
 		expect(canvas.height).toBe(196);
 		expect(canvas.context.imageSmoothingEnabled).toBe(false);
 		expect(canvas.context.drawImage).toHaveBeenCalledWith(image, 48, 48);
+	});
+
+	it("keeps the edges sharp with a fractional margin", () => {
+		const canvas = createMockCanvas();
+		const image = createImage();
+		const document: ScreenshotDocument = {
+			version: 1,
+			source: { path: "image.png", width: 200, height: 100 },
+			frame: {
+				padding: 40.4,
+				radius: 0,
+				shadow: 0,
+				background: { kind: "solid", color: "#202124" },
+			},
+			annotations: [],
+		};
+		drawScreenshotDocument(canvas as unknown as HTMLCanvasElement, image, document);
+		expect(canvas.context.drawImage).toHaveBeenCalledWith(image, 40, 40);
+		expect([canvas.width, canvas.height]).toEqual([280, 180]);
+		expect(canvasSizeForDocument(image, document)).toEqual({ width: 280, height: 180 });
 	});
 
 	it("supersamples frame effects without enlarging the exported canvas", () => {

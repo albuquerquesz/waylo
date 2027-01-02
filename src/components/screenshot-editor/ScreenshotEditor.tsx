@@ -31,6 +31,7 @@ import {
 	canvasSizeForDocument,
 	drawScreenshotDocument,
 	drawScreenshotDraft,
+	getScreenshotPadding,
 	releaseScreenshotScratchCanvases,
 	type ScreenshotPoint,
 } from "./screenshotCanvas";
@@ -136,8 +137,8 @@ export default function ScreenshotEditor() {
 	const imageRef = useRef<HTMLImageElement>(null);
 	const gestureRef = useRef<DrawingGesture | null>(null);
 	const previewFrameRef = useRef<number | null>(null);
-	const paddingRef = useRef(document.frame.padding);
-	paddingRef.current = document.frame.padding;
+	const paddingRef = useRef(getScreenshotPadding(document));
+	paddingRef.current = getScreenshotPadding(document);
 	const tilt = normalizeTilt(document.frame.tilt);
 	const tiltRef = useRef(tilt);
 	tiltRef.current = tilt;

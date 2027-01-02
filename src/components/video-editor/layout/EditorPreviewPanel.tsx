@@ -213,10 +213,8 @@ export function EditorPreviewPanel(props: Props) {
 										onZoomFocusChange: zoomCommands.handleZoomFocusChange,
 										onEditAutoCaption: handleSaveAutoCaptionEdit,
 										onSelectAnnotation: handleSelectAnnotation,
-										onAnnotationPositionChange:
-											annotationCommands.handleAnnotationPositionChange,
-										onAnnotationSizeChange:
-											annotationCommands.handleAnnotationSizeChange,
+										onAnnotationAreaChange:
+											annotationCommands.handleAnnotationAreaChange,
 									}}
 								/>
 								{previewHealth === "stalled" && (

@@ -3,6 +3,7 @@ import { Rnd } from "react-rnd";
 import { getCoverColor } from "@/lib/obscureArea";
 import { cn } from "@/lib/utils";
 import { getArrowComponent } from "./ArrowSvgs";
+import type { AnnotationArea } from "./coverArea";
 import type { AnnotationRegion } from "./types";
 
 type Rect = {
@@ -20,14 +21,15 @@ type SceneTransform = {
 
 interface AnnotationOverlayProps {
 	annotation: AnnotationRegion;
+	/** Selected annotations are also shown out of their time, when they are not in the file. */
+	isActive: boolean;
 	isSelected: boolean;
 	containerWidth: number;
 	containerHeight: number;
 	recordingRect: Rect;
 	sceneTransform: SceneTransform;
 	interactionScale?: number;
-	onPositionChange: (id: string, position: { x: number; y: number }) => void;
-	onSizeChange: (id: string, size: { width: number; height: number }) => void;
+	onAreaChange: (id: string, area: AnnotationArea) => void;
 	onClick: (id: string) => void;
 	zIndex: number;
 	isSelectedBoost: boolean; // Boost z-index when selected for easy editing
@@ -43,14 +45,14 @@ function clampPercent(value: number) {
 
 export function AnnotationOverlay({
 	annotation,
+	isActive,
 	isSelected,
 	containerWidth,
 	containerHeight,
 	recordingRect,
 	sceneTransform,
 	interactionScale = 1,
-	onPositionChange,
-	onSizeChange,
+	onAreaChange,
 	onClick,
 	zIndex,
 	isSelectedBoost,
@@ -182,7 +184,11 @@ export function AnnotationOverlay({
 				return (
 					<div
 						className="h-full w-full"
-						style={{ backgroundColor: getCoverColor(annotation.blurColor) }}
+						style={{
+							backgroundColor: isActive
+								? getCoverColor(annotation.blurColor)
+								: undefined,
+						}}
 					/>
 				);
 
@@ -200,8 +206,13 @@ export function AnnotationOverlay({
 				isDraggingRef.current = true;
 			}}
 			onDragStop={(_e, d) => {
-				const next = screenRectToRecordingPercent({ x: d.x, y: d.y, width, height });
-				onPositionChange(annotation.id, next.position);
+				const { position } = screenRectToRecordingPercent({
+					x: d.x,
+					y: d.y,
+					width,
+					height,
+				});
+				onAreaChange(annotation.id, { position, size: annotation.size });
 
 				// Reset dragging flag after a short delay to prevent click event
 				setTimeout(() => {
@@ -209,14 +220,15 @@ export function AnnotationOverlay({
 				}, 100);
 			}}
 			onResizeStop={(_e, _direction, ref, _delta, position) => {
-				const next = screenRectToRecordingPercent({
-					x: position.x,
-					y: position.y,
-					width: ref.offsetWidth,
-					height: ref.offsetHeight,
-				});
-				onPositionChange(annotation.id, next.position);
-				onSizeChange(annotation.id, next.size);
+				onAreaChange(
+					annotation.id,
+					screenRectToRecordingPercent({
+						x: position.x,
+						y: position.y,
+						width: ref.offsetWidth,
+						height: ref.offsetHeight,
+					}),
+				);
 			}}
 			onClick={() => {
 				if (isDraggingRef.current) return;
@@ -224,7 +236,7 @@ export function AnnotationOverlay({
 			}}
 			bounds="parent"
 			className={cn(
-				"cursor-move transition-all",
+				"cursor-move",
 				isSelected && "ring-2 ring-[#2563EB] ring-offset-2 ring-offset-transparent",
 			)}
 			style={{

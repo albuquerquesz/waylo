@@ -8,7 +8,7 @@ import { useAnnotationRegionCommands } from "./hooks/useAnnotationRegionCommands
 import { useClipRegionCommands } from "./hooks/useClipRegionCommands";
 import { useTimelineProjection } from "./hooks/useTimelineProjection";
 import { normalizeProjectEditor } from "./projectPersistence";
-import type { AnnotationRegion, ClipRegion } from "./types";
+import { type AnnotationRegion, type ClipRegion, DEFAULT_CROP_REGION } from "./types";
 
 const clip = (id: string, startMs: number, endMs: number, speed = 1): ClipRegion => ({
 	id,
@@ -44,6 +44,7 @@ function exported(annotationRegions: AnnotationRegion[], clipRegions: ClipRegion
 	const projection = renderHook(() =>
 		useTimelineProjection({
 			timeline,
+			cropRegion: DEFAULT_CROP_REGION,
 			duration: 10,
 			currentTime: 0,
 			nextClipIdRef: { current: 1 },
@@ -290,6 +291,7 @@ describe("annotations while clips are edited", () => {
 		let annotations = trimmed.annotations;
 		const commands = renderHook(() =>
 			useAnnotationRegionCommands({
+				cropRegion: DEFAULT_CROP_REGION,
 				setAnnotationRegions: (next) => {
 					annotations = typeof next === "function" ? next(annotations) : next;
 				},
