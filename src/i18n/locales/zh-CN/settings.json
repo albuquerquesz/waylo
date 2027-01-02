@@ -262,7 +262,6 @@
 		"removeVideo": "删除视频",
 		"createGradient": "创建渐变",
 		"loadError": "无法加载背景图片",
-		"backupError": "无法备份原始文件，因此更改未保存。请释放磁盘空间后重试。",
 		"videoUnsupported": "请选择视频文件，例如 MP4、WebM 或 MOV。",
 		"videoAdded": "已添加视频背景",
 		"videoError": "无法添加视频背景"
@@ -306,5 +305,11 @@
 		"title": "更新",
 		"experimental": "实验性更新",
 		"saveFailed": "无法更改更新频道。"
+	},
+	"saveError": {
+		"notSaved": "更改未保存。",
+		"full": "请释放磁盘空间后重试。",
+		"permission": "Waylo 没有写入此文件夹的权限。请检查权限。",
+		"other": "请检查文件夹后重试。"
 	}
 }

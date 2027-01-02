@@ -11,6 +11,7 @@ mod media_server;
 pub mod runtime;
 mod reveal;
 mod screenshot;
+mod screenshot_clipboard;
 mod screenshot_frame;
 mod screenshot_publication;
 #[cfg(target_os = "linux")]
@@ -211,6 +212,7 @@ pub fn run() {
             commands::save_screenshot_document,
             commands::copy_screenshot_background,
             commands::copy_screenshot_png,
+            commands::replace_copied_screenshot_png,
             commands::export_screenshot_png,
             commands::prepare_screenshot_png,
             commands::start_web_capture,

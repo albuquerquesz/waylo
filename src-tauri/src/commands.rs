@@ -11,6 +11,7 @@ use crate::runtime::{
     SessionState, VideoValidation, MANIFEST_SCHEMA_VERSION,
 };
 use crate::screenshot;
+use crate::screenshot_clipboard::{self, ClipboardUpdate};
 use crate::state::{AppState, ExportStreamSession, RecordingSessionData};
 use crate::wallpaper_backup::keep_original_with_removed_wallpaper;
 use serde::{Deserialize, Serialize};
@@ -829,8 +830,7 @@ fn save_project_to_path(
         std::process::id()
     ));
     keep_original_with_removed_wallpaper(&path)?;
-    fs::write(&temporary, &serialized)?;
-    fs::rename(&temporary, &path)?;
+    screenshot::replace_file(&temporary, &path, &serialized)?;
     if let Some(video_path) = project.get("videoPath").and_then(Value::as_str) {
         if let Some(video_parent) = Path::new(video_path).parent() {
             if video_parent.is_dir() {
@@ -1386,7 +1386,18 @@ pub async fn copy_screenshot_background(
 #[tauri::command]
 pub async fn copy_screenshot_png(request: tauri::ipc::Request<'_>) -> Result<(), AppError> {
     let bytes = raw_png_body(&request)?;
-    run_blocking(move || screenshot::copy_to_clipboard(&bytes)).await
+    let original = PathBuf::from(request_header(&request, "x-waylo-path")?);
+    run_blocking(move || screenshot_clipboard::copy(&original, &bytes)).await
+}
+
+/// Swaps the copy of this capture for a covered one, unless something else was copied since.
+#[tauri::command]
+pub async fn replace_copied_screenshot_png(
+    request: tauri::ipc::Request<'_>,
+) -> Result<ClipboardUpdate, AppError> {
+    let bytes = raw_png_body(&request)?;
+    let original = PathBuf::from(request_header(&request, "x-waylo-path")?);
+    run_blocking(move || Ok(screenshot_clipboard::replace_copy(&original, &bytes))).await
 }
 
 #[tauri::command]

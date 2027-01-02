@@ -262,7 +262,6 @@
 		"removeVideo": "刪除影片",
 		"createGradient": "建立漸層",
 		"loadError": "無法載入背景圖片",
-		"backupError": "無法備份原始檔案，因此變更未儲存。請釋放磁碟空間後再試一次。",
 		"videoUnsupported": "請選擇影片檔，例如 MP4、WebM 或 MOV。",
 		"videoAdded": "已新增影片背景",
 		"videoError": "無法新增影片背景"
@@ -306,5 +305,11 @@
 		"title": "更新",
 		"experimental": "實驗性更新",
 		"saveFailed": "無法變更更新頻道。"
+	},
+	"saveError": {
+		"notSaved": "變更未儲存。",
+		"full": "請釋放磁碟空間後再試一次。",
+		"permission": "Waylo 沒有寫入此資料夾的權限。請檢查權限。",
+		"other": "請檢查資料夾後再試一次。"
 	}
 }

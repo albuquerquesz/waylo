@@ -262,7 +262,6 @@
 		"removeVideo": "Rimuovi video",
 		"createGradient": "Crea sfumatura",
 		"loadError": "Impossibile caricare l’immagine di sfondo",
-		"backupError": "Impossibile creare una copia del file originale, quindi le modifiche non sono state salvate. Libera spazio su disco e riprova.",
 		"videoUnsupported": "Scegli un file video, come MP4, WebM o MOV.",
 		"videoAdded": "Sfondo video aggiunto",
 		"videoError": "Impossibile aggiungere lo sfondo video"
@@ -306,5 +305,11 @@
 		"title": "Aggiornamenti",
 		"experimental": "Aggiornamenti sperimentali",
 		"saveFailed": "Impossibile cambiare il canale di aggiornamento."
+	},
+	"saveError": {
+		"notSaved": "Le modifiche non sono state salvate.",
+		"full": "Libera spazio su disco e riprova.",
+		"permission": "Waylo non ha il permesso di scrivere in questa cartella. Controlla i permessi.",
+		"other": "Controlla la cartella e riprova."
 	}
 }

@@ -262,7 +262,6 @@
 		"removeVideo": "Supprimer la vidéo",
 		"createGradient": "Créer un dégradé",
 		"loadError": "Impossible de charger l’image d’arrière-plan",
-		"backupError": "Impossible de sauvegarder une copie du fichier d'origine ; vos modifications n'ont pas été enregistrées. Libérez de l'espace disque et réessayez.",
 		"videoUnsupported": "Choisissez un fichier vidéo, comme MP4, WebM ou MOV.",
 		"videoAdded": "Arrière-plan vidéo ajouté",
 		"videoError": "Impossible d’ajouter l’arrière-plan vidéo"
@@ -306,5 +305,11 @@
 		"title": "Mises à jour",
 		"experimental": "Mises à jour expérimentales",
 		"saveFailed": "Impossible de changer le canal de mise à jour."
+	},
+	"saveError": {
+		"notSaved": "Vos modifications n'ont pas été enregistrées.",
+		"full": "Libérez de l'espace disque et réessayez.",
+		"permission": "Waylo n'a pas l'autorisation d'écrire dans ce dossier. Vérifiez les autorisations.",
+		"other": "Vérifiez le dossier et réessayez."
 	}
 }

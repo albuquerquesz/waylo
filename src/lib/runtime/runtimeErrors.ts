@@ -28,9 +28,19 @@ export function isRuntimeError(value: unknown): value is RuntimeError {
 	);
 }
 
-/** Whether a save stopped because the original file could not be copied first. */
-export function isBackupError(error: unknown) {
-	return isRuntimeError(error) && error.code === "backup_failed";
+export type SaveFailure = "full" | "permission" | "other";
+
+/** Why a file could not be written, to ask the person for the right thing. */
+export function getSaveFailure(error: unknown): SaveFailure {
+	const reason = isRuntimeError(error) ? error.details?.reason : undefined;
+	if (reason === "disk_full") return "full";
+	if (reason === "permission_denied") return "permission";
+	return "other";
+}
+
+/** Whether the error comes from writing a file, or from copying the original first. */
+export function isStorageError(error: unknown) {
+	return isRuntimeError(error) && ["storage_failed", "backup_failed"].includes(error.code);
 }
 
 export function toRuntimeError(error: unknown, fallbackCode: RuntimeErrorCode = "capture_failed") {

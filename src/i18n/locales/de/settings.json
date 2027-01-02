@@ -262,7 +262,6 @@
 		"removeVideo": "Video entfernen",
 		"createGradient": "Verlauf erstellen",
 		"loadError": "Das Hintergrundbild konnte nicht geladen werden",
-		"backupError": "Die Originaldatei konnte nicht gesichert werden, daher wurden deine Änderungen nicht gespeichert. Gib Speicherplatz frei und versuche es erneut.",
 		"videoUnsupported": "Wähle eine Videodatei, zum Beispiel MP4, WebM oder MOV.",
 		"videoAdded": "Videohintergrund hinzugefügt",
 		"videoError": "Der Videohintergrund konnte nicht hinzugefügt werden"
@@ -306,5 +305,11 @@
 		"title": "Updates",
 		"experimental": "Experimentelle Updates",
 		"saveFailed": "Update-Kanal konnte nicht geändert werden."
+	},
+	"saveError": {
+		"notSaved": "Deine Änderungen wurden nicht gespeichert.",
+		"full": "Gib Speicherplatz frei und versuche es erneut.",
+		"permission": "Waylo darf nicht in diesen Ordner schreiben. Prüfe die Berechtigungen.",
+		"other": "Prüfe den Ordner und versuche es erneut."
 	}
 }

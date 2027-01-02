@@ -262,7 +262,6 @@
 		"removeVideo": "Video verwijderen",
 		"createGradient": "Verloop maken",
 		"loadError": "Kan de achtergrondafbeelding niet laden",
-		"backupError": "Er kon geen kopie van het originele bestand worden gemaakt, dus je wijzigingen zijn niet opgeslagen. Maak schijfruimte vrij en probeer het opnieuw.",
 		"videoUnsupported": "Kies een videobestand, zoals MP4, WebM of MOV.",
 		"videoAdded": "Video-achtergrond toegevoegd",
 		"videoError": "Kan de video-achtergrond niet toevoegen"
@@ -306,5 +305,11 @@
 		"title": "Updates",
 		"experimental": "Experimentele updates",
 		"saveFailed": "Kan het updatekanaal niet wijzigen."
+	},
+	"saveError": {
+		"notSaved": "Je wijzigingen zijn niet opgeslagen.",
+		"full": "Maak schijfruimte vrij en probeer het opnieuw.",
+		"permission": "Waylo mag niet in deze map schrijven. Controleer de machtigingen.",
+		"other": "Controleer de map en probeer het opnieuw."
 	}
 }

@@ -262,7 +262,6 @@
 		"removeVideo": "동영상 삭제",
 		"createGradient": "그라데이션 만들기",
 		"loadError": "배경 이미지를 불러올 수 없습니다",
-		"backupError": "원본 파일을 백업할 수 없어 변경 사항이 저장되지 않았습니다. 디스크 공간을 확보한 후 다시 시도하세요.",
 		"videoUnsupported": "MP4, WebM, MOV 같은 동영상 파일을 선택하세요.",
 		"videoAdded": "동영상 배경을 추가했습니다",
 		"videoError": "동영상 배경을 추가할 수 없습니다"
@@ -306,5 +305,11 @@
 		"title": "업데이트",
 		"experimental": "실험적 업데이트",
 		"saveFailed": "업데이트 채널을 변경하지 못했습니다."
+	},
+	"saveError": {
+		"notSaved": "변경 사항이 저장되지 않았습니다.",
+		"full": "디스크 공간을 확보한 후 다시 시도하세요.",
+		"permission": "Waylo에 이 폴더에 쓸 권한이 없습니다. 권한을 확인하세요.",
+		"other": "폴더를 확인한 후 다시 시도하세요."
 	}
 }

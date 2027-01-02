@@ -1,10 +1,10 @@
 use crate::error::AppError;
+use crate::screenshot_clipboard;
 use crate::wallpaper_backup::keep_original_with_removed_wallpaper;
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::Manager;
 
@@ -61,7 +61,7 @@ pub fn capture(mode: ScreenshotMode) -> Result<ScreenshotCaptureResult, AppError
     atomic_write(&sidecar, &serde_json::to_vec_pretty(&document).unwrap())?;
     let framed = crate::screenshot_frame::frame_default_png(&png).ok();
     let clipboard_png = framed.as_deref().unwrap_or(png.as_slice());
-    let clipboard_copied = copy_to_clipboard(clipboard_png).is_ok();
+    let clipboard_copied = screenshot_clipboard::copy(&original, clipboard_png).is_ok();
     if let Some(bytes) = &framed {
         let _ = atomic_write(&edited_path(&original), bytes);
     }
@@ -174,28 +174,6 @@ fn capture_from_grim(mode: ScreenshotMode) -> Result<Vec<u8>, AppError> {
         ));
     }
     Ok(output.stdout)
-}
-
-pub fn copy_to_clipboard(bytes: &[u8]) -> Result<(), AppError> {
-    let mut child = Command::new("wl-copy")
-        .args(["--type", "image/png"])
-        .stdin(Stdio::piped())
-        .spawn()
-        .map_err(|error| AppError::Storage(format!("wl-copy is unavailable: {error}")))?;
-    child
-        .stdin
-        .take()
-        .ok_or_else(|| AppError::Storage("could not open wl-copy stdin".into()))?
-        .write_all(bytes)
-        .map_err(|error| AppError::Storage(error.to_string()))?;
-    let status = child
-        .wait()
-        .map_err(|error| AppError::Storage(error.to_string()))?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(AppError::Storage("wl-copy failed".into()))
-    }
 }
 
 pub fn load_document(path: &Path) -> Result<serde_json::Value, AppError> {
@@ -351,8 +329,17 @@ pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), AppError> {
         "{}.tmp",
         path.extension().and_then(|x| x.to_str()).unwrap_or("file")
     ));
-    fs::write(&temporary, bytes).map_err(|error| AppError::Storage(error.to_string()))?;
-    fs::rename(&temporary, path).map_err(|error| AppError::Storage(error.to_string()))
+    replace_file(&temporary, path, bytes).map_err(|error| AppError::Storage(error.to_string()))
+}
+
+/// Writes `bytes` to `temporary` and moves it over `path`.
+pub(crate) fn replace_file(temporary: &Path, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    fs::write(temporary, bytes)
+        .and_then(|()| fs::rename(temporary, path))
+        .inspect_err(|_| {
+            // A partial file would keep taking space on a full disk.
+            let _ = fs::remove_file(temporary);
+        })
 }
 pub(crate) fn png_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
     if bytes.len() >= 24 && &bytes[0..8] == b"\x89PNG\r\n\x1a\n" {
@@ -395,7 +382,21 @@ pub fn parse_cli(args: &[String]) -> Result<Option<ScreenshotMode>, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_cli, prefer_grim_capture, ScreenshotMode};
+    use super::{parse_cli, prefer_grim_capture, replace_file, ScreenshotMode};
+
+    #[test]
+    fn leaves_no_temporary_file_behind() {
+        let directory = tempfile::tempdir().unwrap();
+        let (temporary, path) = (directory.path().join("a.tmp"), directory.path().join("a"));
+        replace_file(&temporary, &path, b"saved").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"saved");
+        // The write works and the move does not.
+        let folder = directory.path().join("folder");
+        std::fs::create_dir(&folder).unwrap();
+        assert!(replace_file(&temporary, &folder, b"lost").is_err());
+        assert!(!temporary.exists());
+    }
+
     #[test]
     fn defaults_to_screen() {
         assert!(matches!(

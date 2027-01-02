@@ -14,7 +14,11 @@ import {
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useI18n, useScopedT } from "../../contexts/I18nContext";
-import { getRuntimeErrorMessage, isBackupError } from "../../lib/runtime/runtimeErrors";
+import {
+	getRuntimeErrorMessage,
+	getSaveFailure,
+	type SaveFailure,
+} from "../../lib/runtime/runtimeErrors";
 import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
 import { tauriApi } from "../../lib/tauriApi";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
@@ -45,6 +49,7 @@ import {
 	normalizeTilt,
 	tiltQuad,
 } from "./screenshotPerspective";
+import { useCoveredCopies } from "./useCoveredCopies";
 import { useScreenshotViewport } from "./useScreenshotViewport";
 
 type Tool = "select" | "rectangle" | "ellipse" | "arrow" | "pen" | "highlighter" | "blur" | "text";
@@ -69,7 +74,8 @@ const TOOLS = [
 	{ id: "text", icon: TextTIcon },
 ] as const;
 
-// Only the JSON sidecar autosaves; the full-quality PNG is written by Save and Copy.
+// The JSON sidecar always autosaves. The full-quality PNG is written by Save and Copy, and by
+// useCoveredCopies when something is covered.
 const AUTOSAVE_DELAY_MS = 600;
 
 const COLORS = ["#ff3b30", "#ff9500", "#ffcc00", "#34c759", "#0a84ff", "#af52de", "#ffffff"];
@@ -128,7 +134,7 @@ export default function ScreenshotEditor() {
 	const [imageUrl, setImageUrl] = useState("");
 	const [imageReady, setImageReady] = useState(false);
 	const [message, setMessage] = useState("");
-	const [backupFailed, setBackupFailed] = useState(false);
+	const [saveFailure, setSaveFailure] = useState<SaveFailure | null>(null);
 	const [saveEpoch, setSaveEpoch] = useState(0);
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const exportCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -146,10 +152,6 @@ export default function ScreenshotEditor() {
 	const [renderedDocument, setRenderedDocument] = useState<ScreenshotDocument | null>(null);
 	const [busy, setBusy] = useState(false);
 	const busyRef = useRef(false);
-	const showSaveError = useCallback((error: unknown) => {
-		if (isBackupError(error)) setBackupFailed(true);
-		else setMessage(getRuntimeErrorMessage(error));
-	}, []);
 	const clearPreview = useCallback(() => {
 		if (previewFrameRef.current !== null) {
 			window.cancelAnimationFrame(previewFrameRef.current);
@@ -248,18 +250,18 @@ export default function ScreenshotEditor() {
 			try {
 				await tauriApi.saveScreenshotDocument(sidecarPath, document);
 				lastSavedRef.current = document;
-				setBackupFailed(false);
+				setSaveFailure(null);
 				// A newer edit or undo arrived while writing; save its state next.
 				if (cancelled) setSaveEpoch((value) => value + 1);
 			} catch (error) {
-				if (!cancelled) showSaveError(error);
+				if (!cancelled) setSaveFailure(getSaveFailure(error));
 			}
 		}, AUTOSAVE_DELAY_MS);
 		return () => {
 			cancelled = true;
 			window.clearTimeout(timer);
 		};
-	}, [document, imageReady, editing, sidecarPath, saveEpoch, showSaveError]);
+	}, [document, imageReady, editing, sidecarPath, saveEpoch]);
 
 	useEffect(() => {
 		const handleKeyDown = (event: KeyboardEvent) => {
@@ -392,7 +394,7 @@ export default function ScreenshotEditor() {
 		});
 	};
 
-	const renderBytes = async () => {
+	const renderBytes = async (document: ScreenshotDocument) => {
 		const image = imageRef.current;
 		if (!image || !imageReady || image.naturalWidth === 0) {
 			throw new Error("Screenshot is not ready");
@@ -402,6 +404,7 @@ export default function ScreenshotEditor() {
 			canvas = globalThis.document.createElement("canvas");
 			exportCanvasRef.current = canvas;
 		}
+		const { background } = document.frame;
 		const backgroundImage =
 			background.kind === "image"
 				? await loadScreenshotBackgroundImage(
@@ -426,35 +429,87 @@ export default function ScreenshotEditor() {
 		const bytes = new Uint8Array(await blob.arrayBuffer());
 		return document.export?.width === 1920 ? tauriApi.prepareScreenshotPng(bytes, 1920) : bytes;
 	};
+	const exportEdited = async (bytes: Uint8Array, rendered: ScreenshotDocument) => {
+		await tauriApi.exportScreenshotPng(bytes, editedPath);
+		setRenderedDocument(rendered);
+	};
+	const covered = useCoveredCopies({
+		document,
+		renderedDocument,
+		ready: imageReady && !editing,
+		drawing: () => gestureRef.current !== null,
+		cover: async (rendered) => {
+			const bytes = await renderBytes(rendered);
+			// One failing must not leave the other uncovered.
+			const [file, clipboard] = await Promise.allSettled([
+				exportEdited(bytes, rendered),
+				tauriApi.replaceCopiedScreenshotPng(bytes, imagePath),
+			]);
+			return {
+				file: file.status === "rejected" ? getSaveFailure(file.reason) : null,
+				clipboardFailed: clipboard.status === "rejected" || clipboard.value === "failed",
+			};
+		},
+		saveDocument: async (rendered) => {
+			try {
+				await tauriApi.saveScreenshotDocument(sidecarPath, rendered);
+				lastSavedRef.current = rendered;
+				setSaveFailure(null);
+			} catch (error) {
+				setSaveFailure(getSaveFailure(error));
+				throw error;
+			}
+		},
+	});
 	// One full-quality render feeds the clipboard and the edited PNG on disk.
-	const renderAndPersist = async (
-		deliver: ((bytes: Uint8Array) => Promise<unknown>) | null,
-		doneMessage: string,
-	) => {
+	const renderAndPersist = async (copying: boolean) => {
 		if (busyRef.current) return;
 		busyRef.current = true;
 		setBusy(true);
 		const rendered = document;
+		const persist = async () => {
+			const bytes = await renderBytes(rendered);
+			if (copying) {
+				try {
+					await tauriApi.copyScreenshotPng(bytes, imagePath);
+				} catch {
+					setMessage(t("screenshot.copyError"));
+					return;
+				}
+				covered.clipboardReplaced();
+			}
+			try {
+				await tauriApi.saveScreenshotDocument(sidecarPath, rendered);
+				lastSavedRef.current = rendered;
+				await exportEdited(bytes, rendered);
+			} catch (error) {
+				setMessage("");
+				setSaveFailure(getSaveFailure(error));
+				return;
+			}
+			setSaveFailure(null);
+			setMessage(t(copying ? "screenshot.copied" : "screenshot.saved"));
+		};
 		try {
-			const bytes = await renderBytes();
-			if (deliver) await deliver(bytes);
-			await tauriApi.saveScreenshotDocument(sidecarPath, rendered);
-			setBackupFailed(false);
-			await tauriApi.exportScreenshotPng(bytes, editedPath);
-			lastSavedRef.current = rendered;
-			setRenderedDocument(rendered);
-			setMessage(doneMessage);
+			await covered.enqueue(persist);
 		} catch (error) {
-			showSaveError(error);
+			setMessage(getRuntimeErrorMessage(error));
 		} finally {
 			busyRef.current = false;
 			setBusy(false);
 		}
 	};
-	const save = () => renderAndPersist(null, t("screenshot.saved"));
+	const save = () => renderAndPersist(false);
 	const saveRef = useRef(save);
 	saveRef.current = save;
-	const copy = () => renderAndPersist(tauriApi.copyScreenshotPng, t("screenshot.copied"));
+	const copy = () => renderAndPersist(true);
+	const writeFailure = saveFailure ?? covered.fileFailure;
+	const warnings = [
+		saveFailure && translate("settings.saveError.notSaved"),
+		covered.fileFailure && t("screenshot.fileUncovered"),
+		writeFailure && translate(`settings.saveError.${writeFailure}`),
+		covered.clipboardFailed && t("screenshot.clipboardUncovered"),
+	].filter(Boolean);
 	const dirty = imageReady && document !== renderedDocument;
 
 	const showBackgroundError = useCallback(
@@ -693,19 +748,28 @@ export default function ScreenshotEditor() {
 					sidecarPath={sidecarPath}
 				/>
 			</div>
-			{backupFailed && (
+			{warnings.length > 0 && (
 				<p
 					role="alert"
 					className="shrink-0 border-t border-foreground/10 bg-red-500/10 px-4 py-2 text-xs text-red-700 dark:text-red-300"
 				>
-					{translate("settings.background.backupError")}
+					{warnings.join(" ")}
 				</p>
 			)}
 			<footer className="flex min-h-10 shrink-0 items-center gap-3 border-t border-foreground/10 px-4 py-1 text-xs text-foreground/50">
-				<span className="min-w-0 flex-1 truncate">
-					{message && `${message} · `}
-					{`${t("screenshot.tool")}: ${activeToolLabel}`}
-				</span>
+				<div className="min-w-0 flex-1">
+					<p className="truncate">
+						{covered.closing ? (
+							<span role="status">{t("screenshot.closing")}</span>
+						) : (
+							<>
+								{message && `${message} · `}
+								{`${t("screenshot.tool")}: ${activeToolLabel}`}
+							</>
+						)}
+					</p>
+					{covered.active && <p>{t("screenshot.originalKept")}</p>}
+				</div>
 				<div
 					role="group"
 					aria-label={t("screenshot.viewLabel")}
