@@ -38,6 +38,7 @@ export function BackdropImage({
 	const imageRef = useRef<HTMLImageElement>(null);
 	const [front, setFront] = useState<BackdropFront | null>(null);
 	const [image, setImage] = useState<{ url: string; loaded: boolean } | null>(null);
+	const [blurReady, setBlurReady] = useState(false);
 	const [loader] = useState(() =>
 		createBackdropLoader({
 			maxEdge,
@@ -71,6 +72,9 @@ export function BackdropImage({
 	const blurred = blur > 0;
 	// The full image comes right after its thumbnail, which is not worth blurring.
 	const plainImage = front?.kind === "image" && front.url === url && image?.url === url;
+	const failed = plainImage && !image.loaded;
+	// The sharp picture stays until the blurred one can take its place.
+	const sharpHidden = blurred && (blurReady || failed);
 	return (
 		<>
 			{front?.kind === "image" && (
@@ -80,7 +84,7 @@ export function BackdropImage({
 					alt=""
 					draggable={false}
 					className={layer}
-					style={{ background: base, visibility: blurred ? "hidden" : undefined }}
+					style={{ background: base, visibility: sharpHidden ? "hidden" : undefined }}
 					onLoad={() => setImage({ url: front.url, loaded: true })}
 					onError={() => {
 						setImage({ url: front.url, loaded: false });
@@ -92,7 +96,9 @@ export function BackdropImage({
 				ref={canvasRef}
 				aria-hidden="true"
 				className={layer}
-				style={{ visibility: front?.kind === "canvas" && !blurred ? "visible" : "hidden" }}
+				style={{
+					visibility: front?.kind === "canvas" && !sharpHidden ? "visible" : "hidden",
+				}}
 			/>
 			{blurred && (
 				<BackdropBlur
@@ -101,8 +107,9 @@ export function BackdropImage({
 						return plainImage ? imageRef.current : null;
 					}}
 					revision={plainImage ? image : front}
-					failed={plainImage && !image.loaded}
+					failed={failed}
 					blur={blur}
+					onReadyChange={setBlurReady}
 					className={layer}
 				/>
 			)}

@@ -10,6 +10,7 @@ export function BackdropBlur({
 	revision,
 	failed,
 	blur,
+	onReadyChange,
 	className,
 }: {
 	/** Null while there is nothing worth blurring: the previous backdrop stays. */
@@ -20,18 +21,21 @@ export function BackdropBlur({
 	failed: boolean;
 	/** In CSS pixels. */
 	blur: number;
+	/** Whether there is something blurred to show. */
+	onReadyChange: (ready: boolean) => void;
 	className: string;
 }) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const [blurrer] = useState(createBackdropBlurrer);
-	const latest = useRef({ getSource, revision, failed, blur });
-	latest.current = { getSource, revision, failed, blur };
+	const latest = useRef({ getSource, revision, failed, blur, onReadyChange });
+	latest.current = { getSource, revision, failed, blur, onReadyChange };
 
 	const [update] = useState(() => () => {
 		const canvas = canvasRef.current;
 		if (!canvas) return;
 		if (latest.current.failed) {
 			canvas.width = canvas.height = 0;
+			latest.current.onReadyChange(false);
 			return;
 		}
 		blurrer.whenFree(() => {
@@ -55,6 +59,7 @@ export function BackdropBlur({
 			if (!job) {
 				resize();
 				paintBlurredPixels(canvas, scratch, null);
+				latest.current.onReadyChange(true);
 				return;
 			}
 			blurrer.blur(job, (pixels) => {
@@ -66,6 +71,7 @@ export function BackdropBlur({
 				} else {
 					paintBlurredBackdrop(canvas, source, size, blur * ratio, scratch);
 				}
+				latest.current.onReadyChange(true);
 			});
 		});
 	});
@@ -82,6 +88,7 @@ export function BackdropBlur({
 			observer.disconnect();
 			blurrer.dispose();
 			canvas.width = canvas.height = 0;
+			latest.current.onReadyChange(false);
 		};
 	}, [blurrer, update]);
 
