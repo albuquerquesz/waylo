@@ -131,4 +131,16 @@ describe("normalizeProjectEditor", () => {
 		expect(region).toMatchObject(area);
 		expect(region).not.toHaveProperty("blurIntensity");
 	});
+
+	it("keeps the part of the recording an annotation belongs to", () => {
+		const open = (recordedSpan: unknown) =>
+			normalizeProjectEditor({
+				annotationRegions: [
+					{ id: "a", type: "blur", startMs: 500, endMs: 1500, recordedSpan } as never,
+				],
+			}).annotationRegions[0].recordedSpan;
+		expect(open({ startMs: 1000, endMs: 3000 })).toEqual({ startMs: 1000, endMs: 3000 });
+		expect(open({ startMs: 3000, endMs: 1000 })).toBeUndefined();
+		expect(open({ startMs: "0" })).toBeUndefined();
+	});
 });

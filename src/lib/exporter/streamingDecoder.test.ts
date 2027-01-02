@@ -175,3 +175,83 @@ describe("getDecodedFrameTimelineOffsetUs", () => {
 		).toBe(150_000);
 	});
 });
+
+describe("frames of recordings with long gaps", () => {
+	/** Source time and frame time, in ms, of everything delivered to the renderer. */
+	async function deliver(frameTimesMs: number[], trims: Array<[number, number]>) {
+		let output: (frame: VideoFrame) => void = () => undefined;
+		vi.stubGlobal(
+			"VideoDecoder",
+			class {
+				state = "configured";
+				decodeQueueSize = 0;
+				constructor(init: VideoDecoderInit) {
+					output = init.output;
+				}
+				configure() {}
+				decode(chunk: { timestamp: number }) {
+					output({ timestamp: chunk.timestamp, close: () => undefined } as VideoFrame);
+				}
+				async flush() {}
+				close() {}
+			},
+		);
+		const chunks = frameTimesMs.map((timeMs) => ({ timestamp: timeMs * 1000 }));
+		const decoder = new StreamingVideoDecoder();
+		Object.assign(decoder, {
+			metadata: { width: 64, height: 64, duration: 4, frameRate: 30, codec: "avc1" },
+			demuxer: {
+				getDecoderConfig: async () => ({ codec: "avc1.640034" }),
+				read: () => ({
+					getReader: () => ({
+						read: async () => ({ done: chunks.length === 0, value: chunks.shift() }),
+						cancel: () => undefined,
+					}),
+				}),
+			},
+		});
+		const delivered: Array<{ sourceMs: number; frameMs: number }> = [];
+		await decoder.decodeAll(
+			30,
+			trims.map(([startMs, endMs], index) => ({ id: `trim-${index}`, startMs, endMs })),
+			undefined,
+			async (frame, _exportUs, sourceMs) => {
+				delivered.push({ sourceMs, frameMs: frame.timestamp / 1000 });
+			},
+		);
+		return delivered;
+	}
+	const steady = (fromMs: number, toMs: number) => {
+		const times: number[] = [];
+		for (let index = Math.ceil((fromMs * 30) / 1000); (index * 1000) / 30 < toMs; index++) {
+			times.push((index * 1000) / 30);
+		}
+		return times;
+	};
+	// Nothing changes on screen from 0.5s to 2s.
+	const gap = [...steady(0, 500), ...steady(2000, 4000)];
+
+	it.each<[string, Array<[number, number]>, number]>([
+		["the whole recording", [], 120],
+		["a cut in the gap", [[0, 1000]], 90],
+		[
+			"a clip that ends and another that starts in the gap",
+			[
+				[700, 1200],
+				[3000, 4000],
+			],
+			75,
+		],
+	])("never appear ahead of time with %s", async (_name, trims, count) => {
+		const delivered = await deliver(gap, trims);
+		expect(delivered).toHaveLength(count);
+		expect(Math.max(...delivered.map((item) => item.frameMs - item.sourceMs))).toBeLessThan(20);
+		expect(delivered.filter(({ sourceMs }) => sourceMs >= 2000)[0].frameMs).toBeCloseTo(2000);
+	});
+
+	it("leave steady recordings as they were", async () => {
+		for (const { sourceMs, frameMs } of await deliver(steady(0, 4000), [[1010, 1505]])) {
+			expect(Math.abs(sourceMs - frameMs)).toBeLessThanOrEqual(17);
+		}
+	});
+});

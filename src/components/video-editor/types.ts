@@ -462,8 +462,11 @@ export function getDefaultCaptionFontFamily() {
 
 export interface AnnotationRegion {
 	id: string;
+	/** Where its bar is on the timeline. */
 	startMs: number;
 	endMs: number;
+	/** The part of the recording it belongs to, when the bar is not enough to tell. */
+	recordedSpan?: { startMs: number; endMs: number };
 	type: AnnotationType;
 	content: string; // Legacy - still used for current type
 	textContent?: string; // Separate storage for text

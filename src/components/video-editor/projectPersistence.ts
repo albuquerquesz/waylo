@@ -83,7 +83,7 @@ import {
 } from "./types";
 import { convertLegacyWebcamRadiusToRoundness, normalizeWebcamCropRegion } from "./webcamOverlay";
 
-export const PROJECT_VERSION = 2;
+export const PROJECT_VERSION = 3;
 export const MACOS_DEFAULT_BORDER_RADIUS_PERCENT = 8;
 const LEGACY_BORDER_RADIUS_REFERENCE_PX = 1080;
 
@@ -603,11 +603,18 @@ export function normalizeProjectEditor(editor: Partial<ProjectEditorState>): Pro
 						: rawStart + 1000;
 					const startMs = Math.max(0, Math.min(rawStart, rawEnd));
 					const endMs = Math.max(startMs + 1, rawEnd);
+					const recordedStartMs = region.recordedSpan?.startMs;
+					const recordedEndMs = region.recordedSpan?.endMs;
 
 					return {
 						id: region.id,
 						startMs,
 						endMs,
+						...(isFiniteNumber(recordedStartMs) &&
+						isFiniteNumber(recordedEndMs) &&
+						recordedEndMs > recordedStartMs
+							? { recordedSpan: { startMs: recordedStartMs, endMs: recordedEndMs } }
+							: {}),
 						type:
 							region.type === "image" ||
 							region.type === "figure" ||

@@ -67,6 +67,7 @@ export function useAnnotationRegionCommands({
 								...region,
 								startMs: Math.round(span.start),
 								endMs: Math.round(span.end),
+								recordedSpan: undefined,
 								...(normalizedTrackIndex === undefined
 									? {}
 									: { trackIndex: normalizedTrackIndex }),

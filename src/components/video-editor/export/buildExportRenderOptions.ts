@@ -2,7 +2,7 @@ import type { ExportProgress } from "@/lib/exporter";
 import { toFileUrl } from "../projectPersistence";
 import type { useAppearanceState } from "../state/useAppearanceState";
 import type { useTimelineState } from "../state/useTimelineState";
-import type { CursorTelemetryPoint, SpeedRegion, ZoomRegion } from "../types";
+import type { AnnotationRegion, CursorTelemetryPoint, SpeedRegion, ZoomRegion } from "../types";
 
 type AppearanceState = ReturnType<typeof useAppearanceState>;
 type TimelineState = ReturnType<typeof useTimelineState>;
@@ -12,6 +12,7 @@ type BuildExportRenderOptionsInput = {
 	timeline: TimelineState;
 	effectiveSpeedRegions: SpeedRegion[];
 	effectiveZoomRegions: ZoomRegion[];
+	effectiveAnnotationRegions: AnnotationRegion[];
 	effectiveCursorTelemetry: CursorTelemetryPoint[];
 	effectiveShowCursor: boolean;
 	previewWidth: number;
@@ -25,6 +26,7 @@ export function buildExportRenderOptions({
 	timeline,
 	effectiveSpeedRegions,
 	effectiveZoomRegions,
+	effectiveAnnotationRegions,
 	effectiveCursorTelemetry,
 	effectiveShowCursor,
 	previewWidth,
@@ -60,7 +62,7 @@ export function buildExportRenderOptions({
 		webcamUrl:
 			appearance.resolvedWebcamVideoUrl ??
 			(appearance.webcam.sourcePath ? toFileUrl(appearance.webcam.sourcePath) : null),
-		annotationRegions: timeline.annotationRegions,
+		annotationRegions: effectiveAnnotationRegions,
 		autoCaptions: timeline.autoCaptions,
 		autoCaptionSettings: timeline.autoCaptionSettings,
 		zoomRegions: effectiveZoomRegions,
