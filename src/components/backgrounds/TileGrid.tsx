@@ -89,7 +89,9 @@ export function TileGroup({
 	children: ReactNode;
 }) {
 	return (
-		<section>
+		// Selecting a tile makes WebKit redo every thumbnail of the list; this skips the groups out
+		// of view. The padding keeps the selection ring inside the area the group may paint.
+		<section className="-m-1 p-1 [contain-intrinsic-size:auto_4.5rem] [content-visibility:auto]">
 			{title && (
 				<h4 className="mb-1.5 text-[11px] font-medium text-muted-foreground">{title}</h4>
 			)}
