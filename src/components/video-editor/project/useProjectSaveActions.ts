@@ -2,7 +2,7 @@ import { type RefObject, useCallback, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { useScopedT } from "@/contexts/I18nContext";
 import { timed } from "@/lib/perfProbe";
-import { isBackupError } from "@/lib/runtime/runtimeErrors";
+import { getSaveFailure, isStorageError } from "@/lib/runtime/runtimeErrors";
 import { createProjectData, type EditorProjectData } from "../projectPersistence";
 import type { useProjectState } from "../state/useProjectState";
 import { cloneStructured, getErrorMessage } from "../videoEditorUtils";
@@ -10,6 +10,7 @@ import { createSaveQueue } from "./saveQueue";
 import { shouldRemountAfterSave } from "./shouldRemountAfterSave";
 
 const PROJECT_AUTOSAVE_DELAY_MS = 1_000;
+const SAVE_ERROR_TOAST = "project-save-error";
 
 type SaveProjectOptions = {
 	silent?: boolean;
@@ -78,10 +79,13 @@ export function useProjectSaveActions({
 	} = project;
 	const t = useScopedT("settings");
 	// Autosaves report it too: the work on screen is not on disk until this is solved.
-	const handleSaveError = useCallback(
-		(error: unknown) => {
-			if (!isBackupError(error)) throw error;
-			toast.error(t("background.backupError"), { id: "project-backup", duration: 10_000 });
+	const warnNotSaved = useCallback(
+		(error?: unknown) => {
+			const reason = t(`saveError.${getSaveFailure(error)}`);
+			toast.error(`${t("saveError.notSaved")} ${reason}`, {
+				id: SAVE_ERROR_TOAST,
+				duration: 10_000,
+			});
 			return false;
 		},
 		[t],
@@ -152,9 +156,9 @@ export function useProjectSaveActions({
 								thumbnail,
 								"rename",
 							);
-							if (!namedResult.success || namedResult.canceled) {
-								return false;
-							}
+							if (namedResult.canceled) return false;
+							if (!namedResult.success) return warnNotSaved();
+							toast.dismiss(SAVE_ERROR_TOAST);
 							if (namedResult.path) setCurrentProjectPath(namedResult.path);
 							setLastSavedSnapshot(
 								cloneStructured(
@@ -184,11 +188,12 @@ export function useProjectSaveActions({
 							return false;
 						}
 						if (!result.success) {
-							if (!options?.silent)
-								toast.error(result.message || "Failed to save project");
+							if (options?.silent) return warnNotSaved();
+							toast.error(result.message || "Failed to save project");
 							return false;
 						}
 
+						toast.dismiss(SAVE_ERROR_TOAST);
 						if (result.path) setCurrentProjectPath(result.path);
 						setLastSavedSnapshot(
 							timed("save.clone", () =>
@@ -205,7 +210,8 @@ export function useProjectSaveActions({
 						if (!options?.silent) toast.success(`Project saved to ${result.path}`);
 						return true;
 					} catch (error) {
-						return handleSaveError(error);
+						if (options?.silent || isStorageError(error)) return warnNotSaved(error);
+						throw error;
 					} finally {
 						if (
 							savedSourcePath !== null &&
@@ -220,7 +226,8 @@ export function useProjectSaveActions({
 				},
 				() => {
 					console.warn("[save] A save task timed out; later saves will continue.");
-					if (!options?.silent) toast.error("Saving the project timed out");
+					if (options?.silent) warnNotSaved();
+					else toast.error("Saving the project timed out");
 				},
 			);
 		},
@@ -239,7 +246,7 @@ export function useProjectSaveActions({
 			captureProjectThumbnail,
 			refreshProjectLibrary,
 			remountPreview,
-			handleSaveError,
+			warnNotSaved,
 		],
 	);
 
@@ -310,6 +317,7 @@ export function useProjectSaveActions({
 					toast.error(result.message || "Failed to save project");
 					return false;
 				}
+				toast.dismiss(SAVE_ERROR_TOAST);
 				if (result.path) setCurrentProjectPath(result.path);
 				setLastSavedSnapshot(
 					cloneStructured(
@@ -324,7 +332,8 @@ export function useProjectSaveActions({
 				toast.success(result.path ? `Project saved to ${result.path}` : "Project saved");
 				return true;
 			} catch (error) {
-				return handleSaveError(error);
+				if (isStorageError(error)) return warnNotSaved(error);
+				throw error;
 			} finally {
 				if (
 					savedSourcePath !== null &&
@@ -346,7 +355,7 @@ export function useProjectSaveActions({
 			captureProjectThumbnail,
 			refreshProjectLibrary,
 			remountPreview,
-			handleSaveError,
+			warnNotSaved,
 		],
 	);
 

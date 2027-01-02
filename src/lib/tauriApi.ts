@@ -12,6 +12,9 @@ const invoke = ((command: string, ...rest: unknown[]) => {
 	return isPerfProbeActive() ? timed(`ipc:${command}`, call) : call();
 }) as typeof tauriInvoke;
 
+/** `not_ours`: something else was copied since, so the clipboard was left alone. */
+export type ClipboardUpdate = "replaced" | "not_ours" | "failed";
+
 export type TauriCaptureSource =
 	| { kind: "monitor" }
 	| { kind: "window" }
@@ -288,11 +291,12 @@ export type TauriApi = {
 	dismissScreenshotToast: (imagePath: string, openEditor: boolean) => Promise<void>;
 	loadScreenshotDocument: (path: string) => Promise<ScreenshotDocument>;
 	saveScreenshotDocument: (path: string, document: ScreenshotDocument) => Promise<void>;
-	copyScreenshotPng: (bytes: Uint8Array) => Promise<void>;
-	copyScreenshotBackground: (
-		sidecarPath: string,
-		sourcePath: string,
-	) => Promise<string>;
+	copyScreenshotPng: (bytes: Uint8Array, originalPath: string) => Promise<void>;
+	replaceCopiedScreenshotPng: (
+		bytes: Uint8Array,
+		originalPath: string,
+	) => Promise<ClipboardUpdate>;
+	copyScreenshotBackground: (sidecarPath: string, sourcePath: string) => Promise<string>;
 	exportScreenshotPng: (bytes: Uint8Array, path: string) => Promise<string>;
 	prepareScreenshotPng: (bytes: Uint8Array, width: 1920) => Promise<Uint8Array>;
 	startWebCapture: (
@@ -363,8 +367,7 @@ export const tauriApi: TauriApi = {
 	selectRegion: () => invoke("select_region"),
 	revealInFolder: (path) => invoke("reveal_in_folder", { path }),
 	getCursorTelemetry: (videoPath) => invoke("get_cursor_telemetry", { videoPath }),
-	openExportStream: (options) =>
-		invoke("open_export_stream", { extension: options?.extension }),
+	openExportStream: (options) => invoke("open_export_stream", { extension: options?.extension }),
 	writeExportStreamChunk: (streamId, position, chunk) =>
 		invoke("write_export_stream_chunk", chunk, {
 			headers: {
@@ -423,7 +426,14 @@ export const tauriApi: TauriApi = {
 	saveScreenshotDocument: (path, document) =>
 		invoke("save_screenshot_document", { path, document }),
 	// PNG bytes travel as a raw IPC body; JSON number arrays stall the webview.
-	copyScreenshotPng: (bytes) => invoke("copy_screenshot_png", bytes),
+	copyScreenshotPng: (bytes, originalPath) =>
+		invoke("copy_screenshot_png", bytes, {
+			headers: { "x-waylo-path": encodeURIComponent(originalPath) },
+		}),
+	replaceCopiedScreenshotPng: (bytes, originalPath) =>
+		invoke("replace_copied_screenshot_png", bytes, {
+			headers: { "x-waylo-path": encodeURIComponent(originalPath) },
+		}),
 	copyScreenshotBackground: (sidecarPath, sourcePath) =>
 		invoke("copy_screenshot_background", { sidecarPath, sourcePath }),
 	exportScreenshotPng: (bytes, path) =>

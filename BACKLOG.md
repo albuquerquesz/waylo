@@ -37,3 +37,5 @@ Push, PR, merge, build, tests and AppImage go through the Zeca Coding agent.
 | 32 | Warn when the image picked as the video background is corrupted; today the video editor says nothing | Already so before the background gallery | todo |
 | 33 | Annotation text breaks at different points in the preview and in the exported file with the vertical format | The file does not match the preview | todo |
 | 32 | Warn when the microphone or system audio stops in the middle of a recording (related to Recordly issue 1533) | The video kept going and the person only found out after stopping | done (branch agentes/waylo/mic-lost; needs the Rust build and a check by unplugging a real microphone) |
+| 34 | Covering part of a screenshot now also updates the edited file and the clipboard copy | Both kept showing what was covered until Save or Copy | done (branch fix/screenshot-cover-copies) |
+| 35 | Clipboard history tools such as cliphist keep the first copy of a screenshot, made before anything is covered | Waylo can replace the clipboard, not the history of another program | todo: decide whether to offer a capture without the immediate copy |

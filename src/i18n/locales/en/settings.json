@@ -268,7 +268,6 @@
 		"removeVideo": "Remove video",
 		"createGradient": "Create gradient",
 		"loadError": "Could not load the background image",
-		"backupError": "The original file could not be backed up, so your changes were not saved. Free up disk space and try again.",
 		"videoUnsupported": "Choose a video file, such as MP4, WebM or MOV.",
 		"videoAdded": "Video background added",
 		"videoError": "Could not add the video background"
@@ -306,5 +305,11 @@
 		"micLabel": "Source Mic",
 		"mixedLabel": "Source",
 		"deleteRegion": "Delete Audio"
+	},
+	"saveError": {
+		"notSaved": "Your changes were not saved.",
+		"full": "Free up disk space and try again.",
+		"permission": "Waylo is not allowed to write to this folder. Check its permissions.",
+		"other": "Check the folder and try again."
 	}
 }

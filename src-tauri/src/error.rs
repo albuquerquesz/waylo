@@ -152,7 +152,7 @@ impl AppError {
             Self::BackupFailed(_) => (
                 RuntimeErrorCode::BackupFailed,
                 "The original file could not be backed up, so the changes were not saved.",
-                "Free up disk space and try again.",
+                "Check the folder permissions and available disk space.",
                 true,
             ),
             Self::Window(_) => (
@@ -172,6 +172,11 @@ impl AppError {
         let mut error = RuntimeError::new(code, message, Some(action.to_owned()), retryable);
         let mut details = BTreeMap::new();
         details.insert("cause".to_owned(), self.to_string());
+        if let Self::Storage(cause) | Self::Io(cause) | Self::BackupFailed(cause) = self {
+            if let Some(reason) = storage_failure_reason(cause) {
+                details.insert("reason".to_owned(), reason.to_owned());
+            }
+        }
         error.details = Some(details);
         error
     }
@@ -191,6 +196,21 @@ pub(crate) fn is_denial(reason: &str) -> bool {
     ]
     .iter()
     .any(|needle| reason.contains(needle))
+}
+
+/// Tells the editors what to ask for. io::Error always prints the code, whatever the language.
+fn storage_failure_reason(cause: &str) -> Option<&'static str> {
+    let has = |code: i32| cause.contains(&format!("(os error {code})"));
+    if [libc::ENOSPC, libc::EDQUOT].into_iter().any(has) {
+        Some("disk_full")
+    } else if [libc::EACCES, libc::EPERM, libc::EROFS]
+        .into_iter()
+        .any(has)
+    {
+        Some("permission_denied")
+    } else {
+        None
+    }
 }
 
 fn is_encoder_error(reason: &str) -> bool {
@@ -242,5 +262,27 @@ mod tests {
                 .code,
             RuntimeErrorCode::CaptureFailed
         );
+    }
+
+    #[test]
+    fn tells_a_full_disk_from_a_folder_without_permission() {
+        let reason = |error: AppError| {
+            let details = error.runtime_error().details.expect("details should exist");
+            details.get("reason").cloned()
+        };
+        let text = |code| std::io::Error::from_raw_os_error(code).to_string();
+        assert_eq!(
+            reason(std::io::Error::from_raw_os_error(28).into()).as_deref(),
+            Some("disk_full")
+        );
+        assert_eq!(
+            reason(AppError::BackupFailed(format!("{} at path /x", text(13)))).as_deref(),
+            Some("permission_denied")
+        );
+        assert_eq!(
+            reason(AppError::Storage(text(30))).as_deref(),
+            Some("permission_denied")
+        );
+        assert_eq!(reason(AppError::Storage("wl-copy failed".into())), None);
     }
 }
