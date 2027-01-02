@@ -329,12 +329,16 @@ pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), AppError> {
         "{}.tmp",
         path.extension().and_then(|x| x.to_str()).unwrap_or("file")
     ));
-    fs::write(&temporary, bytes)
-        .and_then(|()| fs::rename(&temporary, path))
-        .map_err(|error| {
+    replace_file(&temporary, path, bytes).map_err(|error| AppError::Storage(error.to_string()))
+}
+
+/// Writes `bytes` to `temporary` and moves it over `path`.
+pub(crate) fn replace_file(temporary: &Path, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    fs::write(temporary, bytes)
+        .and_then(|()| fs::rename(temporary, path))
+        .inspect_err(|_| {
             // A partial file would keep taking space on a full disk.
-            let _ = fs::remove_file(&temporary);
-            AppError::Storage(error.to_string())
+            let _ = fs::remove_file(temporary);
         })
 }
 pub(crate) fn png_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
@@ -378,7 +382,21 @@ pub fn parse_cli(args: &[String]) -> Result<Option<ScreenshotMode>, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_cli, prefer_grim_capture, ScreenshotMode};
+    use super::{parse_cli, prefer_grim_capture, replace_file, ScreenshotMode};
+
+    #[test]
+    fn leaves_no_temporary_file_behind() {
+        let directory = tempfile::tempdir().unwrap();
+        let (temporary, path) = (directory.path().join("a.tmp"), directory.path().join("a"));
+        replace_file(&temporary, &path, b"saved").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"saved");
+        // The write works and the move does not.
+        let folder = directory.path().join("folder");
+        std::fs::create_dir(&folder).unwrap();
+        assert!(replace_file(&temporary, &folder, b"lost").is_err());
+        assert!(!temporary.exists());
+    }
+
     #[test]
     fn defaults_to_screen() {
         assert!(matches!(

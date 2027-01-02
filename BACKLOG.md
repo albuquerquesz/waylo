@@ -41,3 +41,6 @@ Push, PR, merge, build, tests and AppImage go through the Zeca Coding agent.
 | 36 | Warn when the microphone or system audio stops in the middle of a recording (related to Recordly issue 1533) | The video kept going and the person only found out after stopping | done (branch agentes/waylo/mic-lost; needs the Rust build and a check by unplugging a real microphone) |
 | 37 | The lost audio warning covered Stop, Hide and Cancel, missed a microphone swapped by the sound server and could claim a false recovery | Stop did not work while the warning was open | done (branch fix/lost-audio-warning) |
 | 38 | Audio lost in the middle of a recording is left out of the file instead of becoming silence, so what follows plays early | A 20.8 s video ended with 12.9 s of microphone | todo (separate PR) |
+| 40 | Rendering the covered copy freezes the screenshot editor, up to 4.6 s for a 4K capture | Measured in a virtual machine without a GPU, the worst case; it now waits until nothing is being drawn | todo: render outside the main thread |
+| 41 | A screenshot editor killed within about 1 s of covering something leaves the edited file and the clipboard uncovered | Closing the window waits for both; a crash or a kill does not | todo |
+| 42 | A message in the video editor covers a corner of the timeline | It hides part of the edit until it goes away | todo |

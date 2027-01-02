@@ -41,6 +41,7 @@
 		"originalKept": "Die Originalaufnahme, in der dieser Bereich sichtbar ist, bleibt im selben Ordner, damit du sie erneut bearbeiten kannst.",
 		"fileUncovered": "Die bearbeitete Bilddatei zeigt möglicherweise noch, was du verdeckt hast.",
 		"clipboardUncovered": "Die Zwischenablage enthält möglicherweise noch das Bild, in dem dieser Bereich sichtbar ist. Klicke auf „Kopieren“, um es zu ersetzen.",
+		"closing": "Kopien werden vor dem Schließen aktualisiert…",
 		"saved": "Gespeichert",
 		"exported": "Exportiert",
 		"loadError": "Screenshot konnte nicht geladen werden",

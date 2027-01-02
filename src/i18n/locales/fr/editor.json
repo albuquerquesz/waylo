@@ -41,6 +41,7 @@
 		"originalKept": "La capture d'origine, avec cette zone visible, reste dans le même dossier pour que vous puissiez la modifier à nouveau.",
 		"fileUncovered": "Le fichier de l'image modifiée peut encore montrer ce que vous avez masqué.",
 		"clipboardUncovered": "Le presse-papiers peut encore contenir l'image avec cette zone visible. Cliquez sur Copier pour la remplacer.",
+		"closing": "Mise à jour des copies avant la fermeture…",
 		"saved": "Enregistré",
 		"exported": "Exporté",
 		"loadError": "Impossible de charger la capture",

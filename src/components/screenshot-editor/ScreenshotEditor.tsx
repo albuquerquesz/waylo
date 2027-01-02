@@ -437,6 +437,7 @@ export default function ScreenshotEditor() {
 		document,
 		renderedDocument,
 		ready: imageReady && !editing,
+		drawing: () => gestureRef.current !== null,
 		cover: async (rendered) => {
 			const bytes = await renderBytes(rendered);
 			// One failing must not leave the other uncovered.
@@ -449,7 +450,16 @@ export default function ScreenshotEditor() {
 				clipboardFailed: clipboard.status === "rejected" || clipboard.value === "failed",
 			};
 		},
-		saveDocument: (rendered) => tauriApi.saveScreenshotDocument(sidecarPath, rendered),
+		saveDocument: async (rendered) => {
+			try {
+				await tauriApi.saveScreenshotDocument(sidecarPath, rendered);
+				lastSavedRef.current = rendered;
+				setSaveFailure(null);
+			} catch (error) {
+				setSaveFailure(getSaveFailure(error));
+				throw error;
+			}
+		},
 	});
 	// One full-quality render feeds the clipboard and the edited PNG on disk.
 	const renderAndPersist = async (copying: boolean) => {
@@ -749,8 +759,14 @@ export default function ScreenshotEditor() {
 			<footer className="flex min-h-10 shrink-0 items-center gap-3 border-t border-foreground/10 px-4 py-1 text-xs text-foreground/50">
 				<div className="min-w-0 flex-1">
 					<p className="truncate">
-						{message && `${message} · `}
-						{`${t("screenshot.tool")}: ${activeToolLabel}`}
+						{covered.closing ? (
+							<span role="status">{t("screenshot.closing")}</span>
+						) : (
+							<>
+								{message && `${message} · `}
+								{`${t("screenshot.tool")}: ${activeToolLabel}`}
+							</>
+						)}
 					</p>
 					{covered.active && <p>{t("screenshot.originalKept")}</p>}
 				</div>

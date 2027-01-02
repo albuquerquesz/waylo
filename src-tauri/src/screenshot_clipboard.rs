@@ -1,8 +1,8 @@
 //! Puts screenshots on the clipboard and swaps a copy made before something was covered.
 
 use crate::error::AppError;
-use crate::screenshot::png_dimensions;
 use serde::Serialize;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -11,13 +11,38 @@ use std::sync::{Mutex, PoisonError};
 /// Seconds to wait for the program that owns the clipboard, which may never answer.
 const PASTE_TIMEOUT: &str = "5";
 
-/// What Waylo last put on the clipboard, and the capture it came from. One process takes a
-/// capture and edits it, so this only needs to live in memory.
-struct LastCopy {
+/// What Waylo put on the clipboard for one capture. One process takes a capture and edits it, so
+/// this only needs to live in memory.
+struct Copies {
     original: PathBuf,
-    png: Vec<u8>,
+    latest: Vec<u8>,
+    /// Earlier ones, which a clipboard history can bring back.
+    older: Vec<u64>,
 }
-static LAST_COPY: Mutex<Option<LastCopy>> = Mutex::new(None);
+static COPIES: Mutex<Option<Copies>> = Mutex::new(None);
+
+impl Copies {
+    fn remember(&mut self, png: &[u8]) {
+        let previous = std::mem::replace(&mut self.latest, png.to_owned());
+        self.older.extend(fingerprint(&previous));
+    }
+
+    /// Clipboard managers may encode the image again, so equal pixels count as the same image.
+    fn include(&self, png: &[u8]) -> bool {
+        png == self.latest
+            || fingerprint(png).is_some_and(|image| {
+                self.older.contains(&image) || fingerprint(&self.latest) == Some(image)
+            })
+    }
+}
+
+fn fingerprint(png: &[u8]) -> Option<u64> {
+    let image = image::load_from_memory(png).ok()?.to_rgba8();
+    let mut hasher = DefaultHasher::new();
+    image.dimensions().hash(&mut hasher);
+    image.as_raw().hash(&mut hasher);
+    Some(hasher.finish())
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -29,6 +54,7 @@ pub enum ClipboardUpdate {
     Failed,
 }
 
+#[cfg_attr(test, derive(Clone))]
 enum Clipboard {
     Png(Vec<u8>),
     SomethingElse,
@@ -36,55 +62,62 @@ enum Clipboard {
 }
 
 pub fn copy(original: &Path, png: &[u8]) -> Result<(), AppError> {
-    write_clipboard(png)?;
-    *LAST_COPY.lock().unwrap_or_else(PoisonError::into_inner) = Some(LastCopy {
-        original: original.to_owned(),
-        png: png.to_owned(),
-    });
+    let mut copies = COPIES.lock().unwrap_or_else(PoisonError::into_inner);
+    copy_with(&mut copies, original, png, write_clipboard)
+}
+
+fn copy_with(
+    copies: &mut Option<Copies>,
+    original: &Path,
+    png: &[u8],
+    write: impl FnOnce(&[u8]) -> Result<(), AppError>,
+) -> Result<(), AppError> {
+    write(png)?;
+    match copies.as_mut().filter(|copies| copies.original == original) {
+        Some(copies) => copies.remember(png),
+        None => {
+            *copies = Some(Copies {
+                original: original.to_owned(),
+                latest: png.to_owned(),
+                older: Vec::new(),
+            });
+        }
+    }
     Ok(())
 }
 
-/// Replaces the copy of this capture with `png`, only while the clipboard still holds it.
+/// Replaces the copy of this capture with `png`, only while the clipboard still holds one.
 pub fn replace_copy(original: &Path, png: &[u8]) -> ClipboardUpdate {
-    let mut last = LAST_COPY.lock().unwrap_or_else(PoisonError::into_inner);
-    replace_last(&mut last, original, png, read_clipboard, write_clipboard)
+    let mut copies = COPIES.lock().unwrap_or_else(PoisonError::into_inner);
+    replace_with(&mut copies, original, png, read_clipboard, write_clipboard)
 }
 
-fn replace_last(
-    last: &mut Option<LastCopy>,
+fn replace_with(
+    copies: &mut Option<Copies>,
     original: &Path,
     png: &[u8],
-    read: impl FnOnce() -> Clipboard,
+    mut read: impl FnMut() -> Clipboard,
     write: impl FnOnce(&[u8]) -> Result<(), AppError>,
 ) -> ClipboardUpdate {
-    let Some(copy) = last.as_mut().filter(|copy| copy.original == original) else {
+    let Some(copies) = copies.as_mut().filter(|copies| copies.original == original) else {
         return ClipboardUpdate::NotOurs;
     };
-    match read() {
-        Clipboard::Png(current) if same_image(&current, &copy.png) => {}
-        Clipboard::Png(_) | Clipboard::SomethingElse => return ClipboardUpdate::NotOurs,
-        Clipboard::Unreadable => return ClipboardUpdate::Failed,
+    // Comparing takes time, so it only counts if the clipboard is still the same afterwards.
+    let mut checked = None;
+    loop {
+        match read() {
+            Clipboard::Png(current) if checked.as_ref() == Some(&current) => break,
+            Clipboard::Png(current) if copies.include(&current) => checked = Some(current),
+            Clipboard::Png(_) | Clipboard::SomethingElse => return ClipboardUpdate::NotOurs,
+            Clipboard::Unreadable => return ClipboardUpdate::Failed,
+        }
     }
     if let Err(error) = write(png) {
         tracing::warn!(%error, "could not replace the screenshot on the clipboard");
         return ClipboardUpdate::Failed;
     }
-    copy.png = png.to_owned();
+    copies.remember(png);
     ClipboardUpdate::Replaced
-}
-
-/// Clipboard managers may encode the image again, so equal pixels count as the same image.
-fn same_image(a: &[u8], b: &[u8]) -> bool {
-    if a == b {
-        return true;
-    }
-    if png_dimensions(a).is_none() || png_dimensions(a) != png_dimensions(b) {
-        return false;
-    }
-    match (image::load_from_memory(a), image::load_from_memory(b)) {
-        (Ok(a), Ok(b)) => a.to_rgba8() == b.to_rgba8(),
-        _ => false,
-    }
 }
 
 fn read_clipboard() -> Clipboard {
@@ -158,22 +191,33 @@ mod tests {
         bytes
     }
 
-    /// Runs the swap against a pretend clipboard; returns the outcome and what was written.
+    fn ours() -> Option<Copies> {
+        let mut copies = None;
+        let first = png(200, CompressionType::Fast);
+        copy_with(&mut copies, Path::new(CAPTURE), &first, |_| Ok(())).unwrap();
+        copies
+    }
+
+    /// Runs the swap against pretend clipboard reads, the last one repeating; returns the
+    /// outcome and what was written.
     fn swap(
+        copies: &mut Option<Copies>,
         original: &str,
-        clipboard: Clipboard,
+        reads: &[Clipboard],
         works: bool,
-    ) -> (ClipboardUpdate, Option<Vec<u8>>, Vec<u8>) {
-        let mut last = Some(LastCopy {
-            original: CAPTURE.into(),
-            png: png(200, CompressionType::Fast),
-        });
+    ) -> (ClipboardUpdate, Option<Vec<u8>>) {
         let mut written = None;
-        let outcome = replace_last(
-            &mut last,
+        let mut reads = reads.iter();
+        let mut current = reads.next().expect("a read");
+        let outcome = replace_with(
+            copies,
             Path::new(original),
             b"covered",
-            || clipboard,
+            || {
+                let answer = current.clone();
+                current = reads.next().unwrap_or(current);
+                answer
+            },
             |bytes| {
                 if !works {
                     return Err(AppError::Storage("wl-copy failed".into()));
@@ -182,19 +226,67 @@ mod tests {
                 Ok(())
             },
         );
-        (outcome, written, last.expect("copy should be kept").png)
+        (outcome, written)
     }
 
     #[test]
     fn replaces_its_own_copy_and_remembers_the_new_one() {
-        let (outcome, written, last) = swap(
+        let mut copies = ours();
+        let first = Clipboard::Png(png(200, CompressionType::Fast));
+        for clipboard in [
+            first.clone(),
+            Clipboard::Png(b"covered".to_vec()),
+            // A clipboard history brought the first one back.
+            first,
+        ] {
+            let (outcome, written) = swap(&mut copies, CAPTURE, &[clipboard], true);
+            assert_eq!(outcome, ClipboardUpdate::Replaced);
+            assert_eq!(written.as_deref(), Some(b"covered".as_slice()));
+        }
+    }
+
+    #[test]
+    fn remembers_every_copy_of_one_capture_but_not_the_ones_that_failed() {
+        let mut copies = ours();
+        let mut copy = |original: &str, shade, result: Result<(), AppError>| {
+            let bytes = png(shade, CompressionType::Fast);
+            let _ = copy_with(&mut copies, Path::new(original), &bytes, |_| result);
+        };
+        copy(CAPTURE, 150, Ok(()));
+        copy(
             CAPTURE,
-            Clipboard::Png(png(200, CompressionType::Fast)),
-            true,
+            100,
+            Err(AppError::Storage("wl-copy failed".into())),
         );
-        assert_eq!(outcome, ClipboardUpdate::Replaced);
-        assert_eq!(written.as_deref(), Some(b"covered".as_slice()));
-        assert_eq!(last, b"covered");
+        let known = |copies: &Option<Copies>, shade| {
+            let copies = copies.as_ref().expect("copies should be kept");
+            copies.include(&png(shade, CompressionType::Best))
+        };
+        assert_eq!(
+            [200, 150, 100].map(|shade| known(&copies, shade)),
+            [true, true, false]
+        );
+        let bytes = png(50, CompressionType::Fast);
+        copy_with(
+            &mut copies,
+            Path::new("/captures/b.png"),
+            &bytes,
+            |_| Ok(()),
+        )
+        .unwrap();
+        assert_eq!([200, 50].map(|shade| known(&copies, shade)), [false, true]);
+    }
+
+    #[test]
+    fn leaves_alone_what_was_copied_during_the_check() {
+        let first = Clipboard::Png(png(200, CompressionType::Best));
+        for later in [
+            Clipboard::SomethingElse,
+            Clipboard::Png(png(90, CompressionType::Fast)),
+        ] {
+            let (outcome, written) = swap(&mut ours(), CAPTURE, &[first.clone(), later], true);
+            assert_eq!((outcome, written), (ClipboardUpdate::NotOurs, None));
+        }
     }
 
     #[test]
@@ -202,7 +294,7 @@ mod tests {
         let again = png(200, CompressionType::Best);
         assert_ne!(again, png(200, CompressionType::Fast));
         assert_eq!(
-            swap(CAPTURE, Clipboard::Png(again), true).0,
+            swap(&mut ours(), CAPTURE, &[Clipboard::Png(again)], true).0,
             ClipboardUpdate::Replaced
         );
     }
@@ -219,7 +311,7 @@ mod tests {
                 Clipboard::Png(png(200, CompressionType::Fast)),
             ),
         ] {
-            let (outcome, written, _) = swap(original, clipboard, true);
+            let (outcome, written) = swap(&mut ours(), original, &[clipboard], true);
             assert_eq!(outcome, ClipboardUpdate::NotOurs);
             assert_eq!(written, None);
         }
@@ -227,13 +319,19 @@ mod tests {
 
     #[test]
     fn reports_when_the_old_copy_may_still_be_there() {
-        let (outcome, written, _) = swap(CAPTURE, Clipboard::Unreadable, true);
+        let mut copies = ours();
+        let (outcome, written) = swap(&mut copies, CAPTURE, &[Clipboard::Unreadable], true);
         assert_eq!((outcome, written), (ClipboardUpdate::Failed, None));
-        let ours = png(200, CompressionType::Fast);
-        let (outcome, _, last) = swap(CAPTURE, Clipboard::Png(ours.clone()), false);
-        assert_eq!(outcome, ClipboardUpdate::Failed);
+        let first = [Clipboard::Png(png(200, CompressionType::Fast))];
+        assert_eq!(
+            swap(&mut copies, CAPTURE, &first, false).0,
+            ClipboardUpdate::Failed
+        );
         // Still known, so the next edit tries again.
-        assert_eq!(last, ours);
+        assert_eq!(
+            swap(&mut copies, CAPTURE, &first, true).0,
+            ClipboardUpdate::Replaced
+        );
     }
 
     #[test]
