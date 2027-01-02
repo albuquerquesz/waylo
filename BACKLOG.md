@@ -34,3 +34,5 @@ Push, PR, merge, build, tests and AppImage go through the Zeca Coding agent.
 | 29 | Native webcam keeps recording while the screen recording is paused, so it drifts out of sync after a pause | Wrong lip sync in paused recordings | done (branch agentes/waylo/webcam-pause; needs a check with a real camera) |
 | 30 | Native webcam ignores the camera picked in the UI and requires MJPEG input | Wrong camera or no webcam on some setups | done (branch agentes/waylo/webcam-device; needs a real camera test) |
 | 31 | Imported audio sped up in the preview but played at 1x in the export, and moved or got cut inside sped up clips in the export (related to Recordly PR 1510) | What you hear while editing did not match the file | done (branch agentes/waylo/imported-audio-speed; needs a check in the running app) |
+| 32 | Warn when the image picked as the video background is corrupted; today the video editor says nothing | Already so before the background gallery | todo |
+| 33 | Annotation text breaks at different points in the preview and in the exported file with the vertical format | The file does not match the preview | todo |
