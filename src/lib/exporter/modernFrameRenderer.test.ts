@@ -1001,8 +1001,12 @@ describe("ModernFrameRenderer Tauri backgrounds", () => {
 		await renderer.setupBackground();
 		expect(loadedUrl).toBe(url);
 		expect(canvas.context.drawImage).toHaveBeenCalled();
-		expect(canvas.context.fillRect).toHaveBeenCalled();
+		// The base stays under the image: nothing may clear the canvas after it is painted.
+		const [based] = canvas.context.fillRect.mock.invocationCallOrder;
 		expect(canvas.context.fillStyle).toBe(BACKGROUND_BASE_COLOR);
+		expect(
+			canvas.context.clearRect.mock.invocationCallOrder.filter((order) => order > based),
+		).toEqual([]);
 		expect(renderer.backgroundSprite).not.toBeNull();
 	});
 

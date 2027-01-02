@@ -347,7 +347,6 @@ function drawSourceCoverToCanvas(
 		drawY = (targetHeight - drawHeight) / 2;
 	}
 
-	ctx.clearRect(0, 0, targetWidth, targetHeight);
 	ctx.drawImage(source, drawX, drawY, drawWidth, drawHeight);
 }
 
