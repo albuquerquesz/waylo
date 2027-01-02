@@ -63,6 +63,7 @@ import {
 } from "@/components/video-editor/webcamOverlay";
 import { getAssetPath, getExportableVideoUrl, getRenderableAssetUrl } from "@/lib/assetPath";
 import { getExportedBackgroundBlur, paintBlurredBackdrop } from "@/lib/blurredBackdrop";
+import { createCssGradient } from "@/lib/cssGradient";
 import { getWebcamShadowFilter } from "@/lib/exporter/shadowProfile";
 import { drawSquircleOnCanvas, drawSquircleOnGraphics } from "@/lib/geometry/squircle";
 import {
@@ -585,7 +586,9 @@ export class FrameRenderer {
 				wallpaper.startsWith("file://") ||
 				wallpaper.startsWith("data:") ||
 				wallpaper.startsWith("/") ||
-				wallpaper.startsWith("http")
+				wallpaper.startsWith("http") ||
+				wallpaper.startsWith("tauri:") ||
+				wallpaper.startsWith("asset:")
 			) {
 				// Image background
 				const img = new Image();
@@ -638,52 +641,17 @@ export class FrameRenderer {
 				wallpaper.startsWith("linear-gradient") ||
 				wallpaper.startsWith("radial-gradient")
 			) {
-				const gradientMatch = wallpaper.match(/(linear|radial)-gradient\((.+)\)/);
-				if (gradientMatch) {
-					const [, type, params] = gradientMatch;
-					const parts = params.split(",").map((s) => s.trim());
-
-					let gradient: CanvasGradient;
-
-					if (type === "linear") {
-						gradient = bgCtx.createLinearGradient(0, 0, 0, this.config.height);
-						parts.forEach((part, index) => {
-							if (part.startsWith("to ") || part.includes("deg")) return;
-
-							const colorMatch = part.match(
-								/^(#[0-9a-fA-F]{3,8}|rgba?\([^)]+\)|[a-z]+)/,
-							);
-							if (colorMatch) {
-								const color = colorMatch[1];
-								const position = index / (parts.length - 1);
-								gradient.addColorStop(position, color);
-							}
-						});
-					} else {
-						const cx = this.config.width / 2;
-						const cy = this.config.height / 2;
-						const radius = Math.max(this.config.width, this.config.height) / 2;
-						gradient = bgCtx.createRadialGradient(cx, cy, 0, cx, cy, radius);
-
-						parts.forEach((part, index) => {
-							const colorMatch = part.match(
-								/^(#[0-9a-fA-F]{3,8}|rgba?\([^)]+\)|[a-z]+)/,
-							);
-							if (colorMatch) {
-								const color = colorMatch[1];
-								const position = index / (parts.length - 1);
-								gradient.addColorStop(position, color);
-							}
-						});
-					}
-
-					bgCtx.fillStyle = gradient;
-					bgCtx.fillRect(0, 0, this.config.width, this.config.height);
-				} else {
+				const gradient = createCssGradient(
+					bgCtx,
+					wallpaper,
+					this.config.width,
+					this.config.height,
+				);
+				if (!gradient) {
 					console.warn("[FrameRenderer] Could not parse gradient, using black fallback");
-					bgCtx.fillStyle = "#000000";
-					bgCtx.fillRect(0, 0, this.config.width, this.config.height);
 				}
+				bgCtx.fillStyle = gradient ?? "#000000";
+				bgCtx.fillRect(0, 0, this.config.width, this.config.height);
 			} else {
 				bgCtx.fillStyle = wallpaper;
 				bgCtx.fillRect(0, 0, this.config.width, this.config.height);
@@ -1111,7 +1079,9 @@ export class FrameRenderer {
 		if (
 			wallpaper.startsWith("file://") ||
 			wallpaper.startsWith("data:") ||
-			wallpaper.startsWith("http")
+			wallpaper.startsWith("http") ||
+			wallpaper.startsWith("tauri:") ||
+			wallpaper.startsWith("asset:")
 		) {
 			return wallpaper;
 		}
