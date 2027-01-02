@@ -1,3 +1,6 @@
+/** Color under transparent parts of a video background, in the preview and in every export. */
+export const BACKGROUND_BASE_COLOR = "#ffffff";
+
 function splitArguments(value: string): string[] {
 	const parts: string[] = [];
 	let depth = 0;

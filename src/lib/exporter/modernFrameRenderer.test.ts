@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_WEBCAM_OVERLAY } from "../../components/video-editor/types";
+import { BACKGROUND_BASE_COLOR } from "../../lib/cssGradient";
 
 const {
 	cancelForwardFrameSourceMock,
@@ -1000,6 +1001,8 @@ describe("ModernFrameRenderer Tauri backgrounds", () => {
 		await renderer.setupBackground();
 		expect(loadedUrl).toBe(url);
 		expect(canvas.context.drawImage).toHaveBeenCalled();
+		expect(canvas.context.fillRect).toHaveBeenCalled();
+		expect(canvas.context.fillStyle).toBe(BACKGROUND_BASE_COLOR);
 		expect(renderer.backgroundSprite).not.toBeNull();
 	});
 

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_WEBCAM_OVERLAY } from "../../components/video-editor/types";
+import { BACKGROUND_BASE_COLOR } from "../../lib/cssGradient";
 
 const {
 	cancelForwardFrameSourceMock,
@@ -629,45 +630,49 @@ describe("FrameRenderer webcam export path", () => {
 		expect(renderer.backgroundVideoElement).toBeTruthy();
 	});
 
-	it.each(["tauri://localhost/wallpapers/dunes.jpg", "asset://localhost/dunes.jpg"])(
-		"draws an image background served by the app origin (%s)",
-		async (wallpaper) => {
-			const drawImage = vi.fn();
-			const fillRect = vi.fn();
-			const loaded: string[] = [];
-			vi.stubGlobal("document", {
-				createElement: () => ({ width: 0, height: 0, getContext: () => ({ drawImage, fillRect }) }),
-			});
-			vi.stubGlobal(
-				"Image",
-				class {
-					width = 1920;
-					height = 1080;
-					onload: (() => void) | null = null;
-					set src(value: string) {
-						loaded.push(value);
-						queueMicrotask(() => this.onload?.());
-					}
-				},
-			);
-			const renderer = new FrameRenderer({
-				width: 1920,
-				height: 1080,
-				wallpaper,
-				zoomRegions: [],
-				showShadow: false,
-				shadowIntensity: 0,
-				backgroundBlur: 0,
-				cropRegion: { x: 0, y: 0, width: 1, height: 1 },
-				videoWidth: 1920,
-				videoHeight: 1080,
-			}) as unknown as { setupBackground: () => Promise<void> };
+	it.each([
+		"tauri://localhost/wallpapers/dunes.jpg",
+		"asset://localhost/dunes.jpg",
+	])("draws an image background served by the app origin (%s)", async (wallpaper) => {
+		const painted: string[] = [];
+		const context = {
+			fillStyle: "",
+			fillRect: () => painted.push(context.fillStyle),
+			drawImage: vi.fn(() => painted.push("image")),
+		};
+		const loaded: string[] = [];
+		vi.stubGlobal("document", {
+			createElement: () => ({ width: 0, height: 0, getContext: () => context }),
+		});
+		vi.stubGlobal(
+			"Image",
+			class {
+				width = 1920;
+				height = 1080;
+				onload: (() => void) | null = null;
+				set src(value: string) {
+					loaded.push(value);
+					queueMicrotask(() => this.onload?.());
+				}
+			},
+		);
+		const renderer = new FrameRenderer({
+			width: 1920,
+			height: 1080,
+			wallpaper,
+			zoomRegions: [],
+			showShadow: false,
+			shadowIntensity: 0,
+			backgroundBlur: 0,
+			cropRegion: { x: 0, y: 0, width: 1, height: 1 },
+			videoWidth: 1920,
+			videoHeight: 1080,
+		}) as unknown as { setupBackground: () => Promise<void> };
 
-			await renderer.setupBackground();
+		await renderer.setupBackground();
 
-			expect(loaded).toEqual([wallpaper]);
-			expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 1920, 1080);
-			expect(fillRect).not.toHaveBeenCalled();
-		},
-	);
+		expect(loaded).toEqual([wallpaper]);
+		expect(context.drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 1920, 1080);
+		expect(painted).toEqual([BACKGROUND_BASE_COLOR, "image"]);
+	});
 });

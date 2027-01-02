@@ -63,7 +63,7 @@ import {
 } from "@/components/video-editor/webcamOverlay";
 import { getAssetPath, getExportableVideoUrl, getRenderableAssetUrl } from "@/lib/assetPath";
 import { getExportedBackgroundBlur, paintBlurredBackdrop } from "@/lib/blurredBackdrop";
-import { createCssGradient } from "@/lib/cssGradient";
+import { BACKGROUND_BASE_COLOR, createCssGradient } from "@/lib/cssGradient";
 import { getWebcamShadowFilter } from "@/lib/exporter/shadowProfile";
 import { drawSquircleOnCanvas, drawSquircleOnGraphics } from "@/lib/geometry/squircle";
 import {
@@ -582,6 +582,8 @@ export class FrameRenderer {
 			}
 
 			// Render background based on type
+			bgCtx.fillStyle = BACKGROUND_BASE_COLOR;
+			bgCtx.fillRect(0, 0, this.config.width, this.config.height);
 			if (
 				wallpaper.startsWith("file://") ||
 				wallpaper.startsWith("data:") ||

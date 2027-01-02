@@ -73,7 +73,7 @@ import {
 } from "@/components/video-editor/webcamOverlay";
 import { getAssetPath, getExportableVideoUrl, getRenderableAssetUrl } from "@/lib/assetPath";
 import { getExportedBackgroundBlur, paintBlurredBackdrop } from "@/lib/blurredBackdrop";
-import { createCssGradient } from "@/lib/cssGradient";
+import { BACKGROUND_BASE_COLOR, createCssGradient } from "@/lib/cssGradient";
 import { drawSquircleOnCanvas, drawSquircleOnGraphics } from "@/lib/geometry/squircle";
 import {
 	clampMediaTimeToDuration,
@@ -1166,6 +1166,9 @@ export class FrameRenderer {
 			if (!bgCtx) {
 				throw new Error("Failed to get 2D context for background canvas");
 			}
+
+			bgCtx.fillStyle = BACKGROUND_BASE_COLOR;
+			bgCtx.fillRect(0, 0, this.config.width, this.config.height);
 
 			if (
 				wallpaper.startsWith("file://") ||

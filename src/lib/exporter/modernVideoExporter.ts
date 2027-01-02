@@ -49,7 +49,7 @@ import {
 	getWebcamOverlaySizePx,
 	isWebcamCropRegionDefault,
 } from "@/components/video-editor/webcamOverlay";
-import { createCssGradient } from "@/lib/cssGradient";
+import { BACKGROUND_BASE_COLOR, createCssGradient } from "@/lib/cssGradient";
 import { getEffectiveVideoStreamDurationSeconds } from "@/lib/mediaTiming";
 import {
 	DEFAULT_WALLPAPER_PATH,
@@ -1751,6 +1751,8 @@ export class ModernVideoExporter {
 				return null;
 			}
 
+			ctx.fillStyle = BACKGROUND_BASE_COLOR;
+			ctx.fillRect(0, 0, canvas.width, canvas.height);
 			ctx.fillStyle = gradient;
 			ctx.fillRect(0, 0, canvas.width, canvas.height);
 			const blob = await new Promise<Blob | null>((resolve) =>

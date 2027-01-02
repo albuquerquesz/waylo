@@ -1,5 +1,6 @@
 import type { RefObject } from "react";
 import { BackdropImage } from "@/components/backgrounds/BackdropImage";
+import { BACKGROUND_BASE_COLOR, isCssGradient } from "@/lib/cssGradient";
 
 /** The preview is never much wider than this, and smaller copies switch faster. */
 const BACKDROP_MAX_EDGE = 1920;
@@ -20,7 +21,14 @@ export function VideoBackdrop({
 	if (kind === "image") {
 		return (
 			<div className="absolute inset-0">
-				{value && <BackdropImage url={value} maxEdge={BACKDROP_MAX_EDGE} blur={blur} />}
+				{value && (
+					<BackdropImage
+						url={value}
+						maxEdge={BACKDROP_MAX_EDGE}
+						base={BACKGROUND_BASE_COLOR}
+						blur={blur}
+					/>
+				)}
 			</div>
 		);
 	}
@@ -47,7 +55,7 @@ export function VideoBackdrop({
 			/>
 		);
 	}
-	return (
-		<div className="absolute" style={{ background: value ?? "", filter, inset: -overscan }} />
-	);
+	const background =
+		value && isCssGradient(value) ? `${value}, ${BACKGROUND_BASE_COLOR}` : (value ?? "");
+	return <div className="absolute" style={{ background, filter, inset: -overscan }} />;
 }
