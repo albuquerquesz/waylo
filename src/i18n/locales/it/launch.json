@@ -1,5 +1,7 @@
 {
 	"recording": {
+		"microphoneLost": "Il microfono ha smesso di registrare. Ferma e registra di nuovo.",
+		"systemAudioLost": "L'audio di sistema non viene più registrato. Ferma e registra di nuovo.",
 		"disableSystemAudio": "Disabilita audio di sistema",
 		"enableSystemAudio": "Abilita audio di sistema",
 		"disableMicrophone": "Disabilita microfono",

@@ -276,6 +276,11 @@ pub async fn start_runtime_recording(
 }
 
 #[tauri::command]
+pub fn get_lost_audio_sources(state: tauri::State<'_, AppState>) -> Vec<&'static str> {
+    state.lost_audio_sources()
+}
+
+#[tauri::command]
 pub fn pause_recording(state: tauri::State<'_, AppState>) -> Result<RecordingStatus, AppError> {
     state.pause_session(None)
 }

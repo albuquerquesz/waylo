@@ -195,6 +195,14 @@ impl PipelineHealth {
         self.terminal.load(Ordering::Acquire)
     }
 
+    fn is_lost(&self) -> bool {
+        self.failure().is_some()
+            || self
+                .output_stalled_since
+                .lock()
+                .is_ok_and(|since| since.is_some())
+    }
+
     fn failure(&self) -> Option<MediaFailure> {
         self.failure.lock().ok().and_then(|failure| failure.clone())
     }
@@ -447,10 +455,39 @@ impl CaptureTimeline {
     }
 }
 
+struct AudioCapture {
+    source: &'static str,
+    pipeline: gst::Pipeline,
+    health: Arc<PipelineHealth>,
+    monitor: Option<PipelineMonitor>,
+}
+
+impl AudioCapture {
+    fn watch(source: &'static str, pipeline: gst::Pipeline) -> Self {
+        let health = PipelineHealth::new(source);
+        let monitor = attach_buffer_probe(&pipeline, "audio_stop_gate", &health)
+            .and_then(|()| PipelineMonitor::start(&pipeline, Arc::clone(&health)))
+            .map_err(|error| warn!(source, %error, "audio capture will not be monitored"))
+            .ok();
+        Self {
+            source,
+            pipeline,
+            health,
+            monitor,
+        }
+    }
+
+    fn shutdown_monitor(&mut self) {
+        if let Some(monitor) = self.monitor.take() {
+            monitor.shutdown();
+        }
+    }
+}
+
 pub struct MediaRecorder {
     timeline: CaptureTimeline,
     pipeline: gst::Pipeline,
-    audio_pipelines: Vec<gst::Pipeline>,
+    audio_pipelines: Vec<AudioCapture>,
     video_stop_gate: gst::Element,
     video_health: Arc<PipelineHealth>,
     video_monitor: Option<PipelineMonitor>,
@@ -556,7 +593,7 @@ impl MediaRecorder {
             };
             match start_audio_pipeline(node, path) {
                 Ok(audio_pipeline) => {
-                    audio_pipelines.push(audio_pipeline);
+                    audio_pipelines.push(AudioCapture::watch(kind, audio_pipeline));
                     if kind == "microphone" {
                         microphone_output_path = Some(path.to_path_buf());
                     } else {
@@ -597,14 +634,30 @@ impl MediaRecorder {
 
     pub fn pause(&self) -> Result<(), AppError> {
         self.transition_recording_pipelines(gst::State::Paused, "pause")?;
-        self.video_health.set_paused(true);
+        self.set_paused(true);
         Ok(())
     }
 
     pub fn resume(&self) -> Result<(), AppError> {
         self.transition_recording_pipelines(gst::State::Playing, "resume")?;
-        self.video_health.set_paused(false);
+        self.set_paused(false);
         Ok(())
+    }
+
+    fn set_paused(&self, paused: bool) {
+        self.video_health.set_paused(paused);
+        for audio in &self.audio_pipelines {
+            audio.health.set_paused(paused);
+        }
+    }
+
+    /// Audio inputs that stopped delivering while the recording goes on.
+    pub fn lost_audio_sources(&self) -> Vec<&'static str> {
+        self.audio_pipelines
+            .iter()
+            .filter(|audio| audio.health.is_lost())
+            .map(|audio| audio.source)
+            .collect()
     }
 
     fn transition_recording_pipelines(
@@ -617,7 +670,9 @@ impl MediaRecorder {
         pipelines.extend(
             self.audio_pipelines
                 .iter()
-                .map(|pipeline| ("audio", pipeline)),
+                // A dead audio input must not block pausing the video.
+                .filter(|audio| !audio.health.is_terminal())
+                .map(|audio| ("audio", &audio.pipeline)),
         );
         transition_pipelines(&pipelines, target, operation)
     }
@@ -650,7 +705,13 @@ impl MediaRecorder {
             Some(&self.video_health),
         );
         let mut audio_error = None;
-        for pipeline in &self.audio_pipelines {
+        let mut audio_warnings = Vec::new();
+        for audio in &mut self.audio_pipelines {
+            audio.health.request_stop();
+            audio.shutdown_monitor();
+            audio_warnings.extend(audio.health.warnings());
+            audio_warnings.extend(audio.health.failure());
+            let pipeline = &audio.pipeline;
             let audio_end_gate = pipeline.by_name("audio_stop_gate");
             if let Err(error) = stop_pipeline(pipeline, audio_end_gate.as_ref(), None) {
                 warn!(%error, "audio pipeline did not finalize cleanly");
@@ -673,9 +734,11 @@ impl MediaRecorder {
                 "capture pipeline produced an empty video file".to_owned(),
             ));
         }
+        let mut warnings = self.video_health.warnings();
+        warnings.extend(audio_warnings);
         Ok(MediaStopReport {
             failure: self.video_health.failure(),
-            warnings: self.video_health.warnings(),
+            warnings,
         })
     }
 }
@@ -711,8 +774,10 @@ impl Drop for MediaRecorder {
     fn drop(&mut self) {
         self.video_health.request_stop();
         let _ = self.pipeline.set_state(gst::State::Null);
-        for pipeline in &self.audio_pipelines {
-            let _ = pipeline.set_state(gst::State::Null);
+        for audio in &mut self.audio_pipelines {
+            audio.health.request_stop();
+            let _ = audio.pipeline.set_state(gst::State::Null);
+            audio.shutdown_monitor();
         }
         if let Some(video_monitor) = self.video_monitor.take() {
             video_monitor.shutdown();
@@ -1400,5 +1465,17 @@ mod tests {
         health.flush_open_gaps();
 
         assert_eq!(health.warnings().len(), 1);
+    }
+
+    #[test]
+    fn audio_input_is_lost_after_an_error_or_a_stall() {
+        let health = PipelineHealth::new("microphone");
+        assert!(!health.is_lost());
+        health.check_for_gaps(Instant::now() - OUTPUT_STALL_THRESHOLD);
+        assert!(health.is_lost());
+        health.record_buffer();
+        assert!(!health.is_lost());
+        health.mark_error("device removed".to_owned());
+        assert!(health.is_lost());
     }
 }

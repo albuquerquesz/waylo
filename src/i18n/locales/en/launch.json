@@ -1,5 +1,7 @@
 {
 	"recording": {
+		"microphoneLost": "The microphone stopped recording. Stop and record again.",
+		"systemAudioLost": "System audio stopped recording. Stop and record again.",
 		"disableSystemAudio": "Disable system audio",
 		"enableSystemAudio": "Enable system audio",
 		"disableMicrophone": "Disable microphone",
