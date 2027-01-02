@@ -9,7 +9,7 @@
 			"arrow": "화살표",
 			"pen": "펜",
 			"highlighter": "형광펜",
-			"blur": "흐림",
+			"blur": "가리기",
 			"text": "텍스트"
 		},
 		"annotationColor": "새 주석 색상",
@@ -69,7 +69,7 @@
 		"text": "텍스트",
 		"image": "이미지",
 		"arrow": "화살표",
-		"blur": "흐리게",
+		"redact": "가리기",
 		"textContent": "텍스트 내용",
 		"textPlaceholder": "텍스트를 입력하세요...",
 		"fontStyle": "글꼴 스타일",
@@ -97,8 +97,8 @@
 		"tipCycleBackward": "Shift+Tab으로 이전 항목으로 이동할 수 있습니다.",
 		"imageUploadSuccess": "이미지를 업로드했습니다!",
 		"imageUploadError": "JPG, PNG, GIF 또는 WebP 이미지 파일을 업로드해 주세요.",
-		"blurStrength": "블러 강도: {{strength}}",
-		"solidColor": "단색 (검열)",
+		"coverColor": "가림 색상",
+		"defaultColor": "기본값",
 		"borderRadius": "테두리 반경"
 	},
 	"fontStyles": {

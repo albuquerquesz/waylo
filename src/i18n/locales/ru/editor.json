@@ -9,7 +9,7 @@
 			"arrow": "Стрелка",
 			"pen": "Перо",
 			"highlighter": "Маркер",
-			"blur": "Размытие",
+			"blur": "Скрыть",
 			"text": "Текст"
 		},
 		"annotationColor": "Цвет новых аннотаций",
@@ -69,7 +69,7 @@
 		"text": "Текст",
 		"image": "Изображение",
 		"arrow": "Стрелки",
-		"blur": "Размытие",
+		"redact": "Скрыть",
 		"textContent": "Текст",
 		"textPlaceholder": "Введите текст...",
 		"fontStyle": "Стиль шрифта",
@@ -97,8 +97,8 @@
 		"tipCycleBackward": "Shift+Tab — для переключения в обратном направлении.",
 		"imageUploadSuccess": "Изображение загружено.",
 		"imageUploadError": "Загрузите файл JPG, PNG, GIF, или WebP.",
-		"blurStrength": "Сила размытия: {{strength}}",
-		"solidColor": "Сплошной цвет (цензура)",
+		"coverColor": "Цвет заливки",
+		"defaultColor": "По умолчанию",
 		"borderRadius": "Скругление углов"
 	},
 	"fontStyles": {

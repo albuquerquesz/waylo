@@ -409,8 +409,8 @@ export function trimsToClips(trims: TrimRegion[], totalDurationMs: number): Clip
 	return clips;
 }
 
+/** "blur" covers an area with a solid color; the name stays because projects are saved with it. */
 export type AnnotationType = "text" | "image" | "figure" | "blur";
-export const BLUR_ANNOTATION_STRENGTH = 20;
 export const BASE_PREVIEW_WIDTH = 1920;
 export const BASE_PREVIEW_HEIGHT = 1080;
 
@@ -474,7 +474,6 @@ export interface AnnotationRegion {
 	zIndex: number;
 	trackIndex?: number;
 	figureData?: FigureData;
-	blurIntensity?: number;
 	blurColor?: string;
 }
 

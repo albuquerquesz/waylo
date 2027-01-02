@@ -9,7 +9,7 @@
 			"arrow": "Flèche",
 			"pen": "Crayon",
 			"highlighter": "Surligneur",
-			"blur": "Flou",
+			"blur": "Masquer",
 			"text": "Texte"
 		},
 		"annotationColor": "Couleur des nouvelles annotations",
@@ -69,7 +69,7 @@
 		"text": "Texte",
 		"image": "Image",
 		"arrow": "Flèche",
-		"blur": "Flou",
+		"redact": "Masquer",
 		"textContent": "Contenu du texte",
 		"textPlaceholder": "Entrez votre texte...",
 		"fontStyle": "Style de police",
@@ -97,8 +97,8 @@
 		"tipCycleBackward": "Utilisez Maj+Tab pour parcourir en arrière.",
 		"imageUploadSuccess": "Image importée avec succès !",
 		"imageUploadError": "Veuillez importer une image JPG, PNG, GIF ou WebP.",
-		"blurStrength": "Intensité du flou : {{strength}}",
-		"solidColor": "Couleur unie (censure)",
+		"coverColor": "Couleur du cache",
+		"defaultColor": "Par défaut",
 		"borderRadius": "Rayon de bordure"
 	},
 	"fontStyles": {

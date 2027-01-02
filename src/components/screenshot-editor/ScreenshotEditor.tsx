@@ -4,7 +4,7 @@ import {
 	ArrowUpRightIcon,
 	CircleIcon,
 	CursorIcon,
-	DropHalfIcon,
+	EyeSlashIcon,
 	HighlighterIcon,
 	PaletteIcon,
 	PencilSimpleIcon,
@@ -66,7 +66,7 @@ const TOOLS = [
 	{ id: "arrow", icon: ArrowUpRightIcon },
 	{ id: "pen", icon: PencilSimpleIcon },
 	{ id: "highlighter", icon: HighlighterIcon },
-	{ id: "blur", icon: DropHalfIcon },
+	{ id: "blur", icon: EyeSlashIcon },
 	{ id: "text", icon: TextTIcon },
 ] as const;
 

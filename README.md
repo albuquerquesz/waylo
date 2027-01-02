@@ -24,7 +24,7 @@ Under the hood, the Tauri runtime uses the XDG ScreenCast portal, PipeWire, and 
 
 Capture the full screen or an area with `Ctrl+Print` / `Ctrl+Shift+Print`. The Screenshot Editor opens right away with:
 
-- annotation tools: rectangle, ellipse, arrow, pen, highlighter, blur, text
+- annotation tools: rectangle, ellipse, arrow, pen, highlighter, redact, text
 - a gradient catalog plus your own saved gradients
 - 3D tilt presets (front, left, right, top, bottom, isometric) with fine X/Y/Z control
 - padding, rounded corners, and drop shadow

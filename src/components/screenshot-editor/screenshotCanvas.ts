@@ -1,5 +1,6 @@
-import { getScreenshotBackgroundImage } from "./screenshotBackgrounds";
+import { obscureArea } from "../../lib/obscureArea";
 import type { ScreenshotAnnotation, ScreenshotDocument } from "../../lib/tauriApi";
+import { getScreenshotBackgroundImage } from "./screenshotBackgrounds";
 import { isFlatTilt, normalizeTilt, type ScreenshotTilt, tiltQuad } from "./screenshotPerspective";
 import { warpCanvas } from "./screenshotWarp";
 
@@ -60,20 +61,15 @@ function bounds(annotation: ScreenshotAnnotation) {
 export function drawScreenshotAnnotation(
 	ctx: CanvasRenderingContext2D,
 	annotation: ScreenshotAnnotation,
-	image: HTMLImageElement,
 	padding: number,
 ) {
 	ctx.save();
 	ctx.translate(padding, padding);
-	paintAnnotation(ctx, annotation, image);
+	paintAnnotation(ctx, annotation);
 	ctx.restore();
 }
 
-function paintAnnotation(
-	ctx: CanvasRenderingContext2D,
-	annotation: ScreenshotAnnotation,
-	image: HTMLImageElement,
-) {
+function paintAnnotation(ctx: CanvasRenderingContext2D, annotation: ScreenshotAnnotation) {
 	ctx.strokeStyle =
 		annotation.color ??
 		(annotation.type === "pen" || annotation.type === "highlighter" ? PEN_COLOR : SHAPE_COLOR);
@@ -147,11 +143,7 @@ function paintAnnotation(
 		case "blur": {
 			const area = bounds(annotation);
 			if (area.width === 0 || area.height === 0) break;
-			ctx.beginPath();
-			ctx.rect(area.x, area.y, area.width, area.height);
-			ctx.clip();
-			ctx.filter = "blur(14px)";
-			ctx.drawImage(image, 0, 0);
+			obscureArea(ctx, area);
 			break;
 		}
 		case "text":
@@ -308,19 +300,24 @@ export function drawScreenshotDocument(
 				height * renderScale,
 			);
 			const annotationCtx = annotationCanvas?.getContext("2d");
-			if (!annotationCanvas || !annotationCtx) return;
+			// The picture is already there: stopping here would save it without its covered areas.
+			if (!annotationCanvas || !annotationCtx) {
+				throw new Error("Failed to create the canvas for annotations");
+			}
 			annotationCtx.setTransform(1, 0, 0, 1, 0, 0);
 			annotationCtx.clearRect(0, 0, annotationCanvas.width, annotationCanvas.height);
 			annotationCtx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
 			annotationCtx.imageSmoothingEnabled = true;
 			annotationCtx.imageSmoothingQuality = "high";
 			for (const annotation of document.annotations) {
-				drawScreenshotAnnotation(annotationCtx, annotation, image, padding);
+				// Also straight on the picture, as reducing the layer softens the edges of the cover.
+				if (annotation.type === "blur") drawScreenshotAnnotation(ctx, annotation, padding);
+				drawScreenshotAnnotation(annotationCtx, annotation, padding);
 			}
 			compositeDownsampled(ctx, annotationCanvas, width, height);
 		} else {
 			for (const annotation of document.annotations) {
-				drawScreenshotAnnotation(ctx, annotation, image, padding);
+				drawScreenshotAnnotation(ctx, annotation, padding);
 			}
 		}
 		return;
@@ -354,7 +351,7 @@ export function drawScreenshotDocument(
 	cardCtx.drawImage(image, 0, 0);
 	cardCtx.restore();
 	for (const annotation of document.annotations) {
-		drawScreenshotAnnotation(cardCtx, annotation, image, 0);
+		drawScreenshotAnnotation(cardCtx, annotation, 0);
 	}
 	cardCtx.setTransform(1, 0, 0, 1, 0, 0);
 	const warped = warpCanvas(
@@ -403,7 +400,7 @@ export function drawScreenshotDraft(
 	if (!annotation) return;
 
 	if (!tilt || isFlatTilt(tilt)) {
-		drawScreenshotAnnotation(ctx, annotation, image, padding);
+		drawScreenshotAnnotation(ctx, annotation, padding);
 		return;
 	}
 	const width = image.naturalWidth;
@@ -416,7 +413,7 @@ export function drawScreenshotDraft(
 	draftCtx.beginPath();
 	draftCtx.rect(0, 0, width, height);
 	draftCtx.clip();
-	drawScreenshotAnnotation(draftCtx, annotation, image, 0);
+	drawScreenshotAnnotation(draftCtx, annotation, 0);
 	draftCtx.restore();
 	const warped = warpCanvas(draftCanvas, tiltQuad(width, height, tilt), width, height);
 	if (warped) ctx.drawImage(warped, padding, padding);
