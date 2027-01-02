@@ -39,14 +39,13 @@ function getShownArea(cover: AnnotationRegion, crop: CropRegion): AnnotationArea
 
 /**
  * Covers stay over the content they hide when the crop changes, and are left out when that
- * content is. Other annotations belong to the frame, and stay where they are in it.
+ * content is. Other annotations have no crop of their own, and stay where they are in the frame.
  */
 export function projectCovers(
 	annotations: AnnotationRegion[],
 	crop: CropRegion,
 ): AnnotationRegion[] {
 	return annotations.flatMap((annotation) => {
-		if (annotation.type !== "blur") return annotation;
 		const shown = getShownArea(annotation, crop);
 		return shown ? { ...annotation, position: shown.position, size: shown.size } : [];
 	});
